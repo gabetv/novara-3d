@@ -229,6 +229,7 @@ function advance(dt, skipRender) {
     if (mode === 'play' && !surfaceOn) for (const ev of world.events) {
       if (ev.type === 'contact') cinema.contact(ev.fid);
       else if (ev.type === 'happening' && ev.kind === 'swarm' && ev.phase === 'start' && ev.pos) cinema.swarmWake(ev.pos);
+      else if (ev.type === 'happening' && ev.kind === 'architects' && ev.pos) cinema.architects(ev.pos, world.planets[ev.planetId] ? world.planets[ev.planetId].name : '');
     }
     views.fx.consume(world.events);
     hud.consume(world.events);

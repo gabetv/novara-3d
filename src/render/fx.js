@@ -1235,6 +1235,14 @@ export function createFx(ctx, world) {
           }
           break;
         }
+        case 'archJump': {    // phase 6: the transit arch opens at both ends
+          for (const q of [e.from, e.to]) {
+            if (!q) continue;
+            flash(flashPool, q.x, q.y || 0, q.z, 0.7, 10, 90, 0.5, 1.2, 1.8, 1.5);
+            ring(q.x, q.y || 0, q.z, 1.4, 10, 140, 0.45, 1.0, 1.6, 1.3, true);
+          }
+          break;
+        }
         case 'discover': {     // exploration: a sensor sweep washes over the newly found world
           const q = e.pos;
           if (!q) break;

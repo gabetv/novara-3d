@@ -1062,7 +1062,7 @@ class Hud {
     if (ev.phase === 'wave') return;
     if (ev.phase === 'end' && ev.kind !== 'mothership' && ev.kind !== 'swarm') return;
     if (!ev.title) return;
-    const col = ev.kind === 'comet' ? '#ffd666' : ev.kind === 'storm' ? '#ffa53d' : ev.phase === 'end' ? C_CYAN : ev.kind === 'swarm' ? SWARM.color : C_BAD;
+    const col = ev.kind === 'comet' ? '#ffd666' : ev.kind === 'storm' ? '#ffa53d' : ev.phase === 'end' || ev.kind === 'architects' ? C_CYAN : ev.kind === 'swarm' ? SWARM.color : C_BAD;
     if (ev.kind === 'swarm' && ev.phase === 'start' && navigator.vibrate) { try { navigator.vibrate([20, 40, 20, 40, 20]); } catch (_) { /* ignore */ } }
     this.enqueue({ title: ev.title, sub: ev.sub || '', color: col, hold: 2.6 });
     if (navigator.vibrate && ev.phase === 'start' && (ev.kind === 'raid' || ev.kind === 'mothership')) { try { navigator.vibrate([30, 60, 30]); } catch (_) { /* ignore */ } }
@@ -2349,7 +2349,7 @@ class Hud {
     let prod = '';
     if (own && sy > 0) {
       prod = `<div class="sec"><span>${esc(t('hud.sec.prod'))}</span><b>${esc(t('hud.shipyardLvl', { n: sy }))}</b></div>
-        <div class="prod">${BUILD_IDS.map((id) => {
+        <div class="prod">${BUILD_IDS.filter((id) => !SHIPS[id].arch || SHIPS[id].unlocked).map((id) => {
           const S = SHIPS[id], ok = avail.includes(id);
           return `<button class="prod-btn${ok ? '' : ' locked'}" data-ship="${id}"${ok ? '' : ' disabled'} title="${esc(S.desc)}">
             <span class="pb-top">${icon('ship')}<b>${esc(S.name)}</b></span>

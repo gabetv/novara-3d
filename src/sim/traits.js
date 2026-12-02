@@ -12,6 +12,7 @@ addStrings({
     'tr.ruins': 'Ruines anciennes', 'tr.ruins.d': 'À la capture : une technologie gagne un niveau gratuit',
     'tr.yard': 'Chantier abandonné', 'tr.yard.d': 'À la capture : 3 vaisseaux réparés rejoignent la flotte',
     'tr.moon': 'Lune fortifiée', 'tr.moon.d': 'Défenses +40 %',
+    'tr.architects': 'Cité des Architectes', 'tr.architects.d': 'Une technologie disparue à réveiller',
     'tr.fauna': 'Faune géante', 'tr.fauna.d': 'Capture 40 % plus lente, revenus +25 %',
   },
   en: {
@@ -21,6 +22,7 @@ addStrings({
     'tr.ruins': 'Ancient ruins', 'tr.ruins.d': 'On capture: one technology gains a free level',
     'tr.yard': 'Abandoned shipyard', 'tr.yard.d': 'On capture: 3 repaired ships join the fleet',
     'tr.moon': 'Fortified moon', 'tr.moon.d': 'Defences +40%',
+    'tr.architects': 'City of the Architects', 'tr.architects.d': 'A vanished technology to wake',
     'tr.fauna': 'Giant fauna', 'tr.fauna.d': 'Capture 40% slower, income +25%',
   },
 });
@@ -32,6 +34,7 @@ export const TRAITS = {
   ruins: { color: '#ffd666', onCapture: 'tech' },
   yard: { color: '#7fc4ff', onCapture: 'ships' },
   moon: { color: '#c9d4e8', defense: 1.4 },
+  architects: { color: '#8fe6ff' },   // phase 6 (sim/architects.js): set on the city's world, no direct effect
   fauna: { color: '#9cff5c', income: { metal: 1.25, crystal: 1.25, deut: 1.25 }, capture: 0.6 },
 };
 export const TRAIT_IDS = Object.keys(TRAITS);

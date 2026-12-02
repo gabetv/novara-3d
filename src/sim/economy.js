@@ -4,6 +4,7 @@ import { PLANET_TYPES, BUILDINGS, SHIPS, SHIP_IDS, BUILDING_IDS } from '../data.
 import { getPlanet, getFaction, notify, addEvent } from './world.js';
 import { techMult } from './tech.js';
 import { applyTraitIncome, traitDefense } from './traits.js';
+import { archDomeBonus } from './architects.js';
 import { spawnShip, issueOrder } from './units.js';
 import { addStrings, t as tx } from '../core/i18n.js';
 
@@ -85,7 +86,7 @@ export function shipyardLevel(p) {
 /** Ship type ids this planet can produce. */
 export function availableShips(p) {
   const lvl = shipyardLevel(p);
-  return SHIP_IDS.filter((id) => SHIPS[id].shipyard <= lvl);
+  return SHIP_IDS.filter((id) => SHIPS[id].shipyard <= lvl && (!SHIPS[id].arch || (SHIPS[id].unlocked && p.owner === 0)));   // phase 6: the Guardian is the player's once unlocked
 }
 
 function speedMult(p) { return 1 + 0.25 * Math.max(0, shipyardLevel(p) - 1); }
@@ -127,6 +128,7 @@ export function refreshDefense(w, p, fill = false) {
       dMax += BUILDINGS.shieldDome.dome.hp * s.lvl;
     }
   }
+  dMax *= archDomeBonus(w, p);   // phase 6: the Architects' shield room
   const tk = traitDefense(p);   // fortified moon
   tMax *= tk; dps *= tk;
   const growT = Math.max(0, tMax - d.turretHpMax);

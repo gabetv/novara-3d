@@ -12,7 +12,7 @@ export const STYLE_IDS = ['novara', 'orion', 'vael', 'nyx'];
 
 let seed = 7;
 let PSCALE = 1;   // plating density of the model being built (set per class in buildModel)
-const PSCALE_OF = { swarmer: 1.9, weaver: 1.5, nest: 0.6, fighter: 1.9, interceptor: 1.8, bomber: 1.6, cruiser: 1.3, frigate: 1.2, destroyer: 1.0, dreadnought: 0.8 };
+const PSCALE_OF = { guardian: 0.9, swarmer: 1.9, weaver: 1.5, nest: 0.6, fighter: 1.9, interceptor: 1.8, bomber: 1.6, cruiser: 1.3, frigate: 1.2, destroyer: 1.0, dreadnought: 0.8 };
 function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
 const rr = (a, b) => a + (b - a) * rnd();
 
@@ -833,7 +833,25 @@ function nest(M) {
   }
 }
 
-const BUILD = { fighter, interceptor, bomber, cruiser, frigate, destroyer, dreadnought, swarmer, weaver, nest };
+/** phase 6: the Architects' Guardian (~14 long): nacre-white slender hull, two forward prongs framing a light core,
+ * swept back fins, blue light lines along the spine. Same for every style (original design). */
+function guardian(M) {
+  L(M, [[-6.5, 0.6, 0.55, -0.5, 0.3], [-3.5, 1.2, 0.95, -0.8, 0.5], [0.5, 1.0, 0.8, -0.7, 0.45], [3.0, 0.55, 0.45, -0.4, 0.25]], LIGHT, { win: 1 });
+  plating(M, [[-6.5, 0.6, 0.55, -0.5, 0.3], [-3.5, 1.2, 0.95, -0.8, 0.5], [0.5, 1.0, 0.8, -0.7, 0.45], [3.0, 0.55, 0.45, -0.4, 0.25]], -6.2, 2.8, 8, 0, LIGHT, 0.4);
+  for (const s of [-1, 1]) {
+    L(M, [[1.5, 0.32, 0.3, -0.3, 0.14], [5.8, 0.18, 0.18, -0.18, 0.08], [7.2, 0.04, 0.04, -0.04, 0.02]], LIGHT, { z: 0.85 * s });
+    gb(M, 4.6, 0.06, 0.06, 4.0, 0.0, 0.62 * s, 1.2);
+    wing(M, [-2.5, -0.1, 0.9 * s], [-6.0, -0.35, 3.6 * s], 3.4, 1.0, 0.14, LIGHT);
+    gb(M, 2.4, 0.04, 0.05, -4.2, -0.12, 2.2 * s, 1.1);
+    wing(M, [-4.5, 0.5, 0.3 * s], [-6.0, 1.9, 0.9 * s], 1.6, 0.6, 0.1, ACC);
+  }
+  M.glow.push(gfin(bake(new THREE.SphereGeometry(0.55, 14, 10), 4.2, 0, 0), 1.6));
+  gb(M, 8.5, 0.06, 0.08, -2.0, 0.98, 0, 1.2);
+  canopy(M, 1.0, 0.8, 1.6, 0.4, 0.28);
+  for (const z of [-0.5, 0.5]) { bell(M, -6.7, 0, z, 0.38, 0.6); }
+}
+
+const BUILD = { fighter, interceptor, bomber, cruiser, frigate, destroyer, dreadnought, swarmer, weaver, nest, guardian };
 const SMALL = { fighter: true, interceptor: true, bomber: true };
 
 /** Build one model: { hull, glow, eng, nav, len }. style = 0..3 (faction index). */

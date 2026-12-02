@@ -20,6 +20,7 @@ addStrings({
     'cn.ally.3': '« Alliance optimale. Menace commune : la Nuée. »',
     'cn.you.ally': '« Alliance scellée. Que la Nuée tremble. »',
     'cn.swarm': 'Dans la ceinture, quelque chose s’éveille… et se multiplie.',
+    'cn.arch': 'Sous la mer de {p}, une cité attend depuis des millénaires. Les Architectes ont laissé leur savoir.',
     'cn.win': 'Le système est à vous.', 'cn.lose': 'La dernière lumière de Novara s’éteint.',
   },
   en: {
@@ -36,6 +37,7 @@ addStrings({
     'cn.ally.3': '“Optimal alliance. Common threat: the Swarm.”',
     'cn.you.ally': '“Alliance sealed. Let the Swarm tremble.”',
     'cn.swarm': 'In the belt, something wakes up… and multiplies.',
+    'cn.arch': 'Off the shores of {p}, a city has waited for millennia. The Architects left their knowledge behind.',
     'cn.win': 'The system is yours.', 'cn.lose': 'The last light of Novara goes out.',
   },
 });
@@ -104,6 +106,10 @@ export function createCinema({ hudRoot, getWorld, getControls }) {
       const ally = kind === 'ally';
       begin({ kind: 'holo', dur: ally ? 7.5 : 6, bridge: ally, cast: [{ fid: 0, color: colorOf(0) }, { fid, color: colorOf(fid) }],
         lines: [{ at: 0.6, text: t(`cn.${ally ? 'ally' : 'truce'}.${fid}`) }].concat(ally ? [{ at: 4.2, text: t('cn.you.ally') }] : []) });
+    },
+    architects(pos, name) {
+      begin({ kind: 'space', dur: 5, lines: [{ at: 0.4, text: t('cn.arch', { p: name }) }],
+        shot: (c) => { if (c.flyTo) c.flyTo(pos, 120, Math.atan2(pos.z, pos.x) + 2.0, 0.5, 2.6); } });
     },
     swarmWake(pos) {
       begin({ kind: 'space', dur: 4.5, lines: [{ at: 0.3, text: t('cn.swarm') }],

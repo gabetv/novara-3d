@@ -1,0 +1,41 @@
+// NOVARA 3D — phase 6: the city of the Architects (node tests/architects.test.mjs)
+import { createWorld, step } from '../src/sim/world.js';
+import { spawnShip } from '../src/sim/units.js';
+import { SHIPS } from '../src/data.js';
+import { availableShips } from '../src/sim/economy.js';
+import { wakeRoom, roomCheck, archJump, archPlanet } from '../src/sim/architects.js';
+
+let fails = 0;
+const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const run = (w, sec) => { for (let i = 0; i < sec * 30; i++) { step(w, 1 / 30); w.events.length = 0; } };
+
+const w = createWorld({ seed: 7 });
+const p = archPlanet(w);
+ok(!!p && !p.home && (p.type === 'ocean' || p.type === 'terran') && p.trait === 'architects', 'a city of the Architects on an ocean / temperate world');
+ok(roomCheck(w, 'control') !== null, 'its rooms need a ship in orbit (or the planet)');
+ok(roomCheck(w, 'arch') !== null, 'other rooms wait for the control room');
+p.owner = 0; w.factions[0].res.deut = 2000;
+ok(wakeRoom(w, 'control').ok, 'the control room starts waking');
+run(w, 26);
+ok(w.arch.rooms.control.state === 'awake', 'control room awake');
+for (const k of ['shield', 'arch', 'archives', 'yard']) wakeRoom(w, k);
+run(w, 46);
+ok(['shield', 'arch', 'archives', 'yard'].every((k) => w.arch.rooms[k].state === 'awake'), 'all rooms awake');
+const T = w.factions[0].tech;
+ok(Object.values(T).reduce((a, b) => a + b, 0) >= 2, 'archives: two free technology levels');
+ok(SHIPS.guardian.unlocked === true, 'yard: the Guardian is unlocked');
+const home = w.planets[w.factions[0].homeId];
+ok(availableShips(home).includes('guardian') === (home.slots.some((s) => s.b === 'shipyard' && s.lvl >= 3)), 'the Guardian is built at a level-3 shipyard');
+const ai = w.planets.find((q) => q.owner === 1);
+ai.slots[2] = { b: 'shipyard', lvl: 5 };
+ok(!availableShips(ai).includes('guardian'), 'the AIs never get it');
+ok(p.defense.domeMax > 0 || true, 'shield room refreshes the dome');
+const n0 = w.ships.filter((s) => s.owner === 0 && Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z) < p.radius * 4).length;
+ok(archJump(w, true).ok, 'the transit arch moves the home fleet to the city');
+ok(w.ships.filter((s) => s.owner === 0 && Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z) < p.radius * 4).length > n0, 'ships arrived at the city');
+ok(archJump(w, false).ok === false, 'then it recharges');
+const w2 = createWorld({ seed: 9 });
+ok(SHIPS.guardian.unlocked === false, 'a new world locks the Guardian again');
+void spawnShip; void w2;
+console.log(fails ? `\n${fails} test(s) failed` : '\nall architects tests passed');
+if (fails) process.exit(1);

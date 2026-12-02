@@ -35,7 +35,7 @@ function modelAt(mi) {
   if (!md) {
     const type = SHIP_IDS[Math.floor(mi / NSTYLE)];
     // the Swarm's machines look the same for every style: build once, share
-    md = MODEL_LIST[mi] = SHIPS[type].swarm && mi % NSTYLE ? modelAt(mi - (mi % NSTYLE)) : buildModel(type, mi % NSTYLE);
+    md = MODEL_LIST[mi] = (SHIPS[type].swarm || SHIPS[type].arch) && mi % NSTYLE ? modelAt(mi - (mi % NSTYLE)) : buildModel(type, mi % NSTYLE);
   }
   return md;
 }
@@ -105,7 +105,7 @@ const CHEV_GEO = new THREE.ShapeGeometry(new THREE.Shape([
 const RING_BILL_GEO = new THREE.RingGeometry(0.9, 1, 48);
 const NAV_COL = [new THREE.Color(1, 0.12, 0.1), new THREE.Color(0.2, 1, 0.35), new THREE.Color(1, 1, 1)];  // port, starboard, top
 // plume length at full speed, in ship lengths (fighters: 2.5 x their length; capitals: 1 x)
-const PLUME_FULL = { swarmer: 2.2, weaver: 1.2, nest: 0, fighter: 2.5, interceptor: 2.2, bomber: 1.6, cruiser: 1.0, frigate: 1.1, destroyer: 1.0, dreadnought: 0.8 };
+const PLUME_FULL = { guardian: 1.4, swarmer: 2.2, weaver: 1.2, nest: 0, fighter: 2.5, interceptor: 2.2, bomber: 1.6, cruiser: 1.0, frigate: 1.1, destroyer: 1.0, dreadnought: 0.8 };
 
 function makeGlowTexture() {
   const c = document.createElement('canvas');

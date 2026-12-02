@@ -1093,6 +1093,14 @@ uniform float uNear;`)
       orbitG.add(fr);
       orbitG.rotation.z = 0.15;
       spinY = 0.05;
+    } else if (kind === 'architects') {   // phase 6: the Architects' spire, visible from orbit
+      const nac = new THREE.MeshStandardMaterial({ color: 0xeef3f8, roughness: 0.25, metalness: 0.5, flatShading: true });
+      const lat = 0.25, lon = r() * Math.PI * 2;
+      const site = new THREE.Group();
+      seat(site, lat, lon, 0);
+      const sp = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.02, R * 0.09, R * 0.55, 6), nac); sp.position.y = R * 0.27; site.add(sp);
+      for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; const arm = new THREE.Mesh(new THREE.BoxGeometry(R * 0.32, R * 0.03, R * 0.06), nac); arm.position.set(Math.cos(a) * R * 0.16, R * 0.02, Math.sin(a) * R * 0.16); arm.rotation.y = -a; site.add(arm); }
+      const tip = new THREE.Mesh(new THREE.OctahedronGeometry(R * 0.04, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 1.4, 2.2) })); tip.position.y = R * 0.57; site.add(tip);
     } else if (kind === 'moon') {
       const rock = new THREE.MeshStandardMaterial({ color: 0x9aa2ae, roughness: 0.95, flatShading: true });
       const moon = new THREE.Mesh(new THREE.IcosahedronGeometry(R * 0.22, 1), rock);

@@ -11,9 +11,11 @@ import { PLANET_TYPES } from '../data.js';
 import { rng } from '../core/util.js';
 import { surfaceOf, slotTile, HEX_R } from '../sim/surface.js';
 import { poiOn } from '../sim/expeditions.js';
+import { buildArchitectsCity } from './architectsCity.js';
 import { MODELS, SLOT_MODEL, makeMats } from './surfaceModels.js';
 
 const S = 4;                                   // hex radius (world units)
+const CITY_AT = { x: -40, z: -56 };            // behind the island as seen by the default camera              // phase 6: the Architects' city, beside the island
 export const hexPos = (q, r) => ({ x: S * Math.sqrt(3) * (q + r / 2), z: S * 1.5 * r });
 function hexRound(fq, fr) {
   let x = fq, z = fr, y = -x - z;
@@ -325,6 +327,14 @@ export function createSurfaceView(renderer) {
       poiViews.push({ q, g, beacon, scan, spin });
     }
 
+    // ---- phase 6: the city of the Architects floats beside the island of its world
+    let city = null;
+    if (w.arch && w.arch.pid === p.id) {
+      city = buildArchitectsCity();
+      city.group.position.set(CITY_AT.x, -0.4, CITY_AT.z);
+      root.add(city.group);
+    }
+
     // life: drones, rovers, clouds
     const drones = [];
     const droneG = new THREE.Group(); root.add(droneG);
@@ -356,7 +366,7 @@ export function createSurfaceView(renderer) {
       clouds.push(c);
     }
 
-    built = { p, Sf, tileTop, tileDeco, sel, hints, hintMat, buildings: new Map(), drones, rovers, clouds, sea, seaBase, sun, puffs: [], foam, landmark, poiViews };
+    built = { p, Sf, tileTop, tileDeco, sel, hints, hintMat, buildings: new Map(), drones, rovers, clouds, sea, seaBase, sun, puffs: [], foam, landmark, poiViews, city };
     sync(w);
   }
 
@@ -462,6 +472,7 @@ export function createSurfaceView(renderer) {
       v.o.rotation.y = Math.atan2(-(v.b.z - v.a.z), v.b.x - v.a.x);
     }
     for (const c of built.clouds) { c.position.x += dt * 1.6; if (c.position.x > 110) c.position.x = -110; }
+    if (built.city && curW && curW.arch) { const rs = {}; for (const k in curW.arch.rooms) rs[k] = curW.arch.rooms[k].state; built.city.update(dt, rs); }
     for (const v of built.poiViews) {   // phase 3: site beacons and the expedition scan
       const running = v.q.state === 'running';
       v.beacon.visible = v.q.state === 'open';
@@ -501,6 +512,10 @@ export function createSurfaceView(renderer) {
     const rc = dom.getBoundingClientRect();
     ndc.set(((cx - rc.left) / rc.width) * 2 - 1, -((cy - rc.top) / rc.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
+    if (built.city) {   // phase 6: the city is picked as a whole (-1)
+      const c = new THREE.Vector3(CITY_AT.x, 6, CITY_AT.z);
+      if (ray.ray.distanceSqToPoint(c) < 24 * 24) return -1;
+    }
     if (!ray.ray.intersectPlane(plane, hit)) return null;
     const fq = (Math.sqrt(3) / 3 * hit.x - hit.z / 3) / S, fr = (2 / 3 * hit.z) / S;
     const [q, r] = hexRound(fq, fr);
@@ -509,7 +524,7 @@ export function createSurfaceView(renderer) {
   }
   function select(i) {
     if (!built) return;
-    if (i == null) { built.sel.visible = false; return; }
+    if (i == null || i < 0) { built.sel.visible = false; return; }
     const c = tileCentre(i);
     built.sel.position.set(c.x, c.y + 0.08, c.z); built.sel.visible = true;
   }
@@ -561,7 +576,7 @@ export function createSurfaceView(renderer) {
   /* -- camera input from the UI -- */
   function orbit(dx, dy) { cam.yaw -= dx * 0.006; cam.pitch = Math.max(0.28, Math.min(1.35, cam.pitch + dy * 0.004)); }
   function zoom(k) { cam.goalDist = Math.max(22, Math.min(110, cam.goalDist * k)); }
-  function focusTile(i) { if (!built || i == null) return; const c = tileCentre(i); cam.tx += (c.x - cam.tx) * 0.5; cam.tz += (c.z - cam.tz) * 0.5; }
+  function focusTile(i) { if (!built || i == null) return; if (i < 0) { cam.tx += (CITY_AT.x - cam.tx) * 0.6; cam.tz += (CITY_AT.z - cam.tz) * 0.6; cam.goalDist = Math.max(cam.goalDist, 75); return; } const c = tileCentre(i); cam.tx += (c.x - cam.tx) * 0.5; cam.tz += (c.z - cam.tz) * 0.5; }
   // phase 2: arriving from orbit, the camera falls from high above the clouds down to the colony
   const DESCENT = 2.6;
   let descent = 0;
@@ -570,7 +585,7 @@ export function createSurfaceView(renderer) {
   return {
     scene, camera,
     get planetId() { return built ? built.p.id : null; },
-    open(w, p, fromOrbit) { build(w, surfaceOf(w, p) && p); reset(fromOrbit); },
+    open(w, p, fromOrbit) { build(w, surfaceOf(w, p) && p); reset(fromOrbit); if (built && built.city) { cam.tx = -24; cam.tz = -36; cam.goalDist = 104; } },
     get descending() { return descent > 0; },
     close() { clear(); launch = null; },
     update, pick, select, hint, orbit, zoom, focusTile, startLaunch,

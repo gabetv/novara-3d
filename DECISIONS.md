@@ -291,3 +291,28 @@ les astéroïdes n'ont pas de collision ».
   cases à facettes nuancées, couleurs violet/rouille adoucies, bâtiments +12 %. Défauts restants signalés : surfaces de
   bâtiments encore lisses (pas de panneaux ni d'usure), mer unie sans rivage ni écume, cases vides peu habitées.
 - Mesure (passer la colonie, puis Auto + Flotte auto) : graine 99 victoire 7,1 min, graine 7 victoire 13 min.
+
+## 2026-12-03 — Plan d'action en 6 phases (demande : graphismes niveau No Man's Sky avec audit, planètes à visiter, actions, alliances, scènes et cinématiques, zones technologiques « comme Stargate Atlantis »)
+Audit (relecteur indépendant, à l'œil sur 5 captures) : colonie 6/10, vaisseaux 5/10, vue spatiale 4/10, nid 4/10,
+planète de près 3/10. Non atteignable sur téléphone : descente continue sans chargement à l'échelle planétaire, flore
+dense + nuages volumétriques plein écran, atmosphère physique exacte.
+- Phase 1 (`render/scene.js`, `planets.js`, `ships.js`, `fog.js`) : un ciel par système (5 palettes : nébuleuses,
+  filaments, vides sombres, fond teinté), étalonnage à virage partiel (ombres teintées, hautes lumières chaudes) + grain,
+  atmosphères à diffusion approchée (limbe éclairé, bande de coucher de soleil, lueur avant), nuages plus visibles, biomes
+  et grain sur les terres, contre-jour froid sur les coques, voile d'exploration teinté.
+- Phase 2 (`render/surface.js`, `main.js`) : toute planète découverte se visite ; entrée atmosphérique (lueur, stries)
+  et caméra qui tombe des nuages ; écume, îlots à l'horizon, un lieu remarquable par type (volcan fumant, arche de pierre,
+  aiguilles de glace, rochers flottants, arbre géant).
+- Phase 3 (`sim/expeditions.js`) : sites au sol (ruines, épaves, anomalies, capsules) modélisés ; expédition (deutérium,
+  20-35 s) si la planète est à vous ou si un vaisseau est en orbite ; récompenses ou ennuis ; objectif « expéditions ».
+- Phase 4 (`sim/diplomacy.js`, `ui/diplomacy.js`) : personnalités, attitude, guerre / trêve / alliance, cadeaux,
+  commerce, tribut, rupture (les autres s'en souviennent), offres des empires, aide des alliés, victoire partagée.
+  Désactivée en mode histoire (il a son propre pacte).
+- Phase 5 (`render/hologram.js`, `ui/cinema.js`) : salle d'hologrammes (dirigeants originaux), premier contact, trêve,
+  alliance ; plans de caméra : réveil de la Nuée, découverte de la cité, fin de partie ; bandes cinéma, sous-titres, Passer.
+- Phase 6 (`sim/architects.js`, `render/architectsCity.js`) : création originale (aucun nom, objet ni anneau de la
+  série) : la cité des Architectes à côté de l'île d'un monde océan/tempéré ; 5 salles à réveiller (contrôle, bouclier ×3
+  sur le dôme, arche de transit en ogive pour sauter une flotte entre le monde natal et la cité, archives = 2 technologies,
+  chantier = le Gardien, vaisseau unique réservé au joueur).
+- Mesure sans clic (Auto + Flotte auto, colonie passée) : graine 7 victoire 16 min, 123 victoire 12,4 min.
+- Pas de nouvelle critique visuelle sur les phases 1 à 6 (l'utilisateur donnera son avis à la fin de la phase 6).

@@ -77,6 +77,13 @@ export const SHIPS = {
     weapon: { kind: 'beam', damage: 150, cooldown: 2.2, range: 140 }, vs: { cruiser: 1.7, planet: 2.0, fighter: 0.35 },
     desc: 'Vaisseau amiral. Brise les lignes et les défenses planétaires.',
   },
+  // ---- phase 6: the Architects' Guardian (unlocked by waking the Architects' yard, sim/architects.js) ----
+  guardian: {
+    name: 'Gardien des Architectes', cost: { metal: 620, crystal: 480, deut: 180 }, time: 30, shipyard: 3, arch: true, unlocked: false,
+    hull: 1100, shield: 900, speed: 30, turn: 1.6, size: 5.0,
+    weapon: { kind: 'beam', damage: 70, cooldown: 1.2, range: 135 }, vs: { planet: 1.4, fighter: 0.8 },
+    desc: 'Vaisseau des Architectes remis en service : bouclier immense, rayon précis, rapide pour sa taille.',
+  },
   // ---- the Swarm (owner -2, never built in a shipyard: shipyard 99) ----
   swarmer: {
     name: 'Essaimeur', cost: { metal: 0, crystal: 0, deut: 0 }, time: 1, shipyard: 99, swarm: true,
@@ -148,6 +155,7 @@ Object.entries({
   interceptor: ['Interceptor', 'Fighter hunter. Tears through swarms.'],
   cruiser: ['Cruiser', 'Versatile and sturdy. The backbone of the fleet.'],
   destroyer: ['Heavy destroyer', 'Flagship. Breaks battle lines and planetary defenses.'],
+  guardian: ['Architects’ Guardian', 'An Architects’ ship back in service: huge shield, precise beam, fast for its size.'],
   swarmer: ['Swarmer', 'Swarm drone. Every ship it destroys becomes a new drone.'],
   weaver: ['Weaver', 'Swarm machine that devours buildings to replicate.'],
   nest: ['Swarm nest', 'The heart of the Swarm: it builds the drones. Destroy it and the machines shut down.'],

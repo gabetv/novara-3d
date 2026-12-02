@@ -1345,3 +1345,8 @@ body.surface .dip-offer, body.surface .dip-panel { display: none !important; }
   background: rgba(10, 20, 34, 0.75); border: 1px solid rgba(160, 220, 255, 0.5); color: #dff4ff; font-weight: 600; cursor: pointer; }
 body.cinema-on .hud-root > *:not(.cinema) { opacity: 0; pointer-events: none; transition: opacity 0.3s; }
 body.mobile .cn-sub { font-size: 14px; bottom: 12vh; }
+
+/* phase 6: the Architects' city */
+.su-kind.k-arch { color: #9fe8ff; letter-spacing: 0.06em; }
+.su-opt.room.awake { border-color: rgba(120, 220, 255, 0.7); background: rgba(20, 50, 80, 0.8); }
+.su-opt.room em.ok { color: #8fe6ff; }

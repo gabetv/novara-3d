@@ -7,6 +7,7 @@ import { BUILDINGS } from '../data.js';
 import { slotActions, orderBuild } from '../sim/economy.js';
 import { COLONY, COLONY_IDS, colName, colDesc, colonyCheck, colonyBuild, colonyStats, colonyDemolish, surfaceOf, slotTile } from '../sim/surface.js';
 import { traitName } from '../sim/traits.js';
+import { ROOMS, roomName, roomDesc, roomCost, roomTime, roomCheck, wakeRoom, roomProgress, archJump } from '../sim/architects.js';
 import { poiAt, poiOn, poiName, poiDesc, expeditionCheck, launchExpedition, expeditionCost, expeditionTime, expeditionProgress } from '../sim/expeditions.js';
 
 addStrings({
@@ -59,6 +60,23 @@ export function createSurfaceUI(hud, H, api) {
   function sheetHtml() {
     const w = W(), p = planet();
     if (!w || !p || sel == null) return '';
+    if (sel === -1 && w.arch) {   // phase 6: the city of the Architects
+      const A = w.arch;
+      let body = ROOMS.map((k) => {
+        const st = A.rooms[k].state, pr = roomProgress(w, k);
+        const why = st === 'sleep' ? roomCheck(w, k) : null;
+        const head = `<span class="su-main"><b>${esc(roomName(k))}${st === 'awake' ? ' ✦' : ''}</b><small>${esc(roomDesc(k))}</small>`;
+        if (st === 'awake') return `<div class="su-opt room awake">${head}<em class="ok">${esc(t('ar.awake'))}</em></span></div>`;
+        if (st === 'waking') return `<div class="su-opt room">${head}<div class="su-prog"><i style="width:${Math.round(pr * 100)}%"></i></div><small>${esc(t('ar.waking', { p: Math.round(pr * 100) }))}</small></span></div>`;
+        return `<button class="su-opt room${why ? ' off' : ''}" data-su="room" data-room="${k}"${why ? ' disabled' : ''}>${head}<span class="su-cost">${esc(t('ar.wake', { d: roomCost(k), s: fmt.time(roomTime(k)) }))}</span>${why ? `<em>${esc(why)}</em>` : ''}</span></button>`;
+      }).join('');
+      if (A.rooms.arch.state === 'awake') {
+        const cd = A.jumpCd > 0 ? `<small class="su-muted">${esc(t('ar.jump.cd', { s: Math.ceil(A.jumpCd) }))}</small>` : '';
+        body += `<div class="sb-row"><button class="sbig explore" data-su="jump" data-dir="city"${A.jumpCd > 0 ? ' disabled' : ''}>${icon('jump')}<b>${esc(t('ar.jump.toCity'))}</b></button></div>`;
+        body += `<div class="sb-row"><button class="sbig explore" data-su="jump" data-dir="home"${A.jumpCd > 0 ? ' disabled' : ''}>${icon('jump')}<b>${esc(t('ar.jump.toHome'))}</b></button></div>${cd}`;
+      }
+      return `<header class="ph-head"><span class="su-kind k-arch">${esc(t('ar.city'))}</span><button class="x" data-su="close" title="${esc(t('hud.close'))}">${icon('close')}</button></header><div class="su-list">${body}</div>`;
+    }
     const S = surfaceOf(w, p), tl = S.tiles[sel];
     const kind = `<span class="su-kind k-${tl.kind}">${esc(t(`su.k.${tl.kind}`))}</span>`;
     let body = '';
@@ -151,10 +169,11 @@ export function createSurfaceUI(hud, H, api) {
     const sh = $('.su-sheet');
     sh.hidden = sel == null || api.surfaceView.launching;
     if (sel != null) {
-      const tl = surfaceOf(w, p).tiles[sel];
+      const tl = sel >= 0 ? surfaceOf(w, p).tiles[sel] : { b: 'city', t: 0, total: 1 };
       const q = !col && tl.slot != null ? p.queue.find((it) => it.kind === 'build' && it.slot === tl.slot) : null;
-      const qq = poiAt(w, p.id, sel);
-      const s3 = `${qq ? qq.state + Math.floor((expeditionProgress(w, qq.id) || 0) * 20) : ''}|${sel}|${tl.b}|${tl.t > 0 ? Math.floor(10 * tl.t / Math.max(1, tl.total)) : 0}|${q ? Math.floor(10 * q.t / q.total) : ''}|${Math.floor(w.factions[0].res.metal / 15)}|${Math.floor(w.factions[0].res.crystal / 15)}|${Math.floor(w.factions[0].res.deut / 10)}|${p.slots.map((x) => x.b + x.lvl).join()}|${sig}`;
+      const qq = sel >= 0 ? poiAt(w, p.id, sel) : null;
+      const archSig = sel === -1 && w.arch ? Object.values(w.arch.rooms).map((r) => r.state + Math.floor((r.total ? 1 - r.t / r.total : 0) * 20)).join() + Math.ceil(w.arch.jumpCd / 5) : '';
+      const s3 = `${archSig}|${qq ? qq.state + Math.floor((expeditionProgress(w, qq.id) || 0) * 20) : ''}|${sel}|${tl.b}|${tl.t > 0 ? Math.floor(10 * tl.t / Math.max(1, tl.total)) : 0}|${q ? Math.floor(10 * q.t / q.total) : ''}|${Math.floor(w.factions[0].res.metal / 15)}|${Math.floor(w.factions[0].res.crystal / 15)}|${Math.floor(w.factions[0].res.deut / 10)}|${p.slots.map((x) => x.b + x.lvl).join()}|${sig}`;
       if (s3 !== sheetSig) { sheetSig = s3; sh.innerHTML = sheetHtml(); }
     }
     // green outlines where something can be built
@@ -179,6 +198,8 @@ export function createSurfaceUI(hud, H, api) {
     if (!b) return;
     const w = W(), p = planet();
     if (b.dataset.su === 'close') { selectTile(null); return; }
+    if (b.dataset.su === 'room') { const r = wakeRoom(w, b.dataset.room); if (!r.ok) hud.toast(r.error, 'bad'); sheetSig = ''; return; }
+    if (b.dataset.su === 'jump') { const r = archJump(w, b.dataset.dir === 'city'); if (!r.ok) hud.toast(r.error, 'bad'); sheetSig = ''; return; }
     if (b.dataset.su === 'expedition') { const r = launchExpedition(w, Number(b.dataset.poi)); if (!r.ok) hud.toast(r.error, 'bad'); else { sheetSig = ''; hud.toast(t('ex.running', { p: 0 }), 'good'); } return; }
     if (b.dataset.su === 'demolish' && sel != null) { const r = colonyDemolish(w, sel); if (!r.ok) hud.toast(r.error, 'bad'); sheetSig = ''; return; }
     if (b.dataset.su === 'back') { selectTile(null); api.exitSurface(); return; }
