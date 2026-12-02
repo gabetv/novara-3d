@@ -249,10 +249,12 @@ function resolveGoal(w, s, T) {
 
 /* ---------- lead: engagement hooks (ENGAGE.md) ---------- */
 /** Player-piloted ship: direct arcade control from s.pilot = {thrust, strafe, turn, boost}. */
+const PILOT_ALT = 160;   // piloted ships can climb / dive this far from the system plane
 function pilotShip(w, s, T, dt) {
   const c = s.pilot || {};
-  const sm = (s.mods ? s.mods.speed : 1) * (c.boost ? 1.8 : 1);
-  const maxV = T.speed * 1.25 * sm;
+  // pilot pass: a piloted ship is faster than its AI-flown sisters, boost really kicks
+  const sm = (s.mods ? s.mods.speed : 1) * (c.boost ? 2.2 : 1);
+  const maxV = T.speed * 1.6 * sm;
   s.yaw = wrapAngle(s.yaw + (c.turn || 0) * Math.max(1.2, T.turn * 1.3) * dt);
   const fx = Math.cos(s.yaw), fz = Math.sin(s.yaw);
   const acc = T.speed * 1.4 * sm;
@@ -263,13 +265,17 @@ function pilotShip(w, s, T, dt) {
   const v = Math.hypot(s.vel.x, s.vel.z);
   if (v > maxV) { s.vel.x *= maxV / v; s.vel.z *= maxV / v; }
   s.pos.x += s.vel.x * dt; s.pos.z += s.vel.z * dt;
-  s.pos.y += (0 - s.pos.y) * Math.min(1, dt * 2);
+  // up / down (pilot pass): vertical speed follows the climb input, the altitude is kept when released
+  const vyT = (c.climb || 0) * T.speed * 0.9 * (c.boost ? 1.5 : 1);
+  s.vel.y = (s.vel.y || 0) + (vyT - (s.vel.y || 0)) * Math.min(1, dt * 4);
+  s.pos.y = Math.max(-PILOT_ALT, Math.min(PILOT_ALT, s.pos.y + s.vel.y * dt));
 }
 
 function steerShip(w, s, dt) {
   const T = SHIPS[s.type];
   if (!T) return;
   if (s.piloted) { pilotShip(w, s, T, dt); return; }
+  if (s.pos.y > 0.5 || s.pos.y < -0.5) { s.pos.y += (0 - s.pos.y) * Math.min(1, dt * 0.8); s.vel.y = 0; }   // back to the plane after piloting
   if (s.disabledUntil != null && w.t < s.disabledUntil) {   // EMP: drift, no control
     const k = Math.exp(-1.2 * dt);
     s.vel.x *= k; s.vel.z *= k; s.pos.x += s.vel.x * dt; s.pos.z += s.vel.z * dt;

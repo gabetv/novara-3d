@@ -16,10 +16,11 @@ addStrings({
     'pilot.ab.destroyer': 'Canon principal',
     'pilot.ab.generic': 'capacité',
     'pilot.title': 'PILOTAGE — {name}',
-    'pilot.hint': 'F / Échap : quitter · Clic droit : {ability}',
+    'pilot.hint': 'Z/S : avancer · Q/D : tourner · Espace / C : monter / descendre · Maj : boost · clic : tir · clic droit : {ability} · F / Échap : quitter',
     'pilot.hull': 'COQUE',
     'pilot.shield': 'BOUCLIER',
     'pilot.speed': 'VITESSE',
+    'pilot.alt': 'ALT',
     'pilot.abilityUnavailable': 'Capacité indisponible',
     'pilot.abilityNotReady': 'Capacité pas encore prête',
     'pilot.selectFirst': 'Sélectionnez un vaisseau pour le piloter (F)',
@@ -27,7 +28,7 @@ addStrings({
     'pilot.exit': 'Quitter',
     'pilot.fire': 'TIR',
     'pilot.boost': 'BOOST',
-    'pilot.touchHint': 'Le vaisseau avance seul : glissez le pouce à gauche pour tourner (vers le bas = ralentir). Tir automatique sur la cible verrouillée.',
+    'pilot.touchHint': 'Le vaisseau avance seul. Pouce à gauche : gauche / droite pour tourner, haut / bas pour monter et descendre. TIR à droite (automatique sur une cible verrouillée).',
   },
   en: {
     'pilot.ab.fighter': 'Afterburner',
@@ -36,10 +37,11 @@ addStrings({
     'pilot.ab.destroyer': 'Main cannon',
     'pilot.ab.generic': 'ability',
     'pilot.title': 'PILOTING — {name}',
-    'pilot.hint': 'F / Esc: exit · Right click: {ability}',
+    'pilot.hint': 'W/S: thrust · A/D: turn · Space / C: up / down · Shift: boost · click: fire · right click: {ability} · F / Esc: exit',
     'pilot.hull': 'HULL',
     'pilot.shield': 'SHIELD',
     'pilot.speed': 'SPEED',
+    'pilot.alt': 'ALT',
     'pilot.abilityUnavailable': 'Ability unavailable',
     'pilot.abilityNotReady': 'Ability not ready yet',
     'pilot.selectFirst': 'Select a ship to pilot it (F)',
@@ -47,7 +49,7 @@ addStrings({
     'pilot.exit': 'Exit',
     'pilot.fire': 'FIRE',
     'pilot.boost': 'BOOST',
-    'pilot.touchHint': 'The ship flies forward on its own: drag your thumb on the left to turn (down = slow). Auto-fire on the locked target.',
+    'pilot.touchHint': 'The ship flies on its own. Left thumb: left / right to turn, up / down to climb and dive. FIRE on the right (automatic on a locked target).',
   },
 });
 
@@ -76,6 +78,7 @@ const STYLE = `
 .pilot-hud .ph-sh{background:#7fd8ff !important}
 .pilot-hud .ph-speed{position:absolute;right:18px;bottom:18px;text-align:right;font-size:12px;letter-spacing:.14em}
 .pilot-hud .ph-speed b{display:block;font-size:30px;letter-spacing:0;font-variant-numeric:tabular-nums}
+.pilot-hud .ph-speed small{display:block;margin-top:3px;font-size:12px;letter-spacing:.1em;opacity:.85}
 .pilot-hud .ph-hint{position:absolute;left:18px;bottom:18px;font-size:12px;letter-spacing:.06em;opacity:.85}
 body.piloting, body.piloting *{cursor:none !important}
 .pilot-hud .ph-exit{position:absolute;right:14px;top:62px;pointer-events:auto;cursor:pointer !important;padding:8px 14px;min-height:40px;border-radius:6px;border:1px solid rgba(94,242,232,.6);background:rgba(4,10,20,.75);color:#dff9ff;font:700 13px 'Exo 2',sans-serif;letter-spacing:.12em;text-transform:uppercase}
@@ -131,7 +134,7 @@ export function createPilot(ctx, world, views, controls) {
   let hud = null;
   let abilityMod = null;
   let lastSpeed = -1, lastHull = -1, lastSh = -1, lastCrossX = NaN, lastCrossY = NaN, lastLockShown = false;
-  let lastLockX = NaN, lastLockY = NaN;
+  let lastLockX = NaN, lastLockY = NaN, lastAlt = NaN;
 
   let absPromise = null;
   const loadAbilities = () => {
@@ -253,7 +256,7 @@ export function createPilot(ctx, world, views, controls) {
         '<div class="ph-row"><span class="ph-l-hull"></span><div class="ph-bar"><i class="ph-hull"></i></div></div>' +
         '<div class="ph-row"><span class="ph-l-sh"></span><div class="ph-bar"><i class="ph-sh"></i></div></div>' +
       '</div>' +
-      '<div class="ph-speed"><b>0</b><span class="ph-l-speed"></span></div>' +
+      '<div class="ph-speed"><b>0</b><span class="ph-l-speed"></span><small class="ph-alt"></small></div>' +
       '<div class="ph-hint"></div>' +
       '<button class="ph-exit"></button>' +
       '<div class="ph-touch"><div class="ph-steer"><span class="ph-steer-tip"></span><div class="ph-joy"><i class="ph-knob"></i></div></div>' +
@@ -294,6 +297,8 @@ export function createPilot(ctx, world, views, controls) {
     if (Math.abs(sr - lastSh) > 0.002) { hud.sh.style.transform = 'scaleX(' + sr + ')'; lastSh = sr; }
     const sp = Math.round(Math.hypot(ship.vel.x, ship.vel.z));
     if (sp !== lastSpeed) { hud.speed.textContent = String(sp); lastSpeed = sp; }
+    const alt = Math.round(ship.pos.y);
+    if (alt !== lastAlt) { lastAlt = alt; const el = hud.root.querySelector('.ph-alt'); if (el) el.textContent = t('pilot.alt') + ' ' + (alt > 0 ? '+' : '') + alt; }
   }
 
   /* ---------- aim assist ---------- */
@@ -366,6 +371,7 @@ export function createPilot(ctx, world, views, controls) {
     savedSel.length = 0;
     bus.emit('selection', world.selection);
     destroyHud();
+    dropStreaks();
     document.body.classList.remove('piloting');
     camera.fov = baseFov;
     camera.updateProjectionMatrix();
@@ -437,6 +443,55 @@ export function createPilot(ctx, world, views, controls) {
     enter(id);
   }
 
+  /* ---------- speed streaks (pilot pass: "un vrai effet de vitesse") ---------- */
+  const STREAK_N = 140, BOX = 70;
+  let streaks = null;
+  const stP = new Float32Array(STREAK_N * 3);
+  function ensureStreaks() {
+    if (streaks) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(STREAK_N * 6), 3));
+    const m = new THREE.LineBasicMaterial({ color: new THREE.Color(0.75, 0.9, 1.0), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    streaks = new THREE.LineSegments(g, m);
+    streaks.frustumCulled = false;
+    streaks.renderOrder = 5;
+    (ctx.scene || camera.parent).add(streaks);
+    for (let i = 0; i < STREAK_N; i++) {
+      stP[i * 3] = camPos.x + (Math.random() - 0.5) * 2 * BOX;
+      stP[i * 3 + 1] = camPos.y + (Math.random() - 0.5) * 2 * BOX * 0.6;
+      stP[i * 3 + 2] = camPos.z + (Math.random() - 0.5) * 2 * BOX;
+    }
+  }
+  function updateStreaks(dt, sp01, boost) {
+    ensureStreaks();
+    const k = clamp((sp01 - 0.15) / 0.85, 0, 1) * (boost ? 1.4 : 1);
+    streaks.material.opacity = Math.min(0.85, 0.55 * k);
+    streaks.visible = k > 0.01;
+    if (!streaks.visible) return;
+    const vx = ship.vel.x, vy = ship.vel.y || 0, vz = ship.vel.z;
+    const v = Math.hypot(vx, vy, vz) || 1;
+    const L = 2 + 10 * k;
+    const A = streaks.geometry.attributes.position.array;
+    for (let i = 0; i < STREAK_N; i++) {
+      let x = stP[i * 3], y = stP[i * 3 + 1], z = stP[i * 3 + 2];
+      // keep the dust in a box around the camera (wrap), the ship flies through it
+      if (x - camPos.x > BOX) x -= 2 * BOX; else if (camPos.x - x > BOX) x += 2 * BOX;
+      if (y - camPos.y > BOX * 0.6) y -= 1.2 * BOX; else if (camPos.y - y > BOX * 0.6) y += 1.2 * BOX;
+      if (z - camPos.z > BOX) z -= 2 * BOX; else if (camPos.z - z > BOX) z += 2 * BOX;
+      stP[i * 3] = x; stP[i * 3 + 1] = y; stP[i * 3 + 2] = z;
+      const o = i * 6;
+      A[o] = x; A[o + 1] = y; A[o + 2] = z;
+      A[o + 3] = x - (vx / v) * L; A[o + 4] = y - (vy / v) * L; A[o + 5] = z - (vz / v) * L;
+    }
+    streaks.geometry.attributes.position.needsUpdate = true;
+  }
+  function dropStreaks() {
+    if (!streaks) return;
+    if (streaks.parent) streaks.parent.remove(streaks);
+    streaks.geometry.dispose(); streaks.material.dispose();
+    streaks = null;
+  }
+
   /* ---------- per-frame ---------- */
   function applyChase(dt) {
     const pc = ship.pilot;
@@ -447,12 +502,14 @@ export function createPilot(ctx, world, views, controls) {
     const size = T ? T.size : 2;
     const fx = Math.cos(ship.yaw), fz = Math.sin(ship.yaw);
     // desired camera: behind and above, distance proportional to ship size, height 35 % of the distance
-    const D = (14 + size * 6) * chaseK;
+    const spd = Math.hypot(ship.vel.x, ship.vel.z);
+    const sp01 = clamp(spd / ((T ? T.speed : 30) * 3.2), 0, 1);
+    const D = (14 + size * 6) * chaseK * (1 + 0.35 * sp01);
     _tgt.set(shipPos.x - fx * D, shipPos.y + D * 0.35, shipPos.z - fz * D);
     // look a little ahead, towards the velocity
     _look.set(
       shipPos.x + fx * (4 + size) + ship.vel.x * 0.25,
-      0,
+      shipPos.y + (ship.vel.y || 0) * 0.35,
       shipPos.z + fz * (4 + size) + ship.vel.z * 0.25,
     );
     const kp = 1 - Math.exp(-dt * 6), kl = 1 - Math.exp(-dt * 9);
@@ -462,7 +519,8 @@ export function createPilot(ctx, world, views, controls) {
     const rollT = -pc.turn * 0.09;
     roll += (rollT - roll) * (1 - Math.exp(-dt * 5));
     // FOV opens while boosting
-    const fovT = baseFov + (pc.boost ? 10 : 0);
+    const fovT = baseFov + 14 * sp01 + (pc.boost ? 8 : 0);
+    updateStreaks(dt, sp01, pc.boost);
     fovNow += (fovT - fovNow) * (1 - Math.exp(-dt * 4));
     if (Math.abs(camera.fov - fovNow) > 0.01) { camera.fov = fovNow; camera.updateProjectionMatrix(); }
     if (!hasOverride) overrideFn(camera);
@@ -474,12 +532,14 @@ export function createPilot(ctx, world, views, controls) {
     pc.thrust = ((k.has('KeyW') || k.has('ArrowUp')) ? 1 : 0) - ((k.has('KeyS') || k.has('ArrowDown')) ? 1 : 0);
     pc.turn = ((k.has('KeyD') || k.has('ArrowRight')) ? 1 : 0) - ((k.has('KeyA') || k.has('ArrowLeft')) ? 1 : 0);
     pc.strafe = (k.has('KeyE') ? 1 : 0) - (k.has('KeyQ') ? 1 : 0);
+    pc.climb = ((k.has('Space') || k.has('PageUp')) ? 1 : 0) - ((k.has('KeyC') || k.has('ControlLeft') || k.has('PageDown')) ? 1 : 0);
     pc.boost = k.has('ShiftLeft') || k.has('ShiftRight') || touchBoost;
     pc.fire = fireHeld || touchFire;
     if (touchOn) {
       // touch: the ship cruises on its own; the thumb steers (down = brake), auto-fire on the locked target
-      if (!pc.thrust) pc.thrust = clamp(0.7 - joy.y * 1.1, -0.6, 1);
+      if (!pc.thrust) pc.thrust = 0.85;
       pc.turn = clamp(pc.turn + joy.x * 1.25, -1, 1);
+      if (!pc.climb) pc.climb = clamp(-joy.y * 1.2, -1, 1);   // thumb up = climb
       if (lockId != null) pc.fire = true;
     }
   }
@@ -523,7 +583,7 @@ export function createPilot(ctx, world, views, controls) {
     if (!active) return;
     if (c === 'Escape') { exit(); return; }
     keys.add(c);
-    if (c.indexOf('Arrow') === 0 || c === 'Space') e.preventDefault();
+    if (c.indexOf('Arrow') === 0 || c === 'Space' || c === 'PageUp' || c === 'PageDown') e.preventDefault();
   }
   function onKeyUp(e) { keys.delete(e.code); }
   function onPointerMove(e) { if (e.pointerType === 'touch') return; mx = e.clientX; my = e.clientY; }

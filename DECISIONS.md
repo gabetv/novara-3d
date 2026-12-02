@@ -157,3 +157,11 @@ Retour joueur : « nouveaux types de vaisseaux ; seuls Frappe et Soin sont inté
   Pilotage tactile : le vaisseau avance seul (croisière 70 %), manette flottante n'importe où sur la moitié gauche
   (vers le bas = freiner), tir automatique sur la cible verrouillée, mode tactile activé sur tout appareil tactile ou
   au premier toucher (plus seulement si body.mobile). Vérifié en émulation : avance seule, tourne au pouce.
+- Retour joueur : « ajouter un haut/bas, un vrai effet de vitesse, les tirs ne marchent pas ».
+  Cause du tir : le vaisseau piloté ne tirait que si un ennemi était déjà à portée (68 u) et devant ; sinon rien.
+  Maintenant tir libre droit devant à chaque coup (portée ×1,5), qui touche le premier vaisseau ou la première planète
+  ennemie sur la ligne de tir. Haut/bas : Espace / C (ou Page haut/bas) au clavier, pouce haut/bas sur téléphone
+  (±160 u d'altitude, gardée au relâchement, retour au plan après le pilotage), affichage ALT. Vitesse : vaisseau piloté
+  ×1,6, boost ×2,2 ; traînées de poussière qui défilent (140 segments additifs, longueur et opacité selon la vitesse),
+  champ de vision qui s'ouvre (+14°) et caméra qui recule avec la vitesse. Vérifié en émulation : montée +117,
+  5 tirs en 2,5 s sans cible, traînées visibles.

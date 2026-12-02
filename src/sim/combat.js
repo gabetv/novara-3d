@@ -251,7 +251,40 @@ function updateShip(w, s, dt) {
       }
       target = best;
     }
-    if (!target) { s.cd = 0; return; }
+    if (!target) {
+      // pilot pass ("les tirs ne marchent pas"): free fire straight ahead — a visible shot every time, and it hits the
+      // first enemy ship (or enemy planet) along the line of fire
+      const R = wpn.range * 1.5;
+      const fx = Math.cos(s.yaw), fz = Math.sin(s.yaw);
+      let hit = null, ht = R;
+      for (const o of w.ships) {
+        if (o.dead || !isEnemy(s.owner, o.owner)) continue;
+        const dx = o.pos.x - s.pos.x, dy = o.pos.y - s.pos.y, dz = o.pos.z - s.pos.z;
+        const along = dx * fx + dz * fz;
+        if (along <= 0 || along > ht) continue;
+        const px = dx - fx * along, pz = dz - fz * along;
+        const rad = (SHIPS[o.type] ? SHIPS[o.type].size : 2) * 1.4 + 2.5;
+        if (px * px + pz * pz + dy * dy < rad * rad) { hit = o; ht = along; }
+      }
+      let hp = null;
+      if (!hit) {
+        for (const q of w.planets) {
+          if (!isEnemy(s.owner, q.owner)) continue;
+          const dx = q.pos.x - s.pos.x, dy = q.pos.y - s.pos.y, dz = q.pos.z - s.pos.z;
+          const along = dx * fx + dz * fz;
+          if (along <= 0 || along - q.radius > R) continue;
+          const px = dx - fx * along, pz = dz - fz * along;
+          if (px * px + pz * pz + dy * dy < q.radius * q.radius) { hp = q; ht = Math.max(0, along - q.radius); break; }
+        }
+      }
+      const to = { x: s.pos.x + fx * ht, y: s.pos.y, z: s.pos.z + fz * ht };
+      fireEvent(w, copyV(s.pos), to, s.owner, wpn.kind);
+      const dm = (s.mods ? s.mods.damage : 1) * 1.25;
+      if (hit) hurtShip(w, hit, wpn.damage * (def.vs && def.vs[hit.type] != null ? def.vs[hit.type] : 1) * dm, s.owner, s);
+      else if (hp) hurtPlanet(w, hp, wpn.damage * (def.vs && def.vs.planet != null ? def.vs.planet : 1) * dm, to);
+      s.cd = Math.max(0, s.cd + wpn.cooldown / (s.mods ? s.mods.fireRate : 1));
+      return;
+    }
   } else if (ot === 'attack' && s.order.shipId != null) {
     const t = w.shipsById.get(s.order.shipId);
     if (validTarget(s, t, wpn.range)) target = t;
