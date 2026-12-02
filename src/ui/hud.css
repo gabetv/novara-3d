@@ -1295,3 +1295,10 @@ body.mobile .su-actions { right: 8px; bottom: 8px; }
 body.mobile .su-launch { font-size: 16px; padding: 10px 18px; }
 .ss-foot { display: flex; gap: 6px; } .ss-foot .ss-det { flex: 1; }
 .su-demo { align-self: flex-start; margin-top: 4px; border-color: rgba(255, 140, 120, 0.6); color: #ffb8a8; }
+
+/* phase 2: atmospheric entry when going down from orbit */
+#reentry { position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: 0;
+  background: radial-gradient(ellipse at 50% 120%, rgba(255, 150, 60, 0.0) 30%, rgba(255, 120, 40, 0.55) 70%, rgba(255, 220, 160, 0.85) 100%),
+    repeating-linear-gradient(180deg, rgba(255, 210, 150, 0.0) 0 22px, rgba(255, 210, 150, 0.18) 22px 24px); }
+#reentry.go { animation: reentry 2.4s ease-out forwards; }
+@keyframes reentry { 0% { opacity: 0.95; background-position: 0 0, 0 0; } 45% { opacity: 0.7; background-position: 0 0, 0 -400px; } 70% { opacity: 0.35; background: rgba(255, 255, 255, 0.6); } 100% { opacity: 0; background-position: 0 0, 0 -800px; } }

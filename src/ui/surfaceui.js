@@ -16,7 +16,7 @@ addStrings({
     'su.building': 'En construction : {p} %', 'su.noSlot': 'Pas d’emplacement de construction ici. Les cases avec un bâtiment ou un contour vert en ont un.',
     'su.slot': 'Emplacement {n}', 'su.lvl': 'niv. {n}', 'su.brown': 'Énergie insuffisante : la colonie tourne au ralenti',
     'su.goal': 'Objectif', 'su.skipConfirm': 'Passer la phase de colonie ? Une colonie standard sera construite automatiquement.',
-    'su.ready': 'Fusée prête au décollage', 'su.demolish': 'Démolir (rembourse {m} métal, {c} cristal)',
+    'su.ready': 'Fusée prête au décollage', 'su.visitOnly': 'Visite : cette planète ne vous appartient pas', 'su.demolish': 'Démolir (rembourse {m} métal, {c} cristal)',
   },
   en: {
     'su.colony': 'Colony', 'su.surface': 'Surface', 'su.back': 'Back to orbit', 'su.skip': 'Skip the colony',
@@ -25,7 +25,7 @@ addStrings({
     'su.building': 'Under construction: {p}%', 'su.noSlot': 'No building slot here. Tiles with a building or a green outline have one.',
     'su.slot': 'Slot {n}', 'su.lvl': 'lvl {n}', 'su.brown': 'Not enough power: the colony runs at half speed',
     'su.goal': 'Goal', 'su.skipConfirm': 'Skip the colony phase? A standard colony will be built automatically.',
-    'su.ready': 'Rocket ready for lift-off', 'su.demolish': 'Demolish (refunds {m} metal, {c} crystal)',
+    'su.ready': 'Rocket ready for lift-off', 'su.visitOnly': 'Visit: this planet is not yours', 'su.demolish': 'Demolish (refunds {m} metal, {c} crystal)',
   },
 });
 
@@ -128,7 +128,7 @@ export function createSurfaceUI(hud, H, api) {
       $('.su-launch').textContent = t('su.launch');
       $('.su-back').hidden = col;
       $('.su-back').textContent = t('su.back');
-      $('.su-tap').textContent = t('su.tap');
+      $('.su-tap').textContent = col || p.owner === 0 ? t('su.tap') : t('su.visitOnly');
       if (st && !st.powered) hud.toast(t('su.brown'), 'warn', 3);
     }
     $('.su-tap').hidden = sel != null || api.surfaceView.launching;

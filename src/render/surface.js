@@ -117,7 +117,7 @@ export function createSurfaceView(renderer) {
     const seaMat = new THREE.MeshStandardMaterial({
       color: L.seaCol, flatShading: true,
       roughness: L.sea === 'water' ? 0.18 : L.sea === 'ice' ? 0.35 : 0.9, metalness: L.sea === 'water' ? 0.25 : 0,
-      emissive: L.sea === 'lava' ? new THREE.Color(0.9, 0.25, 0.05) : new THREE.Color(0), emissiveIntensity: L.sea === 'lava' ? 0.6 : 0,
+      emissive: L.sea === 'lava' ? new THREE.Color(0.9, 0.25, 0.05) : new THREE.Color(0), emissiveIntensity: L.sea === 'lava' ? 0.22 : 0,
       transparent: L.sea === 'water', opacity: 0.9,
     });
     const sea = new THREE.Mesh(seaGeo, seaMat);
@@ -126,6 +126,7 @@ export function createSurfaceView(renderer) {
 
     // island: one merged mesh of hex prisms with per-tile colours
     const Sf = surfaceOf(w, p);
+    if (w.phase !== 'colony') slotTile(w, p, 0);   // the planet's buildings stand on their tiles (any owner)
     const geos = [], col = new THREE.Color();
     const tileTop = [];
     for (const t of Sf.tiles) {
@@ -226,6 +227,65 @@ export function createSurfaceView(renderer) {
     const hintMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 1.4, 0.6), transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide });
     const hints = new THREE.Group(); root.add(hints);
 
+    // ---- phase 2: shoreline foam, islets on the horizon, one landmark per planet type
+    const foamM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false });
+    const foam = [];
+    if (L.sea === 'water' || L.sea === 'ice') {
+      for (const t of Sf.tiles) {
+        const ringN = Math.max(Math.abs(t.q), Math.abs(t.r), Math.abs(-t.q - t.r));
+        if (t.kind === 'water' || ringN < HEX_R) continue;
+        const { x, z } = hexPos(t.q, t.r);
+        const f = new THREE.Mesh(new THREE.RingGeometry(S * 1.02, S * 1.22, 6, 1), foamM);
+        f.rotation.x = -Math.PI / 2; f.rotation.z = Math.PI / 6;
+        f.position.set(x, -0.3, z);
+        root.add(f); foam.push(f);
+      }
+    }
+    const isleM = new THREE.MeshStandardMaterial({ color: L.land, flatShading: true, roughness: 0.9 });
+    const cliffM = new THREE.MeshStandardMaterial({ color: L.cliff, flatShading: true, roughness: 0.95 });
+    for (let k = 0; k < 9; k++) {
+      const a = r() * Math.PI * 2, d = 70 + r() * 150, s = 3 + r() * 9;
+      const g = new THREE.Group(); g.position.set(Math.cos(a) * d, -0.6, Math.sin(a) * d);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.7, s, s * 0.35, 7), isleM); base.position.y = s * 0.12; g.add(base);
+      const peak = new THREE.Mesh(new THREE.ConeGeometry(s * 0.55, s * (0.8 + r() * 1.4), 6), cliffM); peak.position.set(r() * s * 0.3, s * 0.6, r() * s * 0.3); g.add(peak);
+      base.receiveShadow = true;
+      root.add(g);
+    }
+    let landmark = null;
+    {
+      const rocks = Sf.tiles.filter((t) => t.kind === 'rock');
+      const lt = rocks.length ? rocks[0] : Sf.tiles.find((t) => t.kind === 'land' && !t.b && Math.max(Math.abs(t.q), Math.abs(t.r), Math.abs(-t.q - t.r)) === HEX_R);
+      if (lt) {
+        const { x, z } = hexPos(lt.q, lt.r);
+        const g = new THREE.Group(); g.position.set(x, tileTop[lt.i], z); root.add(g);
+        const dg = tileDeco.get(lt.i); if (dg) dg.visible = false;
+        const glow = (c) => new THREE.MeshBasicMaterial({ color: c });
+        if (p.type === 'volcanic') {          // a smoking volcano with a lava crater
+          const cone = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 4.2, 7, 9), cliffM); cone.position.y = 3.5; cone.castShadow = true; g.add(cone);
+          const lava = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.2, 9), glow(new THREE.Color(2.4, 0.8, 0.2))); lava.position.y = 7; g.add(lava);
+          landmark = { g, kind: 'smoke', at: new THREE.Vector3(x, tileTop[lt.i] + 7.2, z), smoke: [] };
+        } else if (p.type === 'desert') {     // a wind-carved stone arch
+          for (const sx of [-1.8, 1.8]) { const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.4, 6, 6), cliffM); pil.position.set(sx, 3, 0); pil.castShadow = true; g.add(pil); }
+          const arch = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.8, 6, 12, Math.PI), cliffM); arch.position.y = 5.8; arch.castShadow = true; g.add(arch);
+          landmark = { g };
+        } else if (p.type === 'ice') {        // a cluster of glowing ice spires
+          const iceM = new THREE.MeshStandardMaterial({ color: 0xcfefff, roughness: 0.15, metalness: 0.2, flatShading: true, emissive: new THREE.Color(0.1, 0.25, 0.4), transparent: true, opacity: 0.9 });
+          for (let k = 0; k < 6; k++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.7 + k * 0.12, 4 + k * 1.3, 5), iceM); const a2 = k * 1.1; sp.position.set(Math.cos(a2) * 1.4, (4 + k * 1.3) / 2, Math.sin(a2) * 1.4); sp.rotation.z = Math.cos(a2) * 0.2; sp.castShadow = true; g.add(sp); }
+          landmark = { g };
+        } else if (p.type === 'gas') {        // floating rocks
+          for (let k = 0; k < 4; k++) { const fr = new THREE.Mesh(new THREE.DodecahedronGeometry(1.2 + k * 0.4, 0), cliffM); fr.position.set(Math.cos(k * 1.6) * 2.5, 5 + k * 1.5, Math.sin(k * 1.6) * 2.5); fr.castShadow = true; g.add(fr); }
+          landmark = { g, kind: 'float', y0: g.position.y };
+        } else {                              // terran / ocean: a giant ancient tree with a firefly
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.4, 7, 7), new THREE.MeshStandardMaterial({ color: 0x6a4a30, flatShading: true, roughness: 0.9 })); trunk.position.y = 3.5; trunk.castShadow = true; g.add(trunk);
+          const crownM = new THREE.MeshStandardMaterial({ color: 0x4f9a48, flatShading: true, roughness: 0.8 });
+          for (let k = 0; k < 5; k++) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry(2.4 - k * 0.15, 0), crownM); c.position.set(Math.cos(k * 1.3) * 1.6, 7.4 + (k % 2) * 1.1, Math.sin(k * 1.3) * 1.6); c.castShadow = true; g.add(c); }
+          const firefly = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 4), glow(new THREE.Color(1.8, 1.6, 0.6)));
+          firefly.position.set(1.5, 5, 1); g.add(firefly);
+          landmark = { g, kind: 'tree', firefly };
+        }
+      }
+    }
+
     // life: drones, rovers, clouds
     const drones = [];
     const droneG = new THREE.Group(); root.add(droneG);
@@ -257,7 +317,7 @@ export function createSurfaceView(renderer) {
       clouds.push(c);
     }
 
-    built = { p, Sf, tileTop, tileDeco, sel, hints, hintMat, buildings: new Map(), drones, rovers, clouds, sea, seaBase, sun, puffs: [] };
+    built = { p, Sf, tileTop, tileDeco, sel, hints, hintMat, buildings: new Map(), drones, rovers, clouds, sea, seaBase, sun, puffs: [], foam, landmark };
     sync(w);
   }
 
@@ -363,6 +423,14 @@ export function createSurfaceView(renderer) {
       v.o.rotation.y = Math.atan2(-(v.b.z - v.a.z), v.b.x - v.a.x);
     }
     for (const c of built.clouds) { c.position.x += dt * 1.6; if (c.position.x > 110) c.position.x = -110; }
+    for (let k = 0; k < built.foam.length; k++) built.foam[k].scale.setScalar(1 + 0.035 * Math.sin(time * 1.2 + k));
+    const LM = built.landmark;
+    if (LM && LM.kind === 'smoke') {
+      if (Math.random() < dt * 6) { const s = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 0), smokeM); s.position.copy(LM.at); s.userData.v = new THREE.Vector3((Math.random() - 0.5) * 1.2, 2.2, (Math.random() - 0.5) * 1.2); root.add(s); LM.smoke.push(s); }
+      for (let i = LM.smoke.length - 1; i >= 0; i--) { const s = LM.smoke[i]; s.position.addScaledVector(s.userData.v, dt); s.scale.multiplyScalar(1 + dt * 0.35); if (s.position.y > LM.at.y + 16) { root.remove(s); s.geometry.dispose(); LM.smoke.splice(i, 1); } }
+    } else if (LM && LM.kind === 'float') LM.g.position.y = LM.y0 + 0.6 * Math.sin(time * 0.8);
+    else if (LM && LM.kind === 'tree') LM.firefly.position.set(1.5 * Math.cos(time * 0.7), 5 + Math.sin(time * 1.3), 1.5 * Math.sin(time * 0.7));
+    if (descent > 0) { descent = Math.max(0, descent - dt); cam.pitch = 0.63 + 0.75 * Math.pow(descent / DESCENT, 2); }
     for (let i = built.puffs.length - 1; i >= 0; i--) {
       const P2 = built.puffs[i]; P2.t += dt;
       for (const s of P2.g.children) { const v = s.userData.v; s.position.x += v[0] * dt; s.position.y += v[1] * dt; s.position.z += v[2] * dt; s.scale.setScalar(1 + P2.t * 1.5); }
@@ -372,7 +440,7 @@ export function createSurfaceView(renderer) {
     // launch cinematic
     if (launch) stepLaunch(dt);
     // camera
-    cam.dist += (cam.goalDist - cam.dist) * Math.min(1, dt * 6);
+    cam.dist += (cam.goalDist - cam.dist) * Math.min(1, dt * (descent > 0 ? 2.2 : 6));
     const cp = Math.cos(cam.pitch);
     camera.position.set(cam.tx + Math.sin(cam.yaw) * cp * cam.dist, Math.sin(cam.pitch) * cam.dist, cam.tz + Math.cos(cam.yaw) * cp * cam.dist);
     if (launch && launch.look) camera.lookAt(launch.look); else camera.lookAt(cam.tx, -2.5, cam.tz);   // aim a little below the deck: the island sits mid-frame
@@ -447,12 +515,16 @@ export function createSurfaceView(renderer) {
   function orbit(dx, dy) { cam.yaw -= dx * 0.006; cam.pitch = Math.max(0.28, Math.min(1.35, cam.pitch + dy * 0.004)); }
   function zoom(k) { cam.goalDist = Math.max(22, Math.min(110, cam.goalDist * k)); }
   function focusTile(i) { if (!built || i == null) return; const c = tileCentre(i); cam.tx += (c.x - cam.tx) * 0.5; cam.tz += (c.z - cam.tz) * 0.5; }
-  function reset() { cam.tx = 0; cam.tz = 0; cam.goalDist = window.innerWidth < 900 ? 47 : 50; cam.dist = cam.goalDist + 30; cam.pitch = 0.63; }
+  // phase 2: arriving from orbit, the camera falls from high above the clouds down to the colony
+  const DESCENT = 2.6;
+  let descent = 0;
+  function reset(fromOrbit) { cam.tx = 0; cam.tz = 0; cam.goalDist = window.innerWidth < 900 ? 47 : 50; cam.pitch = 0.63; cam.dist = fromOrbit ? 420 : cam.goalDist + 30; descent = fromOrbit ? DESCENT : 0; }
 
   return {
     scene, camera,
     get planetId() { return built ? built.p.id : null; },
-    open(w, p) { build(w, surfaceOf(w, p) && p); reset(); },
+    open(w, p, fromOrbit) { build(w, surfaceOf(w, p) && p); reset(fromOrbit); },
+    get descending() { return descent > 0; },
     close() { clear(); launch = null; },
     update, pick, select, hint, orbit, zoom, focusTile, startLaunch,
     get launching() { return !!launch; },

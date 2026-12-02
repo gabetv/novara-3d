@@ -125,7 +125,13 @@ const api = {
   enterSurface(pid) {
     const p = world && world.planets[pid];
     if (!p) return;
-    surfaceView.open(world, p);
+    const fromOrbit = world.phase !== 'colony';
+    surfaceView.open(world, p, fromOrbit);
+    if (fromOrbit) {   // phase 2: atmospheric entry (heat glow and streaks over the falling camera)
+      const el = document.getElementById('reentry') || Object.assign(document.createElement('div'), { id: 'reentry' });
+      if (!el.parentNode) document.body.appendChild(el);
+      el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+    }
     surfaceOn = true;
     controls.setEnabled(false);
     if (hud.surfaceReset) hud.surfaceReset();

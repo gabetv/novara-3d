@@ -479,14 +479,14 @@ addStrings({
     'hud.fog.go': 'Explorer', 'hud.fog.going': 'Éclaireur en route…', 'hud.fog.noShip': 'Aucun vaisseau disponible : construis-en un d’abord',
     'hud.fog.sent': 'Éclaireur envoyé vers le signal inconnu', 'hud.fog.charted': 'Exploré {n} %', 'hud.fog.row': 'Signal inconnu',
     'hud.ban.found': 'PLANÈTE DÉCOUVERTE : {name}', 'hud.trait': 'Particularité',
-    'hud.ban.space': 'EN ORBITE', 'hud.ban.spaceSub': 'La colonie a pris son envol : conquérez le système', 'hud.surf': 'Descendre sur la planète',
+    'hud.ban.space': 'EN ORBITE', 'hud.ban.spaceSub': 'La colonie a pris son envol : conquérez le système', 'hud.surf': 'Descendre sur la planète', 'hud.visit': 'Visiter la surface',
   },
   en: {
     'hud.fog.title': 'Unknown signal', 'hud.fog.txt': 'A world nobody has explored yet. Send a ship: you will find out what it hides, and the map will grow.',
     'hud.fog.go': 'Explore', 'hud.fog.going': 'Scout on its way…', 'hud.fog.noShip': 'No ship available: build one first',
     'hud.fog.sent': 'Scout sent to the unknown signal', 'hud.fog.charted': 'Charted {n}%', 'hud.fog.row': 'Unknown signal',
     'hud.ban.found': 'PLANET DISCOVERED: {name}', 'hud.trait': 'Trait',
-    'hud.ban.space': 'IN ORBIT', 'hud.ban.spaceSub': 'The colony has taken flight: conquer the system', 'hud.surf': 'Go down to the planet',
+    'hud.ban.space': 'IN ORBIT', 'hud.ban.spaceSub': 'The colony has taken flight: conquer the system', 'hud.surf': 'Go down to the planet', 'hud.visit': 'Visit the surface',
   },
 });
 
@@ -1359,7 +1359,7 @@ class Hud {
       case 'ability': this.useAbility(); break;
       case 'tuto-next': if (this.tuto) this.tuto.next(); break;
       case 'research': if (this.research) this.research.toggle(); break;
-      case 'surface': { const p = this.selPlanet(); if (p && p.owner === 0 && this.api.enterSurface) { this.closePop(); this.api.enterSurface(p.id); } break; }
+      case 'surface': { const p = this.selPlanet(); if (p && (p.owner === 0 || !fogOn(this.world) || p.known) && this.api.enterSurface) { this.closePop(); this.api.enterSurface(p.id); } break; }   // phase 2: any discovered world can be visited
       case 'install':
         if (this.installEv) {
           const ev = this.installEv; this.installEv = null;
@@ -2379,7 +2379,7 @@ class Hud {
           <div class="pp-owner"><i class="dot" style="background:${ownerColor(w, p.owner)}"></i>${esc(ownerName(w, p.owner))}</div>
         </div>
         <button class="x" data-act="close-planet" title="${esc(t('hud.close'))}">${icon('close')}</button>
-      </header>${traitHtml(p)}${own ? `<button class="btn-sm pp-surf" data-act="surface">${icon('planet')} ${esc(t('hud.surf'))}</button>` : ''}
+      </header>${traitHtml(p)}<button class="btn-sm pp-surf" data-act="surface">${icon('planet')} ${esc(t(own ? 'hud.surf' : 'hud.visit'))}</button>
       <div class="pp-inc"><span class="lbl">${esc(t('hud.revenue'))}</span><b class="inc" data-inc></b></div>
       <div class="bars">
         <div class="bar-row"><span class="lbl">${icon('dome')}${esc(t('hud.dome'))}</span><div class="bar"><i data-dome></i></div><b class="val" data-domet></b></div>
