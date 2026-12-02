@@ -8,7 +8,7 @@ import { FOG_N, FOG_EXT, fogOn } from '../sim/fog.js';
 
 const VS = `varying vec2 vW;
 void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xz; gl_Position = projectionMatrix * viewMatrix * wp; }`;
-const FS = `uniform sampler2D uMask; uniform float uTime; uniform float uExt; uniform vec4 uHoles[16];
+const FS = `uniform sampler2D uMask; uniform float uTime; uniform float uExt; uniform vec4 uHoles[16]; uniform vec3 uTint;
 varying vec2 vW;
 float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -27,6 +27,7 @@ void main(){
   float wisps = smoothstep(0.42, 0.82, n * 0.6 + m * 0.6);
   // uncharted = a solid, visibly textured dust bank (stars hidden, lighter than empty space)
   vec3 col = mix(vec3(0.075, 0.09, 0.15), vec3(0.2, 0.23, 0.36), wisps * 0.85 + n * 0.25);
+  col = mix(col, col * uTint * 1.6, 0.3);   // phase 1: the uncharted dust takes the system's nebula colour
   col = mix(col, vec3(0.2, 0.13, 0.3), smoothstep(0.55, 0.9, m) * 0.5);   // a little violet in the dense knots
   float fog = 1.0 - smoothstep(0.08, 0.85, e);
   fog *= smoothstep(120.0, 260.0, r);                      // the sun is always known
@@ -67,7 +68,7 @@ export function createFogViews(ctx, world) {
   mask.magFilter = THREE.LinearFilter; mask.minFilter = THREE.LinearFilter;
   mask.needsUpdate = true;
   const veilMat = new THREE.ShaderMaterial({
-    uniforms: { uMask: { value: mask }, uTime: { value: 0 }, uExt: { value: FOG_EXT }, uHoles: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) } },
+    uniforms: { uMask: { value: mask }, uTime: { value: 0 }, uExt: { value: FOG_EXT }, uTint: { value: new THREE.Color(0.6, 0.65, 0.9) }, uHoles: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) } },
     vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false,
   });
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(FOG_EXT * 2, FOG_EXT * 2), veilMat);
@@ -86,13 +87,14 @@ export function createFogViews(ctx, world) {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let s = 0, c = 0; for (let k = -R; k <= R; k++) { const y = j + k; if (y >= 0 && y < N) { s += row[y * N + i]; c++; } } dst[j * N + i] = s / c; }
   }
   const signals = new Map();
-  let ver = -1, time = 0;
+  let ver = -1, time = 0, lastLook = null;
 
   function update(w, dt) {
     time += dt;
     if (!fogOn(w)) { veil.visible = false; for (const s of signals.values()) s.visible = false; return; }
     veil.visible = true;
     veilMat.uniforms.uTime.value = time;
+    if (ctx.look && ctx.look !== lastLook) { lastLook = ctx.look; veilMat.uniforms.uTint.value.set(ctx.look.a).lerp(new THREE.Color(0.6, 0.65, 0.9), 0.4); }
     const F = w.fog;
     if (F.ver !== ver) {
       ver = F.ver;

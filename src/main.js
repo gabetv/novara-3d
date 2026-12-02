@@ -94,6 +94,7 @@ const api = {
   /** start a real match */
   start({ difficulty = 'normal', seed, story = false, colony } = {}) {
     world = createWorld({ difficulty, seed });
+    if (ctx.setSystem) ctx.setSystem(world.seed);   // phase 1: the system's sky and colour grade
     if (story) { try { initStory(world); } catch (e) { console.error('[story]', e); } }
     acc = 0; mode = 'play';
     buildViews();
@@ -160,6 +161,7 @@ const api = {
   menu() {
     if (surfaceOn) { surfaceView.close(); surfaceOn = false; document.body.classList.remove('surface'); }
     world = createWorld({ difficulty: 'normal', seed: 7 });
+    if (ctx.setSystem) ctx.setSystem(world.seed);
     world.speed = 1; mode = 'menu';
     buildViews();
     controls.setEnabled(false);

@@ -197,6 +197,15 @@ function buildPlanetGeometry(p, pl) {
     const h = (H[t] + H[t + 1] + H[t + 2]) / 3;
     const lat = Math.abs((dirs[t * 3 + 1] + dirs[t * 3 + 4] + dirs[t * 3 + 7]) / 3);
     faceColor(ramp, h, lat, pl.sea, _c).multiplyScalar(1.12);
+    // phase 1 ("sphère sans texture"): biome patches and per-facet grain on land, so the surface reads as terrain
+    if (!(pl.sea > 0 && h < pl.sea)) {
+      const fx = (dirs[t * 3] + dirs[t * 3 + 3] + dirs[t * 3 + 6]) / 3, fy = (dirs[t * 3 + 1] + dirs[t * 3 + 4] + dirs[t * 3 + 7]) / 3, fz = (dirs[t * 3 + 2] + dirs[t * 3 + 5] + dirs[t * 3 + 8]) / 3;
+      const biome = fbm(fx * 3.4 + pl.ox2, fy * 3.4 + pl.oy2, fz * 3.4 + pl.oz2, pl.s + 77, 3);
+      _tmpC.copy(ramp.high).lerp(ramp.low, 0.5);
+      _c.lerp(_tmpC, clamp((biome - 0.45) * 1.6, 0, 0.45));
+      const grain = fbm(fx * 11 + pl.ox, fy * 11 + pl.oy, fz * 11 + pl.oz, pl.s + 99, 2);
+      _c.multiplyScalar(0.88 + 0.24 * grain);
+    }
     for (let j = 0; j < 3; j++) { const c = (t + j) * 3; col[c] = _c.r; col[c + 1] = _c.g; col[c + 2] = _c.b; }
     if (p.type === 'volcanic' && h >= pl.sea) {
       const cx = (dirs[t * 3] + dirs[t * 3 + 3] + dirs[t * 3 + 6]) / 3;
@@ -438,14 +447,24 @@ void main(){
   vV = normalize(cameraPosition - wp.xyz);
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
+// phase 1 (No Man's Sky bar): approximate scattering — a bright blue-ish limb on the day side, a warm sunset band
+// along the terminator, forward scattering when the sun is behind the planet, a faint aerial haze over the disc
 const FS_ATMO = `
 uniform vec3 uColor; uniform vec3 uSun; uniform float uI;
 varying vec3 vN; varying vec3 vV;
 void main(){
   vec3 n = normalize(vN); vec3 v = normalize(vV);
-  float rim = pow(1.0 - clamp(abs(dot(n, v)), 0.0, 1.0), 2.4);
-  float lit = 0.4 + 0.6 * clamp(dot(n, uSun) * 0.5 + 0.5, 0.0, 1.0);
-  gl_FragColor = vec4(uColor * rim * lit * uI, 1.0);
+  float mu = clamp(abs(dot(n, v)), 0.0, 1.0);
+  float rim = pow(1.0 - mu, 3.0);
+  float sd = dot(n, uSun);
+  float day = smoothstep(-0.25, 0.35, sd);
+  float sunset = exp(-pow(sd / 0.22, 2.0));
+  float fwd = pow(max(0.0, dot(-v, uSun)), 6.0);
+  vec3 col = uColor * day * (rim * 1.3 + (1.0 - rim) * 0.02)
+           + vec3(1.0, 0.45, 0.2) * sunset * rim * 0.9
+           + uColor * fwd * rim * 1.6
+           + uColor * rim * 0.03;
+  gl_FragColor = vec4(col * uI, 1.0);
 }`;
 const VS_DOME = `
 varying vec2 vUv; varying vec3 vN; varying vec3 vV;
@@ -604,7 +623,7 @@ export function createPlanetViews(ctx, world) {
     body: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85, metalness: 0, color: new THREE.Color(0.8, 0.8, 0.8), emissive: new THREE.Color('#070d1c'), emissiveIntensity: 1 }),   // graphics pass: albedo x0.8 (ice / snow no longer blow out), darker night side
     // graphics pass (critic: "bille de verre"): faceted sea, each facet its own depth tone, no mirror highlight
     ocean: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, flatShading: true, roughness: 0.58, metalness: 0.05, emissive: new THREE.Color('#04102a') }),
-    cloud: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.22, depthWrite: false, flatShading: true }),
+    cloud: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.42, depthWrite: false, flatShading: true }),   // phase 1: weather that reads from orbit
     bldSolid: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.55, metalness: 0.25 }),
     bldGlow: new THREE.MeshBasicMaterial({ vertexColors: true }),
     lava: new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff7a2a'), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
@@ -826,13 +845,13 @@ export function createPlanetViews(ctx, world) {
       uniforms: {
         uColor: { value: new THREE.Color(ATMO[p.type] || '#ffffff') },
         uSun: { value: new THREE.Vector3(0, 0, 1) },
-        uI: { value: gas ? 0.24 : 0.2 },   // graphics pass: thin rim haze, not a glass shell
+        uI: { value: gas ? 0.34 : 0.32 },   // phase 1: a real atmosphere (the shader keeps the disc itself almost clear)
       },
       vertexShader: VS_FRESNEL, fragmentShader: FS_ATMO,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     });
     const atmo = new THREE.Mesh(geos.sphere, atmoMat);
-    atmo.scale.setScalar(R * (gas ? 1.08 : 1.12));
+    atmo.scale.setScalar(R * (gas ? 1.06 : 1.07));   // phase 1: hugs the limb (a thin bright band, not a glass shell)
     pg.add(atmo);
 
     const domeMat = new THREE.ShaderMaterial({

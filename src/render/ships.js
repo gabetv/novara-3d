@@ -280,6 +280,7 @@ const SHU_ALL = {
   uShTex: { value: 1 / SH_RES }, uShBias: { value: 0.0003 }, uShOff: { value: 0.5 },
   uShL: { value: new THREE.Vector3(-1, 0, 0) }, uKeyCol: { value: new THREE.Color(1, 1, 1).multiplyScalar(3.2) },
   uKeyCS: { value: new THREE.Vector2(Math.cos(KEY_EL), Math.sin(KEY_EL)) },
+  uRim: { value: new THREE.Color(0.12, 0.16, 0.26) },
 };
 
 /** Faction accent paint used by hulls (owner -1 = neutral grey). */
@@ -318,6 +319,7 @@ function makeHullMaterial(ctx, ao = null, SHU = null, ground = false) {
     uKeyCol: SHU ? SHU.uKeyCol : { value: new THREE.Color(1, 1, 1) },
     uKeyCS: SHU ? SHU.uKeyCS : { value: new THREE.Vector2(1, 0) },
     uSteelK: { value: 1 },
+    uRim: SHU && SHU.uRim ? SHU.uRim : { value: new THREE.Color(0, 0, 0) },
   };
   mat.userData.U = U;
   if (ground) mat.defines = { NV_GROUND: '' };
@@ -383,6 +385,7 @@ vec2 nvPlanar(){ vec3 a = abs(vLN); return (a.x > a.y && a.x > a.z) ? vLP.zy : (
 float nvNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(nvHash(i), nvHash(i + vec2(1.0, 0.0)), f.x), mix(nvHash(i + vec2(0.0, 1.0)), nvHash(i + vec2(1.0, 1.0)), f.x), f.y); }
 uniform float uSteelK;
+uniform vec3 uRim;
 vec3 diffuseColorTeam = vec3(1.0);
 float nvSeam = 1.0; float nvPanel = 0.5; float nvDet = 1.0; float nvAcc = 0.0; float nvWear = 0.5; vec2 nvCell = vec2(0.0);`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -519,13 +522,17 @@ if (vNvs.z > 0.5 && vNvs.z < 1.5) {
     reflectedLight.indirectSpecular *= ao;
     reflectedLight.directDiffuse *= mix(1.0, ao, 0.35);
   }
+  #ifndef NV_GROUND
+  // phase 1: cool rim light, hulls detach from the sky (colour follows the system's nebula)
+  reflectedLight.directSpecular += uRim * pow(1.0 - clamp(dot(geometryNormal, geometryViewDir), 0.0, 1.0), 3.0) * (0.4 + 0.6 * ao);
+  #endif
   if (uDbg > 0.5) {   // debug view (showroom ?dbg=1 AO, ?dbg=2 shadow): factor as grey
     reflectedLight.directDiffuse = vec3(0.0); reflectedLight.directSpecular = vec3(0.0); reflectedLight.indirectSpecular = vec3(0.0);
     reflectedLight.indirectDiffuse = vec3(uDbg < 1.5 ? ao : shf) * 0.2; totalEmissiveRadiance = vec3(0.0);
   }
 }`);
   };
-  mat.customProgramCacheKey = () => 'nv-hull-v5';
+  mat.customProgramCacheKey = () => 'nv-hull-v6';
   return mat;
 }
 
@@ -810,8 +817,10 @@ export function createShipViews(ctx, world) {
     barFill.push(_mm, fill);
   }
 
+  let rimLook = null;
   function update(w, dt) {
     if (!w) return;
+    if (ctx.look && ctx.look !== rimLook) { rimLook = ctx.look; SHU_ALL.uRim.value.set(ctx.look.a).lerp(new THREE.Color(0.7, 0.8, 1.0), 0.45).multiplyScalar(0.3); }
     const alpha = w.alpha ?? 1;
     const t = w.t;
     frame++;

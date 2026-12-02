@@ -23,6 +23,14 @@ const STAR_LAYERS = [
   { n: 160, size: [2.0, 2.8], bright: 1.05, palette: 'mix' },
   { n: 14, size: [2.6, 3.4], bright: 1.4, palette: 'blue', glints: 5 },
 ];
+// phase 1: one look per system (nebula colours, deep-space tint, split-toning)
+const SYSTEM_LOOKS = [
+  { a: '#1f86d6', b: '#8b3fd6', deep: '#03060f', shadow: '#2a4ad0', high: '#ffd2a0' },   // azure and violet
+  { a: '#d6452a', b: '#e0a040', deep: '#0b0405', shadow: '#6a1a3a', high: '#ffe0b0' },   // ember
+  { a: '#21b38a', b: '#2a6fd0', deep: '#020908', shadow: '#164a5a', high: '#eaffd0' },   // emerald
+  { a: '#c03fa0', b: '#3f4fd0', deep: '#07030c', shadow: '#4a2080', high: '#ffd0e8' },   // magenta
+  { a: '#d0a030', b: '#1aa6b8', deep: '#080703', shadow: '#1a4a60', high: '#fff0c0' },   // gold and teal
+];
 const BAND_N = [0.30, 1.0, 0.45].map((v, _, a) => v / Math.hypot(...a));
 
 // Feature switch helper: a feature is on unless explicitly set to false in config.js.
@@ -105,6 +113,10 @@ void main(){
 const SKY_FRAG = /* glsl */ `
 uniform float uTime;
 uniform float uNebula;
+uniform vec3 uNebA;
+uniform vec3 uNebB;
+uniform vec3 uDeep;
+uniform vec3 uSeed;
 uniform vec3 cNavy;
 uniform vec3 cViolet;
 uniform vec3 cMagenta;
@@ -127,17 +139,25 @@ void main(){
   float lanes = smoothstep(0.52, 0.78, 0.5 + 0.5 * fbm(d * vec3(5.0, 14.0, 5.0) + vec3(1.3, 0.0, 4.1)));
   col *= 1.0 - 0.75 * lanes * halo;
   if (uNebula > 0.5) {
-    // two localized clouds, low saturation, soft edges
-    vec3 c1 = normalize(vec3(-0.55, 0.25, -0.8)), c2 = normalize(vec3(0.7, -0.15, 0.35));
-    float m1 = smoothstep(0.80, 0.97, dot(d, c1)), m2 = smoothstep(0.86, 0.985, dot(d, c2));
-    float n1 = 0.5 + 0.5 * fbm(d * 3.1 + vec3(7.0, uTime * 0.002, 0.0));
-    float n2 = 0.5 + 0.5 * fbm(d * 4.3 + vec3(-2.0, 0.0, 5.0));
-    vec3 neb1 = mix(cTeal, vec3(0.6), 0.55) * 0.07, neb2 = mix(cViolet, vec3(0.6), 0.5) * 0.06;
-    col += neb1 * m1 * smoothstep(0.35, 0.85, n1) + neb2 * m2 * smoothstep(0.4, 0.9, n2);
-    col += mix(cMagenta, vec3(0.6), 0.6) * 0.03 * m1 * smoothstep(0.7, 0.95, n2);
+    // phase 1 (No Man's Sky bar): every system has its own sky — two large coloured nebula masses with lit
+    // filaments and dark dust lanes, a tinted deep-space base (never pure black). Stays below the bloom threshold.
+    col += uDeep;
+    vec3 q = d * 1.6 + uSeed;
+    float n1 = 0.5 + 0.5 * fbm(q);
+    float n2 = 0.5 + 0.5 * fbm(q * 2.3 + vec3(4.1, uTime * 0.003, 1.7));
+    float mass = smoothstep(0.42, 0.82, n1);
+    float fil = pow(smoothstep(0.55, 0.95, n2), 1.6) * mass;
+    vec3 neb = mix(uNebA, uNebB, smoothstep(0.3, 0.75, n2));
+    neb = mix(neb, vec3(dot(neb, vec3(0.333))), 0.25);
+    col += neb * (mass * 0.3 + fil * 1.2) * 0.16;
+    col *= 0.45 + 0.55 * smoothstep(0.22, 0.62, n1);   // dark voids between the clouds: structure, not a flat wash
+    float dust = smoothstep(0.5, 0.8, 0.5 + 0.5 * fbm(d * 5.5 + uSeed.zxy));
+    col *= 1.0 - 0.55 * dust * mass;
+    // glow towards the system's bright side (a distant cluster)
+    col += uNebA * 0.05 * pow(max(0.0, dot(d, normalize(uSeed))), 6.0);
   }
   float L = dot(col, vec3(0.2126, 0.7152, 0.0722));
-  if (L > 0.09) col *= 0.09 / L;
+  if (L > 0.16) col *= 0.16 / L;
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -316,7 +336,12 @@ uniform float uVib;
 uniform float uContrast;
 uniform float uVig;
 uniform float uAspect;
+uniform vec3 uShadowTint;
+uniform vec3 uHighTint;
+uniform float uGrain;
+uniform float uTime;
 varying vec2 vUv;
+float gh(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main(){
   vec4 tex = texture2D(tDiffuse, vUv);
   vec3 c = tex.rgb;
@@ -331,6 +356,10 @@ void main(){
   c = c + (mix(cc, s, uContrast) - cc);
   vec2 d = (vUv - 0.5) * vec2(uAspect, 1.0);
   float vig = 1.0 - uVig * smoothstep(0.3, 0.95, length(d) * 1.1);
+  // split toning: the system's colour in the shadows, warm light in the highlights (phase 1)
+  float lum = dot(clamp(c, 0.0, 1.0), vec3(0.2126, 0.7152, 0.0722));
+  c += uShadowTint * (1.0 - smoothstep(0.0, 0.35, lum)) * 0.06 + uHighTint * smoothstep(0.45, 1.0, lum) * 0.05;
+  c += (gh(vUv * 913.0 + fract(uTime * 7.3)) - 0.5) * uGrain;
   gl_FragColor = vec4(c * vig, tex.a);
 }`;
 
@@ -579,6 +608,8 @@ export function createScene(container) {
     uniforms: {
       uTime: { value: 0 },
       uNebula: { value: FEATURES.nebula ? 1 : 0 },
+      uNebA: { value: new THREE.Color('#2a7fd0') }, uNebB: { value: new THREE.Color('#9a3fd0') },
+      uDeep: { value: new THREE.Color(0.006, 0.008, 0.02) }, uSeed: { value: new THREE.Vector3(0.4, 0.7, -0.6) },
       cNavy: { value: new THREE.Color('#050818') },
       cViolet: { value: new THREE.Color('#6a2fb0') },
       cMagenta: { value: new THREE.Color('#c03fa0') },
@@ -786,6 +817,8 @@ export function createScene(container) {
         uContrast: { value: 0.22 },
         uVig: { value: 0.3 },
         uAspect: { value: w / Math.max(1, h) },
+        uShadowTint: { value: new THREE.Color(0.2, 0.35, 0.8) }, uHighTint: { value: new THREE.Color(1.0, 0.8, 0.55) },
+        uGrain: { value: 0.018 }, uTime: { value: 0 },
       },
       vertexShader: GRADE_VERT,
       fragmentShader: GRADE_FRAG,
@@ -834,6 +867,17 @@ export function createScene(container) {
       updateFlare();
       renderer.shadowMap.enabled = false;
       composer.render(d);
+    },
+    /** phase 1: the sky and the colour grade of a system (deterministic from the world seed) */
+    setSystem(seed) {
+      const P = SYSTEM_LOOKS[(seed >>> 0) % SYSTEM_LOOKS.length];
+      const r = rng((seed ^ 0x51a7) >>> 0);
+      skyMat.uniforms.uNebA.value.set(P.a); skyMat.uniforms.uNebB.value.set(P.b);
+      skyMat.uniforms.uDeep.value.set(P.deep);
+      skyMat.uniforms.uSeed.value.set(r() * 2 - 1, r() * 0.8 - 0.2, r() * 2 - 1);
+      if (grade) { grade.uniforms.uShadowTint.value.set(P.shadow); grade.uniforms.uHighTint.value.set(P.high); }
+      hemi.color.set(P.a).lerp(new THREE.Color(0x3b4f9a), 0.5);
+      ctx.look = P;
     },
     /** surface pass (2026-12-02): render another scene (planet ground) through the same post-processing chain */
     renderOther(sc, cam, dt) {
