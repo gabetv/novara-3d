@@ -12,6 +12,7 @@ import { TECH_IDS, TECH_MAX, techCost, orderResearch } from '../sim/tech.js';
 import { issueOrder } from '../sim/units.js';
 import { BUILDINGS, SHIPS } from '../data.js';
 import { fogOn, chartedAt } from '../sim/fog.js';
+import { poiOn, poiName, canReach } from '../sim/expeditions.js';
 import { TRAITS, traitName, traitDesc } from '../sim/traits.js';
 
 const KEY = 'novara.simple';
@@ -81,6 +82,7 @@ addStrings({
     'simple.adv.scout': 'Envoyer',
     'simple.adv.scouting': 'Un éclaireur part chercher : {what}',
     'simple.adv.nest': 'Le nid de la Nuée fabrique des machines : détruisez-le avec la flotte ({n} vaisseaux)', 'simple.adv.nestBtn': 'Attaquer le nid', 'auto.fleetNest': 'Flotte automatique : assaut sur le nid de la Nuée',
+    'simple.adv.site': '{what} sur {name} : une expédition au sol peut rapporter gros', 'simple.adv.siteBtn': 'Descendre',
     'simple.adv.fog': 'Un signal inconnu près de {name} : explore-le, la carte s’agrandira', 'simple.adv.fogBtn': 'Explorer', 'auto.scout': 'Éclaireur automatique vers un signal inconnu',
     'simple.relic.cache': 'une cache de ressources', 'simple.relic.derelict': 'une épave à réparer', 'simple.relic.beacon': 'une balise de commandement',
     'auto.title': 'Gestion automatique',
@@ -156,6 +158,7 @@ addStrings({
     'simple.adv.scout': 'Send',
     'simple.adv.scouting': 'A scout heads out for {what}',
     'simple.adv.nest': 'The Swarm nest is building machines: destroy it with the fleet ({n} ships)', 'simple.adv.nestBtn': 'Attack the nest', 'auto.fleetNest': 'Automatic fleet: assault on the Swarm nest',
+    'simple.adv.site': '{what} on {name}: an expedition on the ground can pay off', 'simple.adv.siteBtn': 'Go down',
     'simple.adv.fog': 'An unknown signal near {name}: explore it, the map will grow', 'simple.adv.fogBtn': 'Explore', 'auto.scout': 'Automatic scout sent to an unknown signal',
     'simple.relic.cache': 'a resource cache', 'simple.relic.derelict': 'a derelict to repair', 'simple.relic.beacon': 'a command beacon',
     'auto.title': 'Automatic management',
@@ -444,6 +447,13 @@ export function createSimple(hud, H) {
   function focus(p, k = 5.5) { if (hud.controls && p) hud.controls.focus({ x: p.pos.x, y: p.pos.y, z: p.pos.z }, p.radius * k, false, sunSide(p)); }
   function closeSheet() { const w = W(); w.selection.planetId = null; bus.emit('selection', w.selection); }
 
+  /** phase 3: unexplored sites on a world (shown once the world is known) */
+  function sitesHtml(w, p) {
+    if (fogOn(w) && !p.known) return '';
+    const n = poiOn(w, p.id).filter((q) => q.state === 'open').length;
+    return n ? `<div class="ss-sites">${icon('warn')} ${esc(t('ex.sites', { n }))}</div>` : '';
+  }
+
   /* ---------- the planet sheet ---------- */
   function bigBtn(act, arg, ico, title, sub, c, extra = '') {
     const ok = c && c.ok;
@@ -464,7 +474,7 @@ export function createSimple(hud, H) {
     const oName = ownerName(w, p.owner);
     const col = p.owner >= 0 ? w.factions[p.owner].color : '#8a94a8';
     const head = `<header class="ph-head ss-head"><span class="ss-name">${esc(p.name)}</span><button class="x" data-act="close-planet" title="${esc(t('hud.close'))}">${icon('close')}</button></header>
-      <div class="ss-owner"><i class="dot" style="background:${col}"></i>${esc(oName)}</div>${p.trait && TRAITS[p.trait] ? `<div class="pp-trait" style="--tc:${TRAITS[p.trait].color}"><b>★ ${esc(traitName(p.trait))}</b><small>${esc(traitDesc(p.trait))}</small></div>` : ''}`;
+      <div class="ss-owner"><i class="dot" style="background:${col}"></i>${esc(oName)}</div>${sitesHtml(w, p)}${p.trait && TRAITS[p.trait] ? `<div class="pp-trait" style="--tc:${TRAITS[p.trait].color}"><b>★ ${esc(traitName(p.trait))}</b><small>${esc(traitDesc(p.trait))}</small></div>` : ''}`;
     let body = '';
     if (own) {
       const eco = ecoChoice(p), def = defChoice(p), yard = yardChoice(p), sh = shipChoice(p);
@@ -653,6 +663,11 @@ export function createSimple(hud, H) {
       let near = home, nd = Infinity;
       for (const p of w.planets) { if (!p.known) continue; const d = Math.hypot(p.pos.x - u.pos.x, p.pos.z - u.pos.z); if (d < nd) { nd = d; near = p; } }
       return { key: `scout${u.id}`, txt: t('simple.adv.fog', { name: near.name }), btn: t('simple.adv.fogBtn'), run: () => hud.exploreTo(u) };
+    }
+    // 2a'. phase 3: a site to explore on one of my worlds (or where my ships are in orbit)
+    if (w.t > 60 && !S.siteT || (S.siteT && w.t - S.siteT > 90)) {
+      const site = (w.poi || []).find((q) => q.state === 'open' && w.planets[q.pid] && (w.planets[q.pid].owner === 0 || canReach(w, w.planets[q.pid])));
+      if (site) { const P = w.planets[site.pid]; return { key: `site${site.id}`, txt: t('simple.adv.site', { what: poiName(site.kind), name: P.name }), btn: t('simple.adv.siteBtn'), run: () => { S.siteT = w.t; if (hud.api.enterSurface) hud.api.enterSurface(P.id); } }; }
     }
     // 2b. exploration: send one fast idle ship to the nearest relic (nobody already heading there)
     const relics = (w.relics || []).filter((r) => chartedAt(w, r.pos.x, r.pos.z));

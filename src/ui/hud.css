@@ -1302,3 +1302,8 @@ body.mobile .su-launch { font-size: 16px; padding: 10px 18px; }
     repeating-linear-gradient(180deg, rgba(255, 210, 150, 0.0) 0 22px, rgba(255, 210, 150, 0.18) 22px 24px); }
 #reentry.go { animation: reentry 2.4s ease-out forwards; }
 @keyframes reentry { 0% { opacity: 0.95; background-position: 0 0, 0 0; } 45% { opacity: 0.7; background-position: 0 0, 0 -400px; } 70% { opacity: 0.35; background: rgba(255, 255, 255, 0.6); } 100% { opacity: 0; background-position: 0 0, 0 -800px; } }
+
+/* phase 3: sites to explore */
+.su-poi .ico { color: #ffd27a; }
+.ss-sites { margin: 2px 12px 4px; color: #ffd27a; font-size: 12px; display: flex; align-items: center; gap: 4px; }
+.ss-sites .ico { width: 14px; height: 14px; }

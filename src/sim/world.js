@@ -15,6 +15,7 @@ import { initFog, stepFog, stepTraitRewards } from './fog.js';
 import { assignTraits } from './traits.js';
 import { initSwarm, stepSwarm } from './swarm.js';
 import { stepColony } from './surface.js';
+import { initPoi, stepExpeditions } from './expeditions.js';
 import { stepStory } from '../story/story.js';
 
 /* ---------- helpers (used by every sim module) ---------- */
@@ -178,6 +179,7 @@ export function createWorld({ seed = (Math.random() * 2 ** 31) >>> 0, difficulty
   initExplore(w);   // solid asteroids + relics (own rng stream)
   initHappenings(w);   // raids, mothership, comets, solar storms (own rng stream)
   initSwarm(w);        // the Swarm: a common enemy that wakes up after ~7 min (own rng stream)
+  initPoi(w);          // phase 3: sites to explore on the planets' surfaces
   initFog(w);          // fog of war: the game starts in a small charted pocket around Novara Prime
   return w;
 }
@@ -196,6 +198,7 @@ export function step(w, dt) {
   stepExplore(w, dt);     // asteroid collisions, relic pickups
   stepHappenings(w, dt);  // raids, mothership, comet, solar storm
   stepCombat(w, dt);
+  stepExpeditions(w, dt); // phase 3: expeditions on the ground report back
   stepSwarm(w, dt);       // the Swarm: nest production, replication, assimilation
   stepTraitRewards(w);    // ruins / abandoned shipyard pay out on capture
   stepFog(w, dt);         // what the player sees and has charted

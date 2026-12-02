@@ -7,6 +7,7 @@ import { BUILDINGS } from '../data.js';
 import { slotActions, orderBuild } from '../sim/economy.js';
 import { COLONY, COLONY_IDS, colName, colDesc, colonyCheck, colonyBuild, colonyStats, colonyDemolish, surfaceOf, slotTile } from '../sim/surface.js';
 import { traitName } from '../sim/traits.js';
+import { poiAt, poiOn, poiName, poiDesc, expeditionCheck, launchExpedition, expeditionCost, expeditionTime, expeditionProgress } from '../sim/expeditions.js';
 
 addStrings({
   fr: {
@@ -61,6 +62,19 @@ export function createSurfaceUI(hud, H, api) {
     const S = surfaceOf(w, p), tl = S.tiles[sel];
     const kind = `<span class="su-kind k-${tl.kind}">${esc(t(`su.k.${tl.kind}`))}</span>`;
     let body = '';
+    // phase 3: a site to explore on this tile
+    const q = !colony() ? poiAt(w, p.id, sel) : null;
+    if (q) {
+      body += `<div class="su-bld su-poi">${icon('warn')}<div><b>${esc(poiName(q.kind))}</b><small>${esc(poiDesc(q.kind))}</small></div></div>`;
+      const pr = expeditionProgress(w, q.id);
+      if (q.state === 'running' && pr != null) body += `<div class="su-prog"><i style="width:${Math.round(pr * 100)}%"></i></div><small>${esc(t('ex.running', { p: Math.round(pr * 100) }))}</small>`;
+      else if (q.state === 'done') body += `<small class="su-muted">${esc(t('ex.done'))}</small>`;
+      else {
+        const why = expeditionCheck(w, q);
+        body += `<button class="su-opt${why ? ' off' : ''}" data-su="expedition" data-poi="${q.id}"${why ? ' disabled' : ''}><span class="su-ico">${icon('jump')}</span><span class="su-main"><b>${esc(t('ex.go'))}</b><span class="su-cost">${esc(t('ex.cost', { d: expeditionCost(q.kind), s: fmt.time(expeditionTime(q.kind)) }))}</span>${why ? `<em>${esc(why)}</em>` : ''}</span></button>`;
+      }
+      return `<header class="ph-head"><span>${kind}</span><button class="x" data-su="close" title="${esc(t('hud.close'))}">${icon('close')}</button></header><div class="su-list">${body}</div>`;
+    }
     if (colony()) {
       if (tl.b) {
         const B = COLONY[tl.b];
@@ -109,11 +123,12 @@ export function createSurfaceUI(hud, H, api) {
     document.body.classList.toggle('surface', !!p);
     if (!p) return;
     const col = colony(), st = col ? colonyStats(w) : null;
-    const s2 = `${p.id}|${col}|${document.documentElement.lang}|${st ? `${st.workers}/${st.pop}|${st.powerUse}/${st.power}|${w.colony.obj}|${w.colony.done}` : ''}|${p.trait}`;
+    const s2 = `${poiOn(w, p.id).map((q) => q.state).join()}|${p.id}|${col}|${document.documentElement.lang}|${st ? `${st.workers}/${st.pop}|${st.powerUse}/${st.power}|${w.colony.obj}|${w.colony.done}` : ''}|${p.trait}`;
     if (s2 !== sig) {
       sig = s2;
       $('.su-title').textContent = p.name;
-      $('.su-sub').textContent = col ? t('su.colony') : `${t('su.surface')}${p.trait ? ` · ★ ${traitName(p.trait)}` : ''}`;
+      const open = poiOn(w, p.id).filter((q) => q.state === 'open').length;
+      $('.su-sub').textContent = col ? t('su.colony') : `${t('su.surface')}${p.trait ? ` · ★ ${traitName(p.trait)}` : ''}${open ? ` · ${t('ex.sites', { n: open })}` : ''}`;
       $('.su-stats').innerHTML = st ? `<span title="${esc(t('su.pop'))}">${icon('home')} ${st.workers}/${st.pop}</span><span class="${st.powered ? '' : 'bad'}" title="${esc(t('su.power'))}">${icon('bolt')} ${st.powerUse}/${st.power}</span>` : '';
       $('.su-goal').hidden = !col;
       if (col) {
@@ -138,7 +153,8 @@ export function createSurfaceUI(hud, H, api) {
     if (sel != null) {
       const tl = surfaceOf(w, p).tiles[sel];
       const q = !col && tl.slot != null ? p.queue.find((it) => it.kind === 'build' && it.slot === tl.slot) : null;
-      const s3 = `${sel}|${tl.b}|${tl.t > 0 ? Math.floor(10 * tl.t / Math.max(1, tl.total)) : 0}|${q ? Math.floor(10 * q.t / q.total) : ''}|${Math.floor(w.factions[0].res.metal / 15)}|${Math.floor(w.factions[0].res.crystal / 15)}|${Math.floor(w.factions[0].res.deut / 10)}|${p.slots.map((x) => x.b + x.lvl).join()}|${sig}`;
+      const qq = poiAt(w, p.id, sel);
+      const s3 = `${qq ? qq.state + Math.floor((expeditionProgress(w, qq.id) || 0) * 20) : ''}|${sel}|${tl.b}|${tl.t > 0 ? Math.floor(10 * tl.t / Math.max(1, tl.total)) : 0}|${q ? Math.floor(10 * q.t / q.total) : ''}|${Math.floor(w.factions[0].res.metal / 15)}|${Math.floor(w.factions[0].res.crystal / 15)}|${Math.floor(w.factions[0].res.deut / 10)}|${p.slots.map((x) => x.b + x.lvl).join()}|${sig}`;
       if (s3 !== sheetSig) { sheetSig = s3; sh.innerHTML = sheetHtml(); }
     }
     // green outlines where something can be built
@@ -147,6 +163,7 @@ export function createSurfaceUI(hud, H, api) {
       const S = surfaceOf(w, p), list = [];
       if (col) { for (const tl of S.tiles) if (!tl.b && tl.kind !== 'water' && tl.kind !== 'rock' && COLONY_IDS.some((b) => !colonyCheck(w, tl.i, b))) list.push(tl.i); }
       else if (p.owner === 0) { slotTile(w, p, 0); for (const tl of S.tiles) if (tl.slot != null && !p.slots[tl.slot].b && !p.queue.some((it) => it.slot === tl.slot)) list.push(tl.i); }
+      if (!col) for (const q of poiOn(w, p.id)) if (q.state === 'open') list.push(q.tile);   // phase 3: open sites glow too
       api.surfaceView.hint(list);
     }
   }
@@ -162,6 +179,7 @@ export function createSurfaceUI(hud, H, api) {
     if (!b) return;
     const w = W(), p = planet();
     if (b.dataset.su === 'close') { selectTile(null); return; }
+    if (b.dataset.su === 'expedition') { const r = launchExpedition(w, Number(b.dataset.poi)); if (!r.ok) hud.toast(r.error, 'bad'); else { sheetSig = ''; hud.toast(t('ex.running', { p: 0 }), 'good'); } return; }
     if (b.dataset.su === 'demolish' && sel != null) { const r = colonyDemolish(w, sel); if (!r.ok) hud.toast(r.error, 'bad'); sheetSig = ''; return; }
     if (b.dataset.su === 'back') { selectTile(null); api.exitSurface(); return; }
     if (b.dataset.su === 'launch') { selectTile(null); api.launch(); return; }

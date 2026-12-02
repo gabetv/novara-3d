@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { PLANET_TYPES } from '../data.js';
 import { rng } from '../core/util.js';
 import { surfaceOf, slotTile, HEX_R } from '../sim/surface.js';
+import { poiOn } from '../sim/expeditions.js';
 import { MODELS, SLOT_MODEL, makeMats } from './surfaceModels.js';
 
 const S = 4;                                   // hex radius (world units)
@@ -286,6 +287,44 @@ export function createSurfaceView(renderer) {
       }
     }
 
+    // ---- phase 3: sites to explore (ruins, wreck, anomaly, escape pod) with a light beacon while unexplored
+    const poiViews = [];
+    for (const q of poiOn(w, p.id)) {
+      const t = Sf.tiles[q.tile];
+      const { x, z } = hexPos(t.q, t.r);
+      const g = new THREE.Group(); g.position.set(x, tileTop[t.i], z); root.add(g);
+      const dg = tileDeco.get(t.i); if (dg) dg.visible = false;
+      const stone = new THREE.MeshStandardMaterial({ color: 0xcfc6b0, flatShading: true, roughness: 0.9 });
+      const glyph = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 1.4, 1.8) });
+      let spin = null;
+      if (q.kind === 'ruins') {
+        for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI * 2, h = 1.2 + ((k * 37) % 5) * 0.45; const c = new THREE.Mesh(new THREE.BoxGeometry(0.7, h, 0.7), stone); c.position.set(Math.cos(a) * 2.3, h / 2, Math.sin(a) * 2.3); c.rotation.set(0.1 * Math.sin(k), a, 0.12 * Math.cos(k * 2)); c.castShadow = true; g.add(c); }
+        const slab = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.6, 0.4, 6), stone); slab.position.y = 0.2; slab.castShadow = true; g.add(slab);
+        const gl = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.85, 6), glyph); gl.rotation.x = -Math.PI / 2; gl.position.y = 0.42; g.add(gl);
+      } else if (q.kind === 'wreck') {
+        const hullM = new THREE.MeshStandardMaterial({ color: 0x4a4f58, flatShading: true, roughness: 0.6, metalness: 0.5 });
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.3, 6, 7), hullM); body.rotation.set(0.25, 0.6, Math.PI / 2 - 0.35); body.position.y = 0.6; body.castShadow = true; g.add(body);
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.15, 1.4), hullM); wing.position.set(0.6, 0.4, 1.4); wing.rotation.set(0.3, 0.4, -0.2); wing.castShadow = true; g.add(wing);
+        const scorch = new THREE.Mesh(new THREE.CircleGeometry(3, 10), new THREE.MeshBasicMaterial({ color: 0x1a1612, transparent: true, opacity: 0.55, depthWrite: false })); scorch.rotation.x = -Math.PI / 2; scorch.position.y = 0.05; g.add(scorch);
+      } else if (q.kind === 'anomaly') {
+        const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.9, 0), new THREE.MeshStandardMaterial({ color: 0x101820, emissive: new THREE.Color(0.2, 0.7, 1.0), emissiveIntensity: 0.9, flatShading: true, metalness: 0.6, roughness: 0.2 }));
+        core.position.y = 2.6; g.add(core);
+        const ringM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 1.3, 1.8) });
+        const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.05, 6, 32), ringM); r1.position.y = 2.6; g.add(r1);
+        const r2 = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.04, 6, 32), ringM); r2.position.y = 2.6; r2.rotation.x = Math.PI / 2; g.add(r2);
+        spin = [core, r1, r2];
+      } else {
+        const podM = new THREE.MeshStandardMaterial({ color: 0xe8e2d8, flatShading: true, roughness: 0.5 });
+        const pod = new THREE.Mesh(new THREE.CapsuleGeometry(0.6, 1.2, 4, 8), podM); pod.rotation.z = 1.2; pod.position.y = 0.6; pod.castShadow = true; g.add(pod);
+        const chute = new THREE.Mesh(new THREE.CircleGeometry(1.6, 8), new THREE.MeshStandardMaterial({ color: 0xf08a3a, side: THREE.DoubleSide, flatShading: true })); chute.rotation.x = -Math.PI / 2 + 0.2; chute.position.set(-1.8, 0.1, 0.4); g.add(chute);
+      }
+      const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.9, 30, 10, 1, true), new THREE.MeshBasicMaterial({ color: q.kind === 'ruins' || q.kind === 'anomaly' ? new THREE.Color(0.4, 1.3, 1.6) : new THREE.Color(1.6, 1.2, 0.4), transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      beacon.position.y = 15; g.add(beacon);
+      const scan = new THREE.Mesh(new THREE.RingGeometry(2.6, 2.9, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 1.5, 1.6), transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
+      scan.rotation.x = -Math.PI / 2; scan.position.y = 0.3; scan.visible = false; g.add(scan);
+      poiViews.push({ q, g, beacon, scan, spin });
+    }
+
     // life: drones, rovers, clouds
     const drones = [];
     const droneG = new THREE.Group(); root.add(droneG);
@@ -317,7 +356,7 @@ export function createSurfaceView(renderer) {
       clouds.push(c);
     }
 
-    built = { p, Sf, tileTop, tileDeco, sel, hints, hintMat, buildings: new Map(), drones, rovers, clouds, sea, seaBase, sun, puffs: [], foam, landmark };
+    built = { p, Sf, tileTop, tileDeco, sel, hints, hintMat, buildings: new Map(), drones, rovers, clouds, sea, seaBase, sun, puffs: [], foam, landmark, poiViews };
     sync(w);
   }
 
@@ -423,6 +462,14 @@ export function createSurfaceView(renderer) {
       v.o.rotation.y = Math.atan2(-(v.b.z - v.a.z), v.b.x - v.a.x);
     }
     for (const c of built.clouds) { c.position.x += dt * 1.6; if (c.position.x > 110) c.position.x = -110; }
+    for (const v of built.poiViews) {   // phase 3: site beacons and the expedition scan
+      const running = v.q.state === 'running';
+      v.beacon.visible = v.q.state === 'open';
+      v.beacon.material.opacity = 0.16 + 0.08 * Math.sin(time * 2 + v.q.id);
+      v.scan.visible = running;
+      if (running) { const k = (time * 0.6) % 1; v.scan.scale.setScalar(0.4 + k * 1.2); v.scan.material.opacity = 0.9 * (1 - k); }
+      if (v.spin) { v.spin[0].rotation.y += dt * 0.8; v.spin[1].rotation.z += dt * 0.6; v.spin[2].rotation.y += dt * 0.9; v.spin[0].position.y = 2.6 + 0.3 * Math.sin(time * 1.5); }
+    }
     for (let k = 0; k < built.foam.length; k++) built.foam[k].scale.setScalar(1 + 0.035 * Math.sin(time * 1.2 + k));
     const LM = built.landmark;
     if (LM && LM.kind === 'smoke') {

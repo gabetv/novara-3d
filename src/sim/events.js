@@ -369,6 +369,17 @@ export const OBJECTIVE_KINDS = [
     expire(w, o) { const p = w.planets[o.planetId]; return p && p.owner === 0 ? 'done' : 'failed'; },
   },
   {
+    // phase 3: explore sites on the ground (only while known, still unexplored sites exist)
+    id: 'expedition', main: true, bonus: true, weight: 2,
+    available: (w) => (w.poi || []).some((q) => q.state === 'open' && w.planets[q.pid] && (w.planets[q.pid].known !== false)) && w.t > 120,
+    make(w, r) {
+      const goal = r() < 0.5 ? 1 : 2;
+      return { text: t('ev.obj.expedition', { goal }), goal, timeLimit: 300, reward: { metal: 200, crystal: 180, deut: 60, energy: 15 } };
+    },
+    onEvent(w, o, e) { if (e.type === 'expedition' && e.phase === 'end' && e.owner === 0 && e.ok) o.progress++; },
+    check(w, o) { return o.progress >= o.goal ? 'done' : null; },
+  },
+  {
     id: 'hunt', main: true, bonus: false, weight: 1,
     available: (w) => w.t > 200,
     make() {

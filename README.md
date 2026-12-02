@@ -45,6 +45,7 @@ node tests/happenings.test.mjs
 node tests/fog.test.mjs
 node tests/swarm.test.mjs
 node tests/surface.test.mjs
+node tests/expeditions.test.mjs
 node tests/audio-smoke.mjs
 ```
 
