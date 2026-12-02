@@ -27,7 +27,7 @@ addStrings({
     'pilot.exit': 'Quitter',
     'pilot.fire': 'TIR',
     'pilot.boost': 'BOOST',
-    'pilot.touchHint': 'Manette : avancer / tourner · visée automatique',
+    'pilot.touchHint': 'Le vaisseau avance seul : glissez le pouce à gauche pour tourner (vers le bas = ralentir). Tir automatique sur la cible verrouillée.',
   },
   en: {
     'pilot.ab.fighter': 'Afterburner',
@@ -47,7 +47,7 @@ addStrings({
     'pilot.exit': 'Exit',
     'pilot.fire': 'FIRE',
     'pilot.boost': 'BOOST',
-    'pilot.touchHint': 'Stick: thrust / turn · auto-aim',
+    'pilot.touchHint': 'The ship flies forward on its own: drag your thumb on the left to turn (down = slow). Auto-fire on the locked target.',
   },
 });
 
@@ -80,12 +80,15 @@ const STYLE = `
 body.piloting, body.piloting *{cursor:none !important}
 .pilot-hud .ph-exit{position:absolute;right:14px;top:62px;pointer-events:auto;cursor:pointer !important;padding:8px 14px;min-height:40px;border-radius:6px;border:1px solid rgba(94,242,232,.6);background:rgba(4,10,20,.75);color:#dff9ff;font:700 13px 'Exo 2',sans-serif;letter-spacing:.12em;text-transform:uppercase}
 .pilot-hud .ph-touch{display:none}
-body.mobile .pilot-hud .ph-touch{display:block}
-body.mobile .pilot-hud .ph-hint{display:none}
-body.mobile .pilot-hud .ph-speed{bottom:auto;top:110px}
-body.mobile .pilot-hud .ph-bars{bottom:10px;width:min(260px,40vw)}
-body.mobile .pilot-hud .ph-title{top:58px;font-size:12px}
-.pilot-hud .ph-joy{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:18px;width:128px;height:128px;border-radius:50%;border:2px solid rgba(94,242,232,.55);background:radial-gradient(circle,rgba(94,242,232,.12),rgba(4,10,20,.35));pointer-events:auto;touch-action:none}
+.pilot-hud.touch .ph-touch{display:block}
+.pilot-hud.touch .ph-hint{display:none}
+.pilot-hud.touch .ph-speed{bottom:auto;top:110px}
+.pilot-hud.touch .ph-bars{bottom:10px;width:min(260px,40vw)}
+.pilot-hud.touch .ph-title{top:58px;font-size:12px}
+.pilot-hud .ph-steer{position:absolute;left:0;top:50px;bottom:0;width:58%;pointer-events:auto;touch-action:none}
+.pilot-hud .ph-steer-tip{position:absolute;left:max(24px,env(safe-area-inset-left));bottom:160px;max-width:min(240px,34vw);font-size:12px;line-height:1.35;background:rgba(4,10,20,.55);padding:6px 8px;border-radius:6px;letter-spacing:.06em;color:#c9fbf7;opacity:.85;transition:opacity .4s}
+.pilot-hud .ph-steer.used .ph-steer-tip{opacity:0}
+.pilot-hud .ph-joy{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:18px;width:128px;height:128px;pointer-events:none;border-radius:50%;border:2px solid rgba(94,242,232,.55);background:radial-gradient(circle,rgba(94,242,232,.12),rgba(4,10,20,.35));pointer-events:auto;touch-action:none}
 .pilot-hud .ph-knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#9ff9f3,#2fb7ae);box-shadow:0 0 14px rgba(94,242,232,.6)}
 .pilot-hud .ph-btn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid rgba(94,242,232,.6);background:rgba(4,10,20,.55);color:#dff9ff;font:700 12px 'Exo 2',sans-serif;letter-spacing:.08em}
 .pilot-hud .ph-btn.on{background:rgba(94,242,232,.35);box-shadow:0 0 16px rgba(94,242,232,.6)}
@@ -185,28 +188,47 @@ export function createPilot(ctx, world, views, controls) {
     r.querySelector('.ph-fire').textContent = t('pilot.fire');
     r.querySelector('.ph-ab').textContent = abilityName(ship.type);
     r.querySelector('.ph-boost').textContent = t('pilot.boost');
+    r.querySelector('.ph-steer-tip').textContent = t('pilot.touchHint');
   }
 
   /* ---------- touch controls (phones): virtual stick + fire / ability / boost buttons, exit button ---------- */
   const joy = { id: null, x: 0, y: 0 };
-  let touchFire = false, touchBoost = false;
+  let touchFire = false, touchBoost = false, touchOn = false;
+  const isTouchDevice = () => document.body.classList.contains('mobile') ||
+    (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints || 0) > 0 && !matchMedia('(hover: hover)').matches;
+  function touchMode(on) { touchOn = !!on; if (hud) hud.root.classList.toggle('touch', touchOn); }
   function bindTouch(root) {
     const ex = root.querySelector('.ph-exit');
     ex.addEventListener('click', (e) => { e.stopPropagation(); exit(); });
-    const pad = root.querySelector('.ph-joy'), knob = root.querySelector('.ph-knob');
+    // floating stick: the whole left zone listens; the stick appears under the thumb
+    const zone = root.querySelector('.ph-steer'), pad = root.querySelector('.ph-joy'), knob = root.querySelector('.ph-knob');
     const R = 52;
+    let cx = 0, cy = 0;
     const setKnob = () => { knob.style.transform = 'translate(' + (joy.x * R) + 'px,' + (joy.y * R) + 'px)'; };
     const move = (e) => {
-      const r = pad.getBoundingClientRect();
-      let dx = (e.clientX - (r.left + r.width / 2)) / R, dy = (e.clientY - (r.top + r.height / 2)) / R;
+      let dx = (e.clientX - cx) / R, dy = (e.clientY - cy) / R;
       const L = Math.hypot(dx, dy);
       if (L > 1) { dx /= L; dy /= L; }
-      joy.x = dx; joy.y = dy; setKnob();
+      joy.x = Math.abs(dx) < 0.08 ? 0 : dx; joy.y = Math.abs(dy) < 0.08 ? 0 : dy; setKnob();
     };
-    pad.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); joy.id = e.pointerId; try { pad.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ } move(e); });
-    pad.addEventListener('pointermove', (e) => { if (e.pointerId === joy.id) { e.stopPropagation(); move(e); } });
-    const up = (e) => { if (e.pointerId === joy.id) { joy.id = null; joy.x = 0; joy.y = 0; setKnob(); } };
-    pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
+    zone.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      touchMode(true);
+      joy.id = e.pointerId; cx = e.clientX; cy = e.clientY;
+      const zr = zone.getBoundingClientRect();
+      pad.style.left = (cx - zr.left - 64) + 'px'; pad.style.top = (cy - zr.top - 64) + 'px'; pad.style.bottom = 'auto';
+      zone.classList.add('used');
+      try { zone.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+      move(e);
+    });
+    zone.addEventListener('pointermove', (e) => { if (e.pointerId === joy.id) { e.stopPropagation(); move(e); } });
+    const up = (e) => {
+      if (e.pointerId !== joy.id) return;
+      joy.id = null; joy.x = 0; joy.y = 0; setKnob();
+      pad.style.left = ''; pad.style.top = ''; pad.style.bottom = '';
+    };
+    zone.addEventListener('pointerup', up); zone.addEventListener('pointercancel', up);
+    if (isTouchDevice()) touchMode(true);
     const hold = (sel, set) => {
       const b = root.querySelector(sel);
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); set(true); b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ } });
@@ -234,7 +256,7 @@ export function createPilot(ctx, world, views, controls) {
       '<div class="ph-speed"><b>0</b><span class="ph-l-speed"></span></div>' +
       '<div class="ph-hint"></div>' +
       '<button class="ph-exit"></button>' +
-      '<div class="ph-touch"><div class="ph-joy"><i class="ph-knob"></i></div>' +
+      '<div class="ph-touch"><div class="ph-steer"><span class="ph-steer-tip"></span><div class="ph-joy"><i class="ph-knob"></i></div></div>' +
         '<button class="ph-btn ph-fire"></button><button class="ph-btn ph-ab"></button><button class="ph-btn ph-boost"></button></div>';
     document.body.appendChild(root);
     const q = (s) => root.querySelector(s);
@@ -348,7 +370,7 @@ export function createPilot(ctx, world, views, controls) {
     camera.fov = baseFov;
     camera.updateProjectionMatrix();
     keys.clear();
-    fireHeld = false; touchFire = false; touchBoost = false; joy.id = null; joy.x = 0; joy.y = 0;
+    fireHeld = false; touchFire = false; touchBoost = false; joy.id = null; joy.x = 0; joy.y = 0; touchOn = false;
     if (controls.setEnabled && ctlWasOn) controls.setEnabled(true);
     ship = null; shipId = null; lockId = null;
   }
@@ -454,9 +476,11 @@ export function createPilot(ctx, world, views, controls) {
     pc.strafe = (k.has('KeyE') ? 1 : 0) - (k.has('KeyQ') ? 1 : 0);
     pc.boost = k.has('ShiftLeft') || k.has('ShiftRight') || touchBoost;
     pc.fire = fireHeld || touchFire;
-    if (joy.id != null) {
-      pc.thrust = clamp(pc.thrust - joy.y * 1.15, -1, 1);
-      pc.turn = clamp(pc.turn + joy.x * 1.15, -1, 1);
+    if (touchOn) {
+      // touch: the ship cruises on its own; the thumb steers (down = brake), auto-fire on the locked target
+      if (!pc.thrust) pc.thrust = clamp(0.7 - joy.y * 1.1, -0.6, 1);
+      pc.turn = clamp(pc.turn + joy.x * 1.25, -1, 1);
+      if (lockId != null) pc.fire = true;
     }
   }
 
@@ -504,6 +528,7 @@ export function createPilot(ctx, world, views, controls) {
   function onKeyUp(e) { keys.delete(e.code); }
   function onPointerMove(e) { if (e.pointerType === 'touch') return; mx = e.clientX; my = e.clientY; }
   function onPointerDown(e) {
+    if (active && !disposed && e.pointerType === 'touch' && !touchOn) touchMode(true);
     if (!active || disposed || e.pointerType === 'touch') return;
     if (e.target instanceof Element && e.target.closest('.ph-exit')) return;
     if (e.button === 0) fireHeld = true;

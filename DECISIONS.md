@@ -151,3 +151,9 @@ Retour joueur : « nouveaux types de vaisseaux ; seuls Frappe et Soin sont inté
 - Critique neuf r3 (verdict non) : vaisseaux « partiel » (formes crédibles, feux, réacteur ; surfaces encore nues de
   près), planète océan « toujours là » (bille de verre : océan uni + facettes claires, reflet en tache). À traiter :
   rendu des océans (couleur par face, terres plus lisibles), détail de surface des coques en gros plan.
+- Retour joueur : « le vaisseau du début n'est pas beau, sur mobile je n'arrive pas à le contrôler ».
+  Chasseur Novara redessiné (nez blindé, verrière surélevée, deux nacelles réacteur, ailes en flèche épaisses avec
+  plaque et bord d'attaque peint, canons en bout d'aile, canards, deux dérives inclinées, missiles).
+  Pilotage tactile : le vaisseau avance seul (croisière 70 %), manette flottante n'importe où sur la moitié gauche
+  (vers le bas = freiner), tir automatique sur la cible verrouillée, mode tactile activé sur tout appareil tactile ou
+  au premier toucher (plus seulement si body.mobile). Vérifié en émulation : avance seule, tourne au pouce.

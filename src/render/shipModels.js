@@ -534,26 +534,40 @@ function fighter(M, st) {
     cyl(M, 0.2, 0.26, 0.5, 8, -2.45, 0, 0, 'x', DARK); gdisc(M, 0.19, -2.72, 0, 0, 1); M.eng.push(-2.75, 0, 0, 0.21);
     return;
   }
-  // NOVARA: delta arrow — chamfered fuselage, layered delta wings, tail fin
-  L(M, [[-2.4, 0.34, 0.3, -0.22, 0.1], [-0.6, 0.38, 0.44, -0.36, 0.12], [1.2, 0.3, 0.34, -0.28, 0.1], [2.3, 0.04, 0.03, -0.02, 0.01]], HULL);
+  // NOVARA starter fighter (redesign 2026-12-02, player feedback "pas beau"): armoured needle nose and raised cockpit,
+  // twin engine nacelles, thick swept wings with a raised armour plate, leading-edge stripe, wingtip cannons,
+  // canards and two canted tail fins — reads as a real starfighter from the chase camera
+  const F = [[-2.2, 0.3, 0.32, -0.26, 0.1], [-0.6, 0.42, 0.46, -0.34, 0.14], [0.9, 0.34, 0.36, -0.28, 0.12], [2.0, 0.14, 0.16, -0.12, 0.05], [2.9, 0.02, 0.02, -0.02, 0.01]];
+  L(M, F, HULL, { win: 1 });
+  plating(M, F, -2.0, 1.8, 9, 0, HULL, 0.26);
+  L(M, [[1.6, 0.2, 0.2, -0.14, 0.06], [2.55, 0.08, 0.09, -0.07, 0.03], [2.9, 0.02, 0.02, -0.02, 0.01]], ACC);       // painted nose cap
+  canopy(M, 0.7, 0.42, 1.2, 0.24, 0.2);
+  cb(M, 1.3, 0.22, 0.42, -0.6, 0.5, 0, MID, { c: 0.05, ao: 0.35 });                                                 // dorsal spine
+  beam(M, [-1.3, 0.62, 0], [-1.55, 1.0, 0], 0.018, MID);                                                            // antenna
   both((s) => {
-    L(M, [[-2.4, 1.1, 0.05, -0.07, 0.02], [0.8, 0.12, 0.04, -0.04, 0.02]], HULL, { z: 1.25 * s });
-    L(M, [[-2.2, 0.35, 0.11, 0.03, 0.02], [-0.8, 0.2, 0.1, 0.03, 0.02]], ACC, { z: 1.6 * s });
-  });
-  cb(M, 0.9, 0.7, 0.07, -1.9, 0.6, 0, HULL, { c: 0.02 });
-  canopy(M, 0.6, 0.36, 1.0, 0.22, 0.16);
-  cyl(M, 0.28, 0.34, 0.45, 10, -2.6, 0, 0, 'x', DARK); gdisc(M, 0.26, -2.85, 0, 0, 1); M.eng.push(-2.9, 0, 0, 0.29);
-  // close-up pass: plates, intakes, missiles, antenna, glow strips
-  const F = [[-2.4, 0.34, 0.3, -0.22, 0.1], [-0.6, 0.38, 0.44, -0.36, 0.12], [1.2, 0.3, 0.34, -0.28, 0.1], [2.3, 0.04, 0.03, -0.02, 0.01]];
-  plating(M, F, -2.2, 1.4, 8, 0, HULL, 0.28);
-  both((s) => {
-    L(M, [[-1.2, 0.16, 0.08, -0.2, 0.04], [0.2, 0.18, 0.1, -0.22, 0.05], [0.5, 0.12, 0.06, -0.16, 0.03]], DARK, { z: 0.42 * s });   // intake
-    cyl(M, 0.07, 0.07, 1.3, 8, -0.7, -0.14, 1.0 * s, 'x', LIGHT); cyl(M, 0.07, 0.02, 0.25, 8, -0.0, -0.14, 1.0 * s, 'x', ACC);   // missile
-    cb(M, 0.5, 0.06, 0.08, -0.75, -0.07, 1.0 * s, MID, { c: 0.02 });
+    // engine nacelle + bell
+    const N = [[-2.5, 0.26, 0.2, -0.3, 0.08], [-0.3, 0.27, 0.21, -0.3, 0.09], [0.4, 0.16, 0.12, -0.2, 0.05]];
+    L(M, N, HULL, { z: 0.62 * s });
+    plating(M, N, -2.3, -0.4, 3, 0.62 * s, HULL, 0.2);
+    L(M, [[0.1, 0.17, 0.08, -0.22, 0.05], [0.55, 0.15, 0.06, -0.2, 0.04]], DARK, { z: 0.62 * s });                   // intake lip
+    bell(M, -2.55, -0.05, 0.62 * s, 0.22, 0.36);
+    // swept wing: thick root, thin tip, raised armour plate, painted leading-edge stripe, glow line
+    wing(M, [-0.3, -0.04, 0.8 * s], [-1.5, -0.1, 2.45 * s], 1.9, 0.75, 0.11, HULL);
+    wing(M, [-0.55, 0.05, 0.95 * s], [-1.35, 0.0, 2.0 * s], 1.0, 0.5, 0.05, MID);
+    wing(M, [0.55, 0.0, 0.85 * s], [-0.75, -0.06, 2.45 * s], 0.16, 0.12, 0.12, ACC);
+    gb(M, 0.9, 0.025, 0.025, -1.55, 0.02, 1.55 * s, 0.85);
+    // wingtip cannon + light housing
+    cyl(M, 0.06, 0.06, 1.5, 10, -1.0, -0.1, 2.5 * s, 'x', DARK);
+    cyl(M, 0.1, 0.1, 0.5, 10, -1.4, -0.1, 2.5 * s, 'x', MID);
+    // canard
+    wing(M, [1.3, 0.05, 0.28 * s], [0.95, 0.06, 0.78 * s], 0.5, 0.22, 0.05, HULL);
+    // canted tail fin on the nacelle
+    wing(M, [-2.2, 0.18, 0.62 * s], [-2.55, 0.85, 0.95 * s], 0.8, 0.4, 0.05, HULL);
     gb(M, 1.1, 0.03, 0.03, -0.9, 0.12, 0.43 * s, 0.9);
+    // under-wing missile
+    cyl(M, 0.06, 0.06, 1.1, 8, -0.95, -0.24, 1.45 * s, 'x', LIGHT); cyl(M, 0.06, 0.015, 0.22, 8, -0.3, -0.24, 1.45 * s, 'x', ACC);
   });
-  beam(M, [-1.6, 0.6, 0], [-1.9, 1.05, 0], 0.02, MID);
-  nav(M, -1.4, 0.04, -2.45, 0); nav(M, -1.4, 0.04, 2.45, 1);
+  nav(M, -1.4, -0.1, -2.62, 0); nav(M, -1.4, -0.1, 2.62, 1);
 }
 
 /* ======================= BOMBER (~9 long, new class 2026-12-02) ======================= */
