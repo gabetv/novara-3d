@@ -647,6 +647,8 @@ class Hud {
     this.voice = readVoice();
     this.build();
     this.bind();
+    // phones: the objective card starts folded (header + timer); a tap opens it
+    if (document.body.classList.contains('mobile') && this.k.obj) this.k.obj.classList.add('folded');
     this.details = null;   // simple mode: planet id whose full panel was asked for ("Details")
     this.simple = createSimple(this, { icon, esc, costHtml, fmt, ownerName });
     this.simple.paintAuto();
@@ -973,7 +975,9 @@ class Hud {
       } else if (!play) {
         continue;
       } else if (ev.type === 'notify') {
-        if (ev.factionId === 0 && !objTexts.some((x) => String(ev.text || '').includes(x))) this.toast(ev.text, ev.kind || 'info');
+        // automatic management on: its routine "built" / "production done" messages are noise
+        const autoNoise = (ev.cat === 'built' || ev.cat === 'prod') && this.simple && this.simple.on && this.simple.auto;
+        if (ev.factionId === 0 && !autoNoise && !objTexts.some((x) => String(ev.text || '').includes(x))) this.toast(ev.text, ev.kind || 'info');
       } else if (ev.type === 'captured') {
         const p = w.planets[ev.planetId];
         if (p && ev.owner === 0) this.captureCine(p);

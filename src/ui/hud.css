@@ -1113,3 +1113,40 @@ body.mobile .am-seg button { min-height: 32px; }
 body.mobile .hud-root .pilot-btn { right: 6px; bottom: 146px; min-height: 40px; padding: 0 12px; font-size: 12px; }
 .screen-menu .pilot-btn, body.piloting .pilot-btn, body.tuto-on .pilot-btn { display: none !important; }
 body.piloting .obj-pin, body.piloting .hud-root .kill-feed, body.piloting .advisor { display: none !important; }
+
+/* ======================= phone declutter pass (real phone screenshot: ~780x350 CSS px with browser bars) =======================
+ * Only what you play with stays on screen: resources/speed bar, folded objective, the next-move bar, a compact powers
+ * dock, a small map. The fleet-power duel bar is gone on phones, ÆON's order is a chip, Pilot is a round icon. */
+body.mobile .hud-root .hud-fight { display: none !important; }
+body.mobile .obj-card.folded .ph-head { min-height: 34px; }
+body.mobile .hud-root .hud-left { width: auto; max-width: 196px; }
+body.mobile .hud-right { align-items: flex-end; }
+body.mobile .hud-root .aeon-order.folded { width: max-content; max-width: 100%; align-self: flex-end; }
+body.mobile .hud-root .aeon-order.folded .ph-head { min-height: 34px; gap: 10px; }
+/* compact powers dock */
+body.mobile .hud-root .hud-power { transform: translateX(-50%) scale(1) !important; }
+body.mobile .pw-card { width: auto; padding: 4px 6px 5px; }
+body.mobile .pw-energy { margin-bottom: 3px; font-size: 0; gap: 6px; }
+body.mobile .pw-energy .pw-el .ico { width: 12px; height: 12px; }
+body.mobile .pw-energy .pw-ev { font-size: 10px; }
+body.mobile .pw-btn { width: 44px; height: 40px; padding-top: 3px; }
+body.mobile .pw-btn .ico { width: 16px; height: 16px; }
+body.mobile .pw-lbl { font-size: 8.5px; max-width: 42px; }
+body.mobile.simple.pw-unlocked .hud-root .advisor { bottom: 66px; }
+/* small map, round Pilot button above it */
+body.mobile .hud-root .hud-minimap { width: 106px; }
+body.mobile .hud-minimap canvas { width: 92px; height: 92px; }
+body.mobile .hud-root .pilot-btn { bottom: 122px; right: 8px; width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; border-radius: 50%; }
+body.mobile .hud-root .pilot-btn span { display: none; }
+body.mobile .hud-root .pilot-btn .ico { width: 20px; height: 20px; }
+/* very short screens: the next-move bar loses its button padding, toasts shrink */
+@media (max-height: 380px) {
+  body.mobile .adv-txt { font-size: 12.5px; }
+  body.mobile .adv-go { min-height: 34px; min-width: 70px; font-size: 13px; }
+  body.mobile .hud-root .hud-top { height: 40px; }
+  body.mobile .hud-root .hud-left, body.mobile .hud-root .hud-right { top: 48px; }
+  body.mobile .toast { font-size: 12.5px; padding: 6px 10px; }
+}
+/* phones: ÆON's lines sit between the left column and ÆON's order chip (no overlap) */
+body.mobile .hud-root .hud-subs { left: 206px; right: auto; transform: none; width: min(420px, calc(100vw - 420px)); }
+body.mobile .hud-root .aeon-order.folded .ao-t { display: inline; }

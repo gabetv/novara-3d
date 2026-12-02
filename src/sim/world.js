@@ -19,7 +19,7 @@ export const player = (w) => w.factions[0];
 /** true when a and b are hostile owners (neutral -1 is hostile to everyone; same id never). */
 export const isEnemy = (a, b) => a !== b;
 export function addEvent(w, ev) { if (w.events.length < 4000) w.events.push(ev); }
-export function notify(w, text, kind = 'info', factionId = 0) { addEvent(w, { type: 'notify', text, kind, factionId }); }
+export function notify(w, text, kind = 'info', factionId = 0, cat = null) { addEvent(w, { type: 'notify', text, kind, factionId, cat }); }
 export function addShip(w, ship) { w.ships.push(ship); w.shipsById.set(ship.id, ship); return ship; }
 export function removeDeadShips(w) {
   let n = 0;

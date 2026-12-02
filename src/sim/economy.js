@@ -168,7 +168,7 @@ function completeItem(w, p, it) {
     refreshDefense(w, p);
     addEvent(w, { type: 'built', planetId: p.id, b: it.b, lvl: it.toLvl, owner: p.owner });
     const f = getFaction(w, p.owner);
-    if (f && f.player) notify(w, tx('eco.n.built', { b: BUILDINGS[it.b].name, lvl: it.toLvl, p: p.name }), 'good', 0);
+    if (f && f.player) notify(w, tx('eco.n.built', { b: BUILDINGS[it.b].name, lvl: it.toLvl, p: p.name }), 'good', 0, 'built');
     return;
   }
   // ship: spawn on the sun-facing side of the planet, small deterministic angle offset
@@ -220,7 +220,7 @@ function progressQueue(w, p, dt) {
   }
   if (shipDone && p.queue.length === 0) {
     const f = getFaction(w, p.owner);
-    if (f && f.player) notify(w, tx('eco.n.prodDone', { p: p.name }), 'good', 0);
+    if (f && f.player) notify(w, tx('eco.n.prodDone', { p: p.name }), 'good', 0, 'prod');
   }
 }
 

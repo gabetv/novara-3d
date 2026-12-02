@@ -165,3 +165,8 @@ Retour joueur : « nouveaux types de vaisseaux ; seuls Frappe et Soin sont inté
   ×1,6, boost ×2,2 ; traînées de poussière qui défilent (140 segments additifs, longueur et opacité selon la vitesse),
   champ de vision qui s'ouvre (+14°) et caméra qui recule avec la vitesse. Vérifié en émulation : montée +117,
   5 tirs en 2,5 s sans cible, traînées visibles.
+- Capture du joueur sur un vrai téléphone (Brave, ~780×350 px utiles) : écran surchargé. Passe « allègement » :
+  barre « Puissance de flotte » retirée sur téléphone, objectif replié par défaut (titre + minuterie), ordre d'ÆON en
+  pastille à droite, sous-titres d'ÆON entre les colonnes, barre des pouvoirs compacte (boutons 44×40), carte 106 px,
+  bouton Piloter rond, barre du haut plus basse sous 380 px de haut, messages « bâtiment terminé » de la gestion Auto
+  masqués. Vérifié en émulation 780×350 (escarmouche et histoire).
