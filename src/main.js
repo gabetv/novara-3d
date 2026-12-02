@@ -26,8 +26,22 @@ import { createPerf, runBenchmark } from './perf.js';
     FEATURES.spaceDust = false;
     FEATURES.godRays = false;
     FEATURES.lensFlare = false;
+    // play in landscape: starting a game asks for fullscreen + a landscape lock (Android Chrome; iOS ignores it and
+    // the portrait lock screen in hud.css asks the player to turn the phone instead)
+    const goFull = () => {
+      const el = document.documentElement;
+      if (document.fullscreenElement || !el.requestFullscreen) return;
+      el.requestFullscreen({ navigationUI: 'hide' })
+        .then(() => (screen.orientation && screen.orientation.lock ? screen.orientation.lock('landscape') : null))
+        .catch(() => {});
+    };
+    document.addEventListener('click', (e) => {
+      if (e.target.closest && e.target.closest('[data-act="story"],[data-act="skirmish"],[data-act="again"],[data-act="next"]')) goFull();
+    }, true);
   }
 }
+const PORTRAIT = typeof matchMedia === 'function' ? matchMedia('(orientation: portrait)') : null;
+const portraitLocked = () => document.body.classList.contains('mobile') && PORTRAIT && PORTRAIT.matches;
 // URL switches for A/B performance checks: ?shadows=0 (no ship sun shadows), ?ao=0 (no baked ship AO)
 {
   const qs = new URLSearchParams(location.search);
@@ -115,7 +129,7 @@ function advance(dt, skipRender) {
   if (world) {
     const t0 = performance.now();
     if (slowmoLeft > 0) { slowmoLeft -= dt; if (slowmoLeft <= 0) timeScale = 1; }
-    if (!world.outcome && world.speed > 0) {
+    if (!world.outcome && world.speed > 0 && !portraitLocked()) {
       acc += dt * world.speed * timeScale;
       let n = 0;
       while (acc >= SIM.dt && n < SIM.maxStepsPerFrame) { step(world, SIM.dt); acc -= SIM.dt; n++; }

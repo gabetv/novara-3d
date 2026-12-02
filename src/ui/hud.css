@@ -784,3 +784,90 @@ body.mobile [data-act="menu"] span { display: none; }
   body.mobile .speed { gap: 3px; }
   body.mobile .top-btns { gap: 3px; }
 }
+/* ======================= landscape-only mobile (pass 2: "menus injouables") =======================
+ * Phones play sideways. Portrait = a full-screen lock card (the sim is paused in main.js).
+ * Landscape menu = one two-column card that fits a 844x390 / 740x360 screen with no scrolling. */
+.rotate-lock { display: none; }
+@media (orientation: portrait) {
+  body.mobile .rotate-lock {
+    display: flex; position: fixed; inset: 0; z-index: 60; pointer-events: auto;
+    flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center;
+    background: radial-gradient(ellipse at 50% 45%, rgba(12, 26, 48, 0.96), rgba(3, 6, 16, 0.99));
+    color: #d6e4fb; font-size: 16px; line-height: 1.4;
+  }
+  body.mobile .rotate-lock b { font: 700 24px/1.1 'Exo 2', sans-serif; letter-spacing: 0.06em; color: var(--cyan); }
+  body.mobile .rotate-lock span { max-width: 280px; color: #b9c9e4; }
+  body.mobile .rl-phone {
+    width: 46px; height: 80px; border: 3px solid var(--cyan); border-radius: 9px; margin-bottom: 8px;
+    box-shadow: 0 0 18px rgba(94, 242, 232, 0.5); animation: rlTurn 2.2s ease-in-out infinite;
+  }
+  body.mobile .hud-root > *:not(.rotate-lock) { visibility: hidden; }
+}
+@keyframes rlTurn { 0%, 25% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+
+@media (orientation: landscape) {
+  body.mobile .hud-root .hud-menu { background: rgba(3, 6, 16, 0.55); }
+  body.mobile .hud-root .hud-menu .menu-card {
+    left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(760px, calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    max-height: calc(100vh - 12px); overflow: hidden auto; scrollbar-width: none; padding: 12px 18px 12px;
+    display: grid; grid-template-columns: 1fr 1.15fr; column-gap: 22px; align-content: start;
+    grid-template-areas:
+      "logo  dsec"
+      "sub   diff"
+      "lead  ddesc"
+      "lsec  story"
+      "lang  story"
+      "voice row"
+      "keys  keys";
+  }
+  body.mobile .menu-card > .menu-logo { grid-area: logo; font-size: 34px; }
+  body.mobile .menu-card > .menu-sub { grid-area: sub; margin-top: 4px; font-size: 11px; }
+  body.mobile .menu-card > .menu-lead { grid-area: lead; margin: 8px 0 0; font-size: 13px; line-height: 1.3; align-self: start; }
+  body.mobile .menu-card > :nth-child(4) { grid-area: dsec; margin-top: 2px; }
+  body.mobile .menu-card > :nth-child(5) { grid-area: diff; margin-top: 4px; }
+  body.mobile .menu-card > .diff-desc { grid-area: ddesc; min-height: 0; margin-top: 4px; font-size: 12.5px; }
+  body.mobile .menu-card > .btn-primary.big { grid-area: story; align-self: center; margin: 8px 0 4px; min-height: 48px; font-size: 16px; }
+  body.mobile .menu-card > .menu-row { grid-area: row; margin-top: 4px; }
+  body.mobile .menu-card > .menu-row button { min-height: 40px; }
+  body.mobile .menu-card > :nth-child(9) { grid-area: lsec; margin-top: 8px; }
+  body.mobile .menu-card > .menu-lang { grid-area: lang; margin-top: 4px; }
+  body.mobile .menu-card > .menu-voice { grid-area: voice; margin-top: 6px; font-size: 13px; }
+  body.mobile .menu-card > .menu-tkeys { grid-area: keys; flex-direction: row; flex-wrap: wrap; gap: 4px 18px; margin-top: 10px; padding-top: 8px; font-size: 12.5px; }
+  body.mobile .menu-card .diff button { height: 38px; }
+  body.mobile .menu-sec { font-size: 11px; }
+}
+/* very short landscape screens (iPhone with Safari bars, ~320px) */
+@media (orientation: landscape) and (max-height: 340px) {
+  body.mobile .menu-card > .menu-lead { display: none; }
+  body.mobile .menu-card > .menu-logo { font-size: 28px; }
+  body.mobile .hud-root .hud-menu .menu-card { grid-template-areas:
+      "logo  dsec"
+      "sub   diff"
+      "lsec  ddesc"
+      "lang  story"
+      "voice row"
+      "keys  keys"; }
+}
+/* landscape game screen: the planet panel is a right-hand side sheet (not a bottom sheet that hides the map) */
+@media (orientation: landscape) {
+  body.mobile .hud-root .hud-right {
+    top: 52px; bottom: 4px; left: auto; right: max(4px, env(safe-area-inset-right)); width: min(390px, 47vw);
+    max-height: none; z-index: 7;
+  }
+  body.mobile .hud-right > .hud-panel { border-radius: 8px; max-height: 100%; overflow: hidden auto; scrollbar-width: none; }
+  body.mobile .hud-right .slots { grid-template-columns: repeat(3, 1fr); }
+  body.mobile .hud-right .prod { grid-template-columns: repeat(2, 1fr); }
+  body.mobile .hud-right .orb { width: 42px; height: 42px; }
+  body.mobile .hud-right .pp-head { padding: 8px 10px 6px; }
+  body.mobile .hud-root .hud-left { left: max(4px, env(safe-area-inset-left)); }
+  body.mobile .hud-root .hud-power { left: max(4px, env(safe-area-inset-left)); }
+  body.mobile .pw-key { display: none; }
+}
+body.mobile .hud-right .hint { display: none; }
+/* landscape: powers dock centred at the bottom so the left column (checklist / planets) gets the full height */
+@media (orientation: landscape) {
+  body.mobile .hud-root .hud-power { left: 50%; bottom: 4px; transform: translateX(-50%) scale(0.86); transform-origin: center bottom; }
+  body.mobile .hud-root .hud-left { bottom: 4px; max-height: calc(100vh - 58px); width: 214px; }
+  body.mobile .hud-root .hud-fleet { left: 226px; right: 142px; bottom: 76px; }
+}

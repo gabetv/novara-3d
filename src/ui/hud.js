@@ -151,11 +151,13 @@ const FR_STRINGS = {
   'hud.ob.s2': 'Construisez ou produisez quelque chose (clic sur un emplacement)',
   'hud.ob.s3': 'Sélectionnez votre flotte (glisser, ou bouton en bas à gauche)',
   'hud.ob.s4': 'Envoyez-la vers une planète (clic droit)',
-  'hud.ob.s3m': 'Sélectionnez votre flotte (bouton en bas à gauche)',
+  'hud.ob.s3m': 'Sélectionnez votre flotte (bouton vaisseau, en bas)',
   'hud.ob.s4m': 'Touchez une planète à capturer (appui long : déplacer)',
   'hud.tkeys1': '<kbd>Toucher</kbd> sélectionner · <kbd>Appui long</kbd> déplacer la flotte',
   'hud.tkeys2': '<kbd>Glisser</kbd> caméra · <kbd>Pincer</kbd> zoom · <kbd>2 doigts</kbd> rotation',
   'hud.rotate': 'Astuce : tournez l’écran à l’horizontale pour mieux jouer',
+  'hud.rotTitle': 'Tournez votre téléphone',
+  'hud.rotBody': 'NOVARA se joue à l’horizontale. La partie est en pause.',
   'hud.ob.done': 'Bien joué ! Toute l’aide : F1',
   'hud.tips.1': 'Cliquez une planète pour la sélectionner et la voir de près.',
   'hud.tips.2': 'Sélectionnez des vaisseaux (clic ou glisser), puis clic droit pour les ordonner.',
@@ -360,11 +362,13 @@ const EN_STRINGS = {
   'hud.ob.s2': 'Build or produce something (click a slot)',
   'hud.ob.s3': 'Select your fleet (drag, or the bottom-left button)',
   'hud.ob.s4': 'Send it to a planet (right-click)',
-  'hud.ob.s3m': 'Select your fleet (bottom-left button)',
+  'hud.ob.s3m': 'Select your fleet (ship button, bottom)',
   'hud.ob.s4m': 'Tap a planet to capture (long press: move)',
   'hud.tkeys1': '<kbd>Tap</kbd> select · <kbd>Long press</kbd> move the fleet',
   'hud.tkeys2': '<kbd>Drag</kbd> camera · <kbd>Pinch</kbd> zoom · <kbd>2 fingers</kbd> rotate',
   'hud.rotate': 'Tip: turn your screen sideways to play better',
+  'hud.rotTitle': 'Turn your phone',
+  'hud.rotBody': 'NOVARA is played sideways. The game is paused.',
   'hud.ob.done': 'Well done! Full help: F1',
   'hud.tips.1': 'Click a planet to select it and see it up close.',
   'hud.tips.2': 'Select ships (click or drag), then right-click to order them.',
@@ -733,9 +737,9 @@ class Hud {
             <li data-i18n-html="hud.tkeys1"></li>
             <li data-i18n-html="hud.tkeys2"></li>
           </ul>
-          <div class="rotate-hint" data-i18n="hud.rotate"></div>
         </div>
       </div>
+      <div class="rotate-lock"><div class="rl-phone"></div><b data-i18n="hud.rotTitle"></b><span data-i18n="hud.rotBody"></span></div>
 
       <div class="hud-endings" data-k="endings" hidden>
         <div class="hud-panel keep-menu end-card">

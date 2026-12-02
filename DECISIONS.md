@@ -39,3 +39,9 @@
   - 1er objectif = capturer le monde indépendant le plus proche (au lieu de « détruire 3 vaisseaux » : pendant la période de grâce des IA il n'y a aucun ennemi à portée, l'objectif échouait presque toujours). Test events mis à jour en conséquence.
   - Marqueur d'objectif (HUD) : étiquette dorée sur la cible (planète, ennemis les plus proches, ou ma planète pour « construire »), au bord de l'écran avec une flèche quand elle est hors champ (zone sûre hors panneaux), clic = caméra sur la cible ; anneau doré pulsant sur la carte tactique. Caché pendant les « Premiers pas ».
   - Cercle d'équipe : taille minimale ~1,1 % de la distance caméra (lisible dézoomé). Panneau planète compacté (tout tient en 1600x900, production comprise). Anneau de sélection allégé. Ceinture d'astéroïdes placée dans le plus grand écart entre deux orbites (elle traversait l'orbite de la planète natale).
+
+## Mobile = paysage uniquement (2026-12-02)
+Retour joueur : « menus injouables sur mobile ». Le téléphone se joue à l'horizontale : en portrait, écran plein
+« Tournez votre téléphone » et simulation en pause (main.js `portraitLocked`). Lancer une partie demande le plein
+écran + verrouillage paysage (Android Chrome ; iOS l'ignore, l'écran de rotation prend le relais). Menu en deux
+colonnes sans défilement (844x390 et 740x340 vérifiés en émulation). Panneau planète = volet à droite, pouvoirs centrés en bas.
