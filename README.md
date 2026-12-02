@@ -40,6 +40,7 @@ node tests/abilities.test.mjs
 node tests/events.test.mjs
 node tests/story.test.mjs
 node tests/battle.test.mjs
+node tests/explore.test.mjs
 node tests/audio-smoke.mjs
 ```
 

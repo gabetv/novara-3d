@@ -170,3 +170,17 @@ Retour joueur : « nouveaux types de vaisseaux ; seuls Frappe et Soin sont inté
   pastille à droite, sous-titres d'ÆON entre les colonnes, barre des pouvoirs compacte (boutons 44×40), carte 106 px,
   bouton Piloter rond, barre du haut plus basse sous 380 px de haut, messages « bâtiment terminé » de la gestion Auto
   masqués. Vérifié en émulation 780×350 (escarmouche et histoire).
+
+## Exploration + gestion visuelle (2026-12-02)
+Retour joueur : « la gestion de la planète n'est pas visuelle, ni l'exploration ; on voit peu de vaisseaux, d'artefacts ;
+les astéroïdes n'ont pas de collision ».
+- `src/sim/explore.js` : 34 gros astéroïdes solides dans la ceinture (w.rocks) — les vaisseaux les contournent en
+  glissant (2D), le vaisseau piloté rebondit en 3D et prend des dégâts au-delà d'une vitesse d'impact (étincelles,
+  secousse). Artefacts (w.relics) : caches (ressources), épaves (2-3 vaisseaux réparés), balises (+60 énergie), 5 au
+  départ, un nouveau toutes les ~2 min (max 6), ramassés par le premier vaisseau à 28 u (IA comprises). Flux rng propre.
+  Rendu `src/render/explore.js` : roches bosselées, cristaux or/cyan ou épave sombre, anneau et faisceau de lumière
+  visibles de loin, losanges sur la carte, éclat de lumière à la récupération. Bandeau : « Exploration : … repérée près
+  de X → Envoyer » (le vaisseau le plus rapide y va, caméra qui le suit). Tests : tests/explore.test.mjs.
+- Gestion visible : ouvrir sa planète rapproche la caméra de la surface ; étiquettes flottantes au-dessus de chaque
+  bâtiment (icône + niveau, masquées de l'autre côté, sous la barre et sous la fiche) ; chantier = hologramme filaire
+  cyan qui monte avec l'avancement + faisceau ; bâtiment terminé = rebond d'apparition.

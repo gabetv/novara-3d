@@ -74,6 +74,10 @@ addStrings({
     'simple.adv.prep': 'Flotte en préparation ({n}). Cible : {name}, chances {c}',
     'simple.chs.good': 'bonnes', 'simple.chs.even': 'serrées', 'simple.chs.low': 'faibles',
     'simple.adv.target': 'Voir',
+    'simple.adv.explore': 'Exploration : {what} repérée près de {name}',
+    'simple.adv.scout': 'Envoyer',
+    'simple.adv.scouting': 'Un éclaireur part chercher : {what}',
+    'simple.relic.cache': 'une cache de ressources', 'simple.relic.derelict': 'une épave à réparer', 'simple.relic.beacon': 'une balise de commandement',
     'auto.title': 'Gestion automatique',
     'auto.master': 'Activée',
     'auto.eco': 'Économie',
@@ -141,6 +145,10 @@ addStrings({
     'simple.adv.prep': 'Fleet getting ready ({n}). Target: {name}, chances {c}',
     'simple.chs.good': 'good', 'simple.chs.even': 'close', 'simple.chs.low': 'low',
     'simple.adv.target': 'Show',
+    'simple.adv.explore': 'Exploration: {what} spotted near {name}',
+    'simple.adv.scout': 'Send',
+    'simple.adv.scouting': 'A scout heads out for {what}',
+    'simple.relic.cache': 'a resource cache', 'simple.relic.derelict': 'a derelict to repair', 'simple.relic.beacon': 'a command beacon',
     'auto.title': 'Automatic management',
     'auto.master': 'On',
     'auto.eco': 'Economy',
@@ -207,6 +215,44 @@ export function createSimple(hud, H) {
   const paintAuto = () => {
     for (const b of hud.root.querySelectorAll('[data-sact="auto"]')) { b.classList.toggle('on', S.auto); b.setAttribute('aria-pressed', S.auto ? 'true' : 'false'); }
   };
+
+  // management pass: floating labels over the buildings of the selected own planet
+  const lblBox = document.createElement('div');
+  lblBox.className = 'bld-labels hud-game';
+  hud.root.appendChild(lblBox);
+  const lblPool = [];
+  const _v3 = { x: 0, y: 0, z: 0 };
+  function updateLabels() {
+    const p = hud.selPlanet();
+    const views = window.NV3 && window.NV3.views;
+    const cam = window.NV3 && window.NV3.ctx && window.NV3.ctx.camera;
+    let n = 0;
+    if (S.on && p && p.owner === 0 && views && views.planets && views.planets.buildingAnchors && cam && !(hud.tuto && hud.tuto.active)) {
+      const st = hud.camState();
+      if (!st || st.dist < p.radius * 9) {
+        const W2 = window.innerWidth, H2 = window.innerHeight;
+        const rr = hud.k.right && hud.k.right.firstElementChild ? hud.k.right.firstElementChild.getBoundingClientRect() : null;
+        for (const a of views.planets.buildingAnchors(p.id)) {
+          const tc = { x: cam.position.x - a.pos.x, y: cam.position.y - a.pos.y, z: cam.position.z - a.pos.z };
+          if (tc.x * a.n.x + tc.y * a.n.y + tc.z * a.n.z <= 0) continue;   // far side of the planet
+          const v = a.pos.clone().project(cam);
+          if (v.z > 1) continue;
+          const lx = (v.x * 0.5 + 0.5) * W2, ly = (-v.y * 0.5 + 0.5) * H2;
+          if (ly < 56 || ly > H2 - 20 || (rr && lx > rr.left - 10 && ly > rr.top && ly < rr.bottom)) continue;   // never under the top bar or the sheet
+          let el = lblPool[n];
+          if (!el) { el = document.createElement('div'); el.className = 'bld-lbl'; lblBox.appendChild(el); lblPool.push(el); }
+          const B = BUILDINGS[a.b] || {};
+          const html = icon(B.icon === 'defense' ? 'turret' : B.icon === 'ship' ? 'ship' : B.icon || 'metal') + '<b>' + a.lvl + '</b>';
+          if (el.__h !== html) { el.innerHTML = html; el.__h = html; el.title = B.name || a.b; }
+          el.style.transform = 'translate(' + ((v.x * 0.5 + 0.5) * W2).toFixed(0) + 'px,' + ((-v.y * 0.5 + 0.5) * H2).toFixed(0) + 'px)';
+          el.hidden = false;
+          n++;
+        }
+      }
+    }
+    for (let i = n; i < lblPool.length; i++) lblPool[i].hidden = true;
+    void _v3;
+  }
 
   const adv = document.createElement('div');
   adv.className = 'advisor hud-game';
@@ -336,6 +382,18 @@ export function createSimple(hud, H) {
     if (navigator.vibrate) { try { navigator.vibrate(15); } catch (_) { /* ignore */ } }
     return true;
   }
+  /** exploration: the fastest idle ship (fighters first) flies to the relic; the camera follows it */
+  function sendScout(rel, what) {
+    const idle = myShips().filter((s2) => !s2.order || s2.order.type === 'idle' || s2.order.type === 'defend');
+    const pool = idle.length ? idle : myShips();
+    pool.sort((a, b) => (SHIPS[b.type].speed || 0) - (SHIPS[a.type].speed || 0));
+    const sc = pool[0];
+    if (!sc) return;
+    issueOrder(W(), [sc.id], { type: 'move', point: { x: rel.pos.x, y: 0, z: rel.pos.z } });
+    hud.toast(t('simple.adv.scouting', { what }), 'good');
+    if (hud.controls && hud.controls.followShip) hud.controls.followShip(sc.id, 110, Math.atan2(sc.pos.z, sc.pos.x) + Math.PI - 1.1);
+  }
+
   /** action cam: ride along with the lead ship of the attack, low and close */
   function watchFleet(p) {
     const c = hud.controls;
@@ -419,6 +477,14 @@ export function createSimple(hud, H) {
     hud.closePop();
     hud.planetRefs = null;
     hud.k.right.innerHTML = sheetHtml(p);
+    if (S.lastSheet !== p.id) {
+      S.lastSheet = p.id;
+      if (p.owner === 0 && hud.controls && !(hud.tuto && hud.tuto.active)) {
+        const st = hud.camState();
+        const mob = document.body.classList.contains('mobile');   // phones: the sheet covers the right half, keep the planet clear of it
+        if (!st || st.followShip == null) hud.controls.focus(p.pos, p.radius * (mob ? 4.8 : 3.8), false, Math.atan2(p.pos.z, p.pos.x) + Math.PI - 1.1);
+      }
+    }
     void w;
   }
 
@@ -500,6 +566,23 @@ export function createSimple(hud, H) {
         return { key: `atk${tgt.id}`, txt: t('simple.adv.attack', { name: tgt.name, c: t(`simple.chs.${c}`) }), btn: t('simple.adv.attackBtn'), run: () => { doAttack(tgt); } };
       }
     }
+    // 2b. exploration: send one fast idle ship to the nearest relic (nobody already heading there)
+    const relics = w.relics || [];
+    if (relics.length && ships.length >= 2) {
+      let best = null, bd = Infinity;
+      for (const r of relics) {
+        const going = ships.some((s2) => s2.order && s2.order.type === 'move' && s2.order.point && Math.hypot(s2.order.point.x - r.pos.x, s2.order.point.z - r.pos.z) < 20);
+        if (going) continue;
+        const d = Math.hypot(r.pos.x - home.pos.x, r.pos.z - home.pos.z);
+        if (d < bd && d < 900) { bd = d; best = r; }
+      }
+      if (best && (w.t > 25)) {
+        let near = home, nd = Infinity;
+        for (const p of w.planets) { const d = Math.hypot(p.pos.x - best.pos.x, p.pos.z - best.pos.z); if (d < nd) { nd = d; near = p; } }
+        const what = t(`simple.relic.${best.type}`);
+        return { key: `rel${best.id}`, txt: t('simple.adv.explore', { what, name: near.name }), btn: t('simple.adv.scout'), run: () => sendScout(best, what) };
+      }
+    }
     // 3. with automatic management on, the planets handle economy and ships: show the fleet build-up instead
     if (S.auto && S.cfg.eco && S.cfg.ships) {
       if (tgt) {
@@ -545,7 +628,9 @@ export function createSimple(hud, H) {
   }
 
   function update(dt) {
-    if (!S.on || !W() || hud.screen !== 'play') { adv.hidden = true; return; }
+    if (!S.on || !W() || hud.screen !== 'play') { adv.hidden = true; lblBox.hidden = true; return; }
+    lblBox.hidden = false;
+    updateLabels();
     const w = W();
     // command powers unlock after the first capture (or after 6 minutes)
     if (!S.unlocked && (owned().length >= 2 || w.t > 360)) {
@@ -615,7 +700,7 @@ export function createSimple(hud, H) {
   return {
     get on() { return S.on; },
     set(on) { S.on = !!on; writeSimple(S.on); document.body.classList.toggle('simple', S.on); hud.sig.right = null; },
-    reset() { S.unlocked = false; S.adv = null; S.advSig = ''; S.fleetT = 0; document.body.classList.remove('pw-unlocked'); adv.hidden = true; openMenu(false); },
+    reset() { S.lastSheet = null; S.unlocked = false; S.adv = null; S.advSig = ''; S.fleetT = 0; document.body.classList.remove('pw-unlocked'); adv.hidden = true; openMenu(false); },
     renderSheet,
     update,
     paintAuto,

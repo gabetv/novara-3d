@@ -614,8 +614,21 @@ export function createPlanetViews(ctx, world) {
   let pxScale = 600; // drawing-buffer pixels per world unit at distance 1 (set each update)
 
   /* -- planet bodies & buildings -- */
+  /** Seated pose of slot i (same placement as the buildings): position, orientation, structure scale. */
+  function slotPose(v, i) {
+    const p = v.p, R = p.radius, pl = v.pl, n = p.slots.length;
+    slotDirLand(i, n, p.id, pl, _d);
+    const surfR = R * (1 + dispOf(surfaceH(_d, pl), pl));
+    const q = new THREE.Quaternion().setFromUnitVectors(UP, _d);
+    const k = R * 0.2 * STRUCT_K;
+    return { pos: _d.clone().multiplyScalar(surfR - k * 0.15), q, k, dir: _d.clone() };
+  }
+
   function rebuildBuildings(v) {
     const p = v.p, R = p.radius, pl = v.pl;
+    const prevKeys = v.prevKeys || [];
+    v.prevKeys = v.keys.slice();
+    v.anchors = [];
     v.bGroup.clear();
     for (const g of v.ownGeos) g.dispose();
     v.ownGeos = [];
@@ -651,6 +664,9 @@ export function createPlanetViews(ctx, world) {
         mesh.position.copy(pos); mesh.quaternion.copy(q); mesh.scale.setScalar(k);
         mesh.layers.enable(SHADOW_LAYER);
         v.bGroup.add(mesh);
+        // management pass: anchor for the HUD label, and a pop when this slot just got built or upgraded
+        v.anchors.push({ slot: i, b: slot.b, lvl, pos: pos.clone().addScaledVector(_d, k * 9), dir: _d.clone() });
+        if (prevKeys.length && prevKeys[i] !== v.keys[i] && v.bOwner === p.owner) v.pops.push({ mesh, k, t: 0 });
         if (st.glow) {
           const gm = new THREE.Mesh(st.glow, st.glowMat);
           gm.position.copy(pos); gm.quaternion.copy(q); gm.scale.setScalar(k);
@@ -757,6 +773,8 @@ export function createPlanetViews(ctx, world) {
 
     const bGroup = new THREE.Group();
     spin.add(bGroup);
+    const hGroup = new THREE.Group();   // construction holograms (management pass)
+    spin.add(hGroup);
 
     // city lights (owned planets only at runtime; geometry built once)
     let lights = null, lightMat = null;
@@ -840,7 +858,7 @@ export function createPlanetViews(ctx, world) {
 
     group.add(pg);
     return {
-      p, pl, pg, spin, body, bGroup, atmoMat, dome, domeMat, gasMesh, gasU,
+      p, pl, pg, spin, body, bGroup, hGroup, holos: [], hSig: '', pops: [], anchors: [], atmoMat, dome, domeMat, gasMesh, gasU,
       ocean, cloud, lights, lightMat, lightOwner: -99,
       ownerRing, ownerMat, capMesh, capMat, capGeo, capBy: -2,
       selMesh, selMat, ownGeos: [], turrets: [], keys: [],
@@ -897,7 +915,7 @@ export function createPlanetViews(ctx, world) {
       const score = gap - Math.abs(mid - MAP.beltRadius) * 0.25;
       if (gap >= 90 && score > bestScore) { bestScore = score; beltR = mid; }
     }
-    world.beltRadius = beltR;   // cosmetic only (minimap reads it)
+    if (world.beltRadius) beltR = world.beltRadius; else world.beltRadius = beltR;   // the sim (explore.js) owns it now
     const rockM = new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true, roughness: 1, metalness: 0 });
     // graphics pass (critic: rocks in front of the battle): instances shrink away when close to the camera
     const fadeNear = (m) => {
@@ -958,7 +976,8 @@ uniform float uNear;`)
     );
     v.spin.rotation.y += p.spin * dt;
 
-    if (slotsChanged(v, p) || v.bOwner !== p.owner) { v.bOwner = p.owner; rebuildBuildings(v); }
+    if (slotsChanged(v, p) || v.bOwner !== p.owner) { const own = v.bOwner === p.owner; if (!own) v.prevKeys = []; v.bOwner = p.owner; rebuildBuildings(v); }
+    updateHolos(v, p, dt);
 
     _sun.copy(v.pg.position).negate().normalize();
     v.atmoMat.uniforms.uSun.value.copy(_sun);
@@ -1027,6 +1046,54 @@ uniform float uNear;`)
     if (v.turrets.length) aimTurrets(v, w, dt);
   }
 
+  /* -- management pass: holograms of the buildings in the construction queue, pops when they complete -- */
+  const holoMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 0.95, 1.0), transparent: true, opacity: 0.35, wireframe: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const beamGeo = new THREE.CylinderGeometry(0.15, 0.6, 1, 8, 1, true);
+  const beamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 0.95, 1.0), transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  function updateHolos(v, p, dt) {
+    const builds = p.owner >= 0 ? p.queue.filter((it) => it.kind === 'build') : [];
+    const sig = builds.map((it) => it.slot + ':' + it.b + ':' + it.toLvl).join(',');
+    if (sig !== v.hSig) {
+      v.hSig = sig;
+      v.hGroup.clear();
+      v.holos = [];
+      for (const it of builds) {
+        const st = structureOf(it.b);
+        const ps = slotPose(v, it.slot);
+        const g = new THREE.Group();
+        g.position.copy(ps.pos); g.quaternion.copy(ps.q);
+        if (st) {
+          const m = new THREE.Mesh(st.hull, holoMat);
+          m.scale.setScalar(ps.k);
+          g.add(m);
+          g.userData.m = m;
+        }
+        const beam = new THREE.Mesh(beamGeo, beamMat);
+        beam.scale.set(ps.k * 6, p.radius * 0.9, ps.k * 6);
+        beam.position.y = p.radius * 0.45;
+        g.add(beam);
+        v.hGroup.add(g);
+        v.holos.push({ g, it, k: ps.k });
+      }
+    }
+    const first = builds[0];
+    for (const h of v.holos) {
+      const m = h.g.userData.m;
+      if (!m) continue;
+      const pr = h.it === first ? Math.max(0, Math.min(1, 1 - h.it.t / Math.max(1e-3, h.it.total))) : 0.05;
+      m.scale.set(h.k, h.k * (0.12 + 0.88 * pr), h.k);   // rises as the work progresses
+    }
+    holoMat.opacity = 0.25 + 0.15 * Math.sin(time * 4);
+    for (let i = v.pops.length - 1; i >= 0; i--) {
+      const P = v.pops[i];
+      P.t += dt;
+      const f = Math.min(1, P.t / 0.6);
+      const sc = P.k * (1 + 0.45 * Math.sin(f * Math.PI) * (1 - f * 0.4));
+      P.mesh.scale.setScalar(sc);
+      if (f >= 1) { P.mesh.scale.setScalar(P.k); v.pops.splice(i, 1); }
+    }
+  }
+
   function slotsChanged(v, p) {
     const s = p.slots;
     let changed = false;
@@ -1058,7 +1125,7 @@ uniform float uNear;`)
     const lk = 2.0 + 0.5 * Math.sin(time * 1.6); // HDR lava pulse (blooms)
     mats.lava.color.setRGB(lk, 0.48 * lk, 0.16 * lk);
     for (const v of views) updateView(v, w, dt, alpha);
-    if (belt) belt.rotation.y += dt * 0.01;
+    // exploration pass: the belt holds solid sim rocks now, so the decorative rocks stay put (no drift through them)
   }
 
   function dispose() {
@@ -1084,6 +1151,19 @@ uniform float uNear;`)
     meshFor(id) {
       const v = views[id];
       return v ? v.body : null;
+    },
+    /** management pass: world positions + outward normals of a planet's buildings (HUD labels) */
+    buildingAnchors(id) {
+      const v = views[id];
+      if (!v || !v.anchors) return [];
+      v.bGroup.updateWorldMatrix(true, false);
+      const out = [];
+      for (const a of v.anchors) {
+        const wp = a.pos.clone().applyMatrix4(v.bGroup.matrixWorld);
+        const wn = a.dir.clone().transformDirection(v.bGroup.matrixWorld);
+        out.push({ slot: a.slot, b: a.b, lvl: a.lvl, pos: wp, n: wn });
+      }
+      return out;
     },
   };
 }

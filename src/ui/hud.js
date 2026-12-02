@@ -2470,6 +2470,15 @@ class Hud {
       c.fillRect(C + s.pos.x * S - 0.7, C + s.pos.z * S - 0.7, 1.5, 1.5);
     }
 
+    // exploration: relics as small pulsing diamonds (gold cache, cyan beacon, orange derelict)
+    const pulse = 0.6 + 0.4 * Math.sin(performance.now() / 300);
+    for (const r of w.relics || []) {
+      const x = C + r.pos.x * S, y = C + r.pos.z * S;
+      c.fillStyle = r.type === 'beacon' ? '#5ef2e8' : r.type === 'derelict' ? '#ff9a4d' : '#ffd666';
+      c.globalAlpha = pulse;
+      c.beginPath(); c.moveTo(x, y - 3.4); c.lineTo(x + 2.6, y); c.lineTo(x, y + 3.4); c.lineTo(x - 2.6, y); c.closePath(); c.fill();
+      c.globalAlpha = 1;
+    }
     const sel = w.selection.planetId;
     for (const p of w.planets) {
       const x = C + p.pos.x * S, y = C + p.pos.z * S;

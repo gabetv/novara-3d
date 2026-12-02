@@ -1191,6 +1191,28 @@ export function createFx(ctx, world) {
       const e = events[i];
       switch (e.type) {
         case 'fire': fire(e); break;
+        case 'relic': {        // exploration: the artefact bursts into light when collected
+          const q = e.pos;
+          if (!q) break;
+          const c = e.relicType === 'beacon' ? [0.35, 0.95, 1.0] : e.relicType === 'derelict' ? [1.0, 0.55, 0.25] : [1.0, 0.8, 0.3];
+          flash(flashPool, q.x, q.y, q.z, 0.6, 6, 40, c[0], c[1], c[2], 1.4);
+          ring(q.x, q.y, q.z, 1.2, 6, 70, c[0], c[1], c[2], 1.3, true);
+          for (let k = 0; k < 50; k++) {
+            randDir();
+            emitPart(q.x, q.y, q.z, _rnd.x * rr(10, 30), Math.abs(_rnd.y) * rr(10, 30), _rnd.z * rr(10, 30), rr(0.8, 1.6), rr(0.8, 1.6), 3, c[0], c[1], c[2]);
+          }
+          break;
+        }
+        case 'rockHit': {      // the piloted ship scraped an asteroid
+          const q = e.pos;
+          if (!q) break;
+          for (let k = 0; k < 14; k++) {
+            randDir();
+            emitPart(q.x, q.y, q.z, _rnd.x * 18, _rnd.y * 18, _rnd.z * 18, rr(0.3, 0.6), rr(0.4, 0.8), 0, 1.3, 0.8, 0.45);
+          }
+          if (FEATURES.fxShake && e.power > 0.15) bus.emit('camera:shake', { strength: 0.2 + 0.5 * e.power, duration: 0.3 });
+          break;
+        }
         case 'repairBeam': {   // support frigate: thin green link to the ship it repairs
           const f = e.from, t2 = e.to;
           if (!f || !t2) break;

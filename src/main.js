@@ -5,6 +5,7 @@ import { createScene } from './render/scene.js';
 import { createPlanetViews } from './render/planets.js';
 import { createShipViews } from './render/ships.js';
 import { createFx } from './render/fx.js';
+import { createExploreViews } from './render/explore.js';
 import { createControls } from './ui/controls.js';
 import { createHud } from './ui/hud.js';
 import { bus } from './core/util.js';
@@ -67,12 +68,13 @@ window.addEventListener('keydown', unlockAudio);
 bus.on('fx:slowmo', ({ scale = 0.35, duration = 0.6 } = {}) => { timeScale = scale; slowmoLeft = duration; });
 
 function buildViews() {
-  if (views) { views.planets.dispose(); views.ships.dispose(); views.fx.dispose(); }
+  if (views) { views.planets.dispose(); views.ships.dispose(); views.fx.dispose(); if (views.explore) views.explore.dispose(); }
   if (controls) controls.dispose();
   views = {
     planets: createPlanetViews(ctx, world),
     ships: createShipViews(ctx, world),
     fx: createFx(ctx, world),
+    explore: createExploreViews(ctx, world),
   };
   controls = createControls(ctx, world, views);
   if (pilot) pilot.dispose();
@@ -146,6 +148,7 @@ function advance(dt, skipRender) {
     controls.update(dt);
     views.planets.update(world, dt);
     views.ships.update(world, dt);
+    views.explore.update(world, dt);
     views.fx.consume(world.events);
     hud.consume(world.events);
     if (audio) { try { audio.consume(world.events, world); audio.update(dt, ctx.camera, world); } catch (e) { console.error('[audio]', e); } }
