@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { issueOrder } from '../sim/units.js';
 import { bus } from '../core/util.js';
+import { FEATURES } from '../config.js';
 import { t, tr, addStrings } from '../core/i18n.js';
 
 addStrings({
@@ -267,9 +268,19 @@ export function createControls(ctx, world, views) {
   });
 
   /* ---------- camera rig ---------- */
+  /** exploration pass: the camera roams the charted zone only (sim/fog.js), so the map grows as you explore */
+  function zone() {
+    const F = world && world.fog;
+    return F && F.view && FEATURES.fogOfWar !== false ? F.view : null;
+  }
   function clampGoal() {
     goal.pitch = clamp(goal.pitch, PITCH_MIN, PITCH_MAX);
-    goal.dist = clamp(goal.dist, DIST_MIN, DIST_MAX);
+    const Z = zone();
+    goal.dist = clamp(goal.dist, DIST_MIN, Z ? clamp(Z.r * 2.3, 650, DIST_MAX) : DIST_MAX);
+    if (Z) {
+      const dx = goal.tx - Z.x, dz = goal.tz - Z.z, R = Z.r + 200, d2z = dx * dx + dz * dz;
+      if (d2z > R * R) { const s = R / Math.sqrt(d2z); goal.tx = Z.x + dx * s; goal.tz = Z.z + dz * s; }
+    }
     const r2 = goal.tx * goal.tx + goal.tz * goal.tz;
     if (r2 > RADIUS_MAX * RADIUS_MAX) {
       const s = RADIUS_MAX / Math.sqrt(r2);

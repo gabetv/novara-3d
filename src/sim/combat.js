@@ -5,6 +5,7 @@
 import { COMBAT, dominationNeed } from '../config.js';
 import { SHIPS } from '../data.js';
 import { addStrings, t as tx } from '../core/i18n.js';
+import { traitCapture } from './traits.js';
 
 addStrings({
   fr: {
@@ -383,7 +384,7 @@ function captureStep(w, p, dt) {
   }
   if (distinct === 1 && who !== p.owner && p.defense.turretHp <= 0) {
     if (cap.by !== who) { cap.by = who; cap.p = 0; }
-    cap.p += (dt / COMBAT.captureTime) * Math.min(4, 1 + 0.25 * (n - 1));
+    cap.p += (dt / COMBAT.captureTime) * Math.min(4, 1 + 0.25 * (n - 1)) * traitCapture(p);
     if (cap.p >= 1) completeCapture(w, p, who);
   } else if (cap.p > 0) {
     cap.p = Math.max(0, cap.p - dt / COMBAT.captureTime);

@@ -110,3 +110,21 @@ export function stepTech(w, dt) {
     }
   }
 }
+
+/** Ancient ruins (sim/traits.js): the lowest technology gains a free level. Returns the tech id or null. */
+export function grantFreeTech(w, fid) {
+  const f = w.factions[fid];
+  if (!f) return null;
+  const T = techOf(f);
+  let best = null;
+  for (const id of TECH_IDS) if ((T[id] || 0) < TECH_MAX && (!best || (T[id] || 0) < (T[best] || 0))) best = id;
+  if (!best) return null;
+  if (f.research && f.research.id === best) f.research.lvl = Math.min(TECH_MAX, f.research.lvl + 1);
+  const hb = techMult(w, fid, 'hull'), sb = techMult(w, fid, 'shield');
+  T[best] = (T[best] || 0) + 1;
+  if (f.research && f.research.id === best && f.research.lvl <= T[best]) f.research = null;
+  upgradeFleet(w, fid, 'hull', hb, techMult(w, fid, 'hull'));
+  upgradeFleet(w, fid, 'shield', sb, techMult(w, fid, 'shield'));
+  addEvent(w, { type: 'tech', owner: fid, id: best, lvl: T[best] });
+  return best;
+}

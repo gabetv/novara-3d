@@ -214,3 +214,32 @@ les astéroïdes n'ont pas de collision ».
 - Mesure sans aucun clic (Auto + Flotte auto) : graine 7 victoire 19,4 min, 123 victoire 15,5 min ; 99 défaite avant
   que les raids visent aussi les IA (re-mesuré ci-dessous).
   Après correctif (raids sur tous les empires) : graine 99 ne perd plus (4 planètes, 54 vaisseaux à 20 min), graine 42 victoire 4,5 min.
+
+## 2026-12-02 — Exploration : carte réduite au départ, planètes à découvrir (demande : « grosse maj sur les planètes avec exploration, réduire la taille de la carte en début de partie »)
+- `src/sim/fog.js` (interrupteur `FEATURES.fogOfWar`) : grille 96×96 sur ±1400. Au départ seule une poche de 400 autour
+  de Novara Prime (+ la première cible) est cartographiée ; vision : monde natal 380, autres planètes 270, vaisseaux
+  165 (215 pour les rapides). Ce qui est vu reste cartographié ; une planète vue est découverte pour toujours.
+  Les vaisseaux ennemis hors de vue sont cachés (`s.hid`), leurs tirs et explosions aussi (effets et sons).
+  Les IA ne sont pas limitées par le brouillard (choix : garder leur rythme et l'équilibrage existant).
+- Caméra : ne sort pas de la zone cartographiée (cercle englobant + 200) et le recul maximal suit sa taille
+  (2,3 × rayon, min 650) : la carte « grandit » en explorant.
+- `src/sim/traits.js` : 78 % des mondes indépendants cachent une particularité révélée à la découverte : gisements de
+  cristal (+60 % cristal), filons riches (+50 % métal), geysers de deutérium (+0,8/s), ruines anciennes (un niveau de
+  technologie gratuit à la capture), chantier abandonné (3 vaisseaux à la capture), lune fortifiée (défenses +40 %),
+  faune géante (capture 40 % plus lente, revenus +25 %). La première cible a toujours des filons riches.
+  Chaque particularité se voit sur la planète (cristaux, éclats de minerai, geysers, taches bioluminescentes, cercle de
+  piliers, carcasse orbitale, lune armée).
+- Rendu `src/render/fog.js` : voile de poussière sombre sous le plan orbital, frontière cyan animée, soleil jamais voilé ;
+  signal « ? » pulsant sur chaque planète inconnue (taille minimale à l'écran). Carte tactique : zone explorée
+  éclaircie, « ? », pourcentage exploré.
+- Interface : fiche « Signal inconnu » avec un bouton Explorer (le vaisseau rapide le plus proche y va, caméra embarquée) ;
+  conseiller « Un signal inconnu près de X » ; flotte automatique : un éclaireur garde toujours un signal en cours.
+  Bannière « Planète découverte » avec la particularité ; ligne colorée de particularité dans les fiches.
+- Mesure sans clic (Auto + Flotte auto) : graine 42 victoire 14,5 min (avant 4,5), 7 victoire 15,6 min (avant 19,4),
+  123 victoire 13,2 min (avant 15,5), 99 victoire 7,8 min (avant : pas de victoire à 20 min).
+- Critiques du voile (2 tours, plafond d'une petite pièce atteint) : tour 1 NON (trou noir à liseré de 2 px, planètes
+  coupées, « ? » trop petits) → voile en poussière texturée, frontière floutée (~150 u), trous autour des planètes
+  connues, « ? » à taille minimale à l'écran. Tour 2 NON (connu/inconnu encore trop proches, « ? » petits sur téléphone,
+  aucun repère hors écran) → voile plus dense et plus clair que l'espace vide, « ? » agrandis, flèche « ? » au bord de
+  l'écran vers le signal inconnu le plus proche, zone explorée plus visible sur la carte tactique. Ce dernier état n'a
+  pas été revu par un critique.

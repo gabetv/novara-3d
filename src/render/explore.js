@@ -3,6 +3,7 @@
 // beacons cyan crystals, derelicts are dark broken hulls with sparks. Read-only over the world.
 import * as THREE from 'three';
 import { buildModel } from './shipModels.js';
+import { chartedAt } from '../sim/fog.js';
 
 const COL = { cache: new THREE.Color(1.0, 0.78, 0.3), beacon: new THREE.Color(0.35, 0.95, 1.0), derelict: new THREE.Color(1.0, 0.5, 0.25) };
 
@@ -125,6 +126,7 @@ export function createExploreViews(ctx, world) {
       live.add(rel.id);
       let v = views.get(rel.id);
       if (!v) { v = makeView(rel); views.set(rel.id, v); }
+      v.g.visible = chartedAt(w, rel.pos.x, rel.pos.z);   // relics in uncharted space wait to be found
       const t = time + v.ph;
       if (v.type === 'derelict') v.core.rotation.y += dt * 0.08;
       else { v.core.rotation.y += dt * 0.9; v.core.position.y = 1.5 * Math.sin(t * 1.6); }

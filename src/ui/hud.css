@@ -1208,3 +1208,24 @@ body.storm #hud::before { content: ''; position: fixed; inset: 0; pointer-events
 body.mobile .cine-t { font-size: 26px !important; letter-spacing: 0.18em !important; white-space: nowrap; }
 body.mobile .cine-s { font-size: 12px !important; letter-spacing: 0.12em !important; }
 body.mobile .hud-root .boss-bar { top: 94px; }
+
+/* ---------- exploration pass: planet traits, unknown signals ---------- */
+.pp-trait { display: flex; flex-direction: column; gap: 1px; margin: 6px 12px 2px; padding: 5px 9px; border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--tc, #5ef2e8) 55%, transparent); background: color-mix(in srgb, var(--tc, #5ef2e8) 12%, rgba(6, 12, 26, 0.6)); }
+.pp-trait b { color: var(--tc, #5ef2e8); font-size: 12.5px; letter-spacing: 0.02em; }
+.pp-trait small { color: rgba(220, 232, 255, 0.8); font-size: 11px; }
+.simple-sheet .pp-trait { margin: 4px 10px 2px; }
+.orb-row.unknown .orb-badge { background: rgba(94, 200, 255, 0.25); color: #bdf3ff; font-weight: 700; }
+.orb-row.unknown .orb-name { color: rgba(170, 225, 255, 0.75); font-style: italic; }
+.unknown-sheet .ss-name { color: #9fe8ff; }
+.sbig.explore { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+  background: linear-gradient(180deg, rgba(60, 170, 255, 0.35), rgba(30, 90, 200, 0.3)); border-color: rgba(120, 210, 255, 0.6); }
+body.mobile .pp-trait { margin: 4px 8px 2px; padding: 4px 8px; }
+body.mobile .pp-trait small { font-size: 10px; }
+
+/* exploration pass: edge arrow towards the nearest unknown signal */
+.fog-pin { background: rgba(10, 30, 50, 0.88); border-color: rgba(140, 225, 255, 0.75); color: #c8f4ff; min-width: 44px; min-height: 36px; justify-content: center; }
+.fog-pin b { font-size: 17px; }
+.fog-pin .op-arr { border-left-color: #8fe6ff; }
+body.tuto-on .fog-pin, body.piloting .fog-pin { display: none !important; }
+.fog-pin { box-shadow: 0 0 14px rgba(120, 220, 255, 0.4); }

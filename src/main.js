@@ -6,6 +6,7 @@ import { createPlanetViews } from './render/planets.js';
 import { createShipViews } from './render/ships.js';
 import { createFx } from './render/fx.js';
 import { createExploreViews } from './render/explore.js';
+import { createFogViews } from './render/fog.js';
 import { createControls } from './ui/controls.js';
 import { createHud } from './ui/hud.js';
 import { bus } from './core/util.js';
@@ -68,13 +69,14 @@ window.addEventListener('keydown', unlockAudio);
 bus.on('fx:slowmo', ({ scale = 0.35, duration = 0.6 } = {}) => { timeScale = scale; slowmoLeft = duration; });
 
 function buildViews() {
-  if (views) { views.planets.dispose(); views.ships.dispose(); views.fx.dispose(); if (views.explore) views.explore.dispose(); }
+  if (views) { views.planets.dispose(); views.ships.dispose(); views.fx.dispose(); if (views.explore) views.explore.dispose(); if (views.fog) views.fog.dispose(); }
   if (controls) controls.dispose();
   views = {
     planets: createPlanetViews(ctx, world),
     ships: createShipViews(ctx, world),
     fx: createFx(ctx, world),
     explore: createExploreViews(ctx, world),
+    fog: createFogViews(ctx, world),
   };
   controls = createControls(ctx, world, views);
   if (pilot) pilot.dispose();
@@ -94,7 +96,9 @@ const api = {
     const yaw = Math.atan2(home.pos.z, home.pos.x) + Math.PI - 1.05;   // graphics pass: side-lit, terminator in view
     if (controls.flyTo) {
       // intro: wide shot of the whole system, then a 3.5 s dive onto the home planet
-      controls.focus({ x: 0, y: 0, z: 0 }, 1500, true, yaw - 1.2);
+      // exploration pass: the wide shot shows the small charted pocket in the uncharted dust
+      const Z = world.fog && world.fog.view;
+      controls.focus(Z ? { x: Z.x, y: 0, z: Z.z } : { x: 0, y: 0, z: 0 }, 1500, true, yaw - 1.2);
       controls.flyTo(home.pos, home.radius * 4.6, yaw, 0.82, 3.5);
     } else controls.focus(home.pos, home.radius * 4.6, true, yaw);
     bus.emit('game:start', world);
@@ -149,6 +153,7 @@ function advance(dt, skipRender) {
     views.planets.update(world, dt);
     views.ships.update(world, dt);
     views.explore.update(world, dt);
+    views.fog.update(world, dt);
     views.fx.consume(world.events);
     hud.consume(world.events);
     if (audio) { try { audio.consume(world.events, world); audio.update(dt, ctx.camera, world); } catch (e) { console.error('[audio]', e); } }

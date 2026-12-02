@@ -806,7 +806,7 @@ export function createShipViews(ctx, world) {
     let total = 0, totalEng = 0, totalNav = 0;
     for (let i = 0; i < ships.length; i++) {
       const s = ships[i];
-      if (s.dead) continue;
+      if (s.dead || s.hid) continue;
       if (TI[s.type] === undefined) continue;
       const ti = modelIndex(s.type, s.owner);
       { counts[ti]++; total++; totalEng += ENG_N[ti]; totalNav += NAV_N[ti]; }
@@ -845,7 +845,7 @@ export function createShipViews(ctx, world) {
     // pass 2: write instances
     for (let i = 0; i < ships.length; i++) {
       const s = ships[i];
-      if (s.dead) continue;
+      if (s.dead || s.hid) continue;   // exploration pass: enemy ships out of sight are not drawn
       if (TI[s.type] === undefined) continue;
       const ti = modelIndex(s.type, s.owner);
       const def = SHIPS[s.type];
@@ -1051,7 +1051,7 @@ export function createShipViews(ctx, world) {
     const alpha = lastWorld.alpha ?? 1;
     let best = null, bestT = Infinity;
     for (const s of lastWorld.ships) {
-      if (s.dead) continue;
+      if (s.dead || s.hid) continue;
       _rp.set(
         s.ppos.x + (s.pos.x - s.ppos.x) * alpha,
         s.ppos.y + (s.pos.y - s.ppos.y) * alpha,

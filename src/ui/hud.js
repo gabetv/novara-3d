@@ -15,6 +15,8 @@ import { loadProfile, endingsCatalog, resolveStoryChoice } from '../story/story.
 import { createTutorial } from './tutorial.js';
 import { createSimple } from './simple.js';
 import { createResearch } from './research.js';
+import { fogOn, chartedShare, FOG_N } from '../sim/fog.js';
+import { TRAITS, traitName, traitDesc } from '../sim/traits.js';
 
 /* ---------- strings (FR is the reference; EN must keep the same placeholders) ---------- */
 const FR_STRINGS = {
@@ -469,6 +471,21 @@ const EN_STRINGS = {
 };
 
 addStrings({ fr: FR_STRINGS, en: EN_STRINGS });
+// exploration pass (fog of war, planet traits)
+addStrings({
+  fr: {
+    'hud.fog.title': 'Signal inconnu', 'hud.fog.txt': 'Une planète encore inexplorée. Envoie un vaisseau : tu découvriras ce qu’elle cache, et la carte s’agrandira.',
+    'hud.fog.go': 'Explorer', 'hud.fog.going': 'Éclaireur en route…', 'hud.fog.noShip': 'Aucun vaisseau disponible : construis-en un d’abord',
+    'hud.fog.sent': 'Éclaireur envoyé vers le signal inconnu', 'hud.fog.charted': 'Exploré {n} %', 'hud.fog.row': 'Signal inconnu',
+    'hud.ban.found': 'PLANÈTE DÉCOUVERTE : {name}', 'hud.trait': 'Particularité',
+  },
+  en: {
+    'hud.fog.title': 'Unknown signal', 'hud.fog.txt': 'A world nobody has explored yet. Send a ship: you will find out what it hides, and the map will grow.',
+    'hud.fog.go': 'Explore', 'hud.fog.going': 'Scout on its way…', 'hud.fog.noShip': 'No ship available: build one first',
+    'hud.fog.sent': 'Scout sent to the unknown signal', 'hud.fog.charted': 'Charted {n}%', 'hud.fog.row': 'Unknown signal',
+    'hud.ban.found': 'PLANET DISCOVERED: {name}', 'hud.trait': 'Trait',
+  },
+});
 
 const RES = ['metal', 'crystal', 'deut'];
 const BICON = { metal: 'metal', crystal: 'crystal', deut: 'deut', ship: 'ship', defense: 'turret', shield: 'dome' };
@@ -955,6 +972,7 @@ class Hud {
     this.animateRes(dt);
     this.tickMisc(dt);
     this.tickObjPin();
+    this.tickFogPin();
     this.tHeavy -= dt;
     if (this.tHeavy > 0) return;
     this.tHeavy = 0.12;
@@ -987,7 +1005,8 @@ class Hud {
         continue;
       } else if (ev.type === 'notify') {
         // automatic management on: its routine "built" / "production done" messages are noise
-        const autoNoise = (ev.cat === 'built' || ev.cat === 'prod') && this.simple && this.simple.on && this.simple.auto;
+        const autoNoise = ((ev.cat === 'built' || ev.cat === 'prod') && this.simple && this.simple.on && this.simple.auto)
+          || (ev.cat === 'discover' && ev.kind === 'good');   // a discovered trait already has its banner
         if (ev.factionId === 0 && !autoNoise && !objTexts.some((x) => String(ev.text || '').includes(x))) this.toast(ev.text, ev.kind || 'info');
       } else if (ev.type === 'captured') {
         const p = w.planets[ev.planetId];
@@ -1318,6 +1337,7 @@ class Hud {
       case 'pl-all': this.pl.all = !this.pl.all; writePlPref(this.pl); this.sig.left = null; break;
       case 'steps-hide': this.onb.gone = true; writeOnb(); this.k.steps.hidden = true; if (this.world) this.world.onboarding = false; document.body.dataset.ob = ''; break;
       case 'close-pop': this.closePop(); break;
+      case 'explore-planet': { const p = this.selPlanet(); if (p) this.exploreTo(p); break; }
       case 'close-planet':
         if (w) { this.closePop(); w.selection.planetId = null; bus.emit('selection', w.selection); }
         break;
@@ -1875,7 +1895,10 @@ class Hud {
     if (!play || !this.world) return;
     const w = this.world;
     for (const ev of events) {
-      if (ev.type === 'captured') {
+      if (ev.type === 'discover' && ev.trait) {
+        const p = w.planets[ev.planetId];
+        if (p) this.enqueue({ title: t('hud.ban.found', { name: p.name }), sub: `${traitName(ev.trait)} · ${traitDesc(ev.trait)}`, color: (TRAITS[ev.trait] || {}).color || C_CYAN, hold: 2 });
+      } else if (ev.type === 'captured') {
         const p = w.planets[ev.planetId];
         if (!p) continue;
         if (ev.owner === 0) this.enqueue({ title: t('hud.ban.captured', { name: p.name }), color: C_CYAN });
@@ -2180,12 +2203,14 @@ class Hud {
     this.k.orbPanel.classList.toggle('folded', !!this.pl.fold);
     setText(this.k.plAll, this.pl.all ? t('hud.pl.mineOnly') : t('hud.pl.showAll', { n: meta.length }));
     this.k.plAll.hidden = mine === 0 || mine === meta.length;
-    const key = `${meta.map((m) => `${m.p.id}:${m.p.owner}:${m.sy ? 1 : 0}:${m.tur}:${m.warn ? 1 : 0}`).join('|')}|${sel}|${all ? 1 : 0}|${getLang()}`;
+    const fog = fogOn(w);
+    const key = `${meta.map((m) => `${m.p.id}:${m.p.owner}:${m.sy ? 1 : 0}:${m.tur}:${m.warn ? 1 : 0}:${m.p.known ? 1 : 0}`).join('|')}|${sel}|${all ? 1 : 0}|${getLang()}`;
     if (key === this.sig.left) return;
     if (list.matches(':hover')) return;
     this.sig.left = key;
     const shown = meta.map((m, i) => [m, i]).filter(([m]) => all || m.p.owner === 0 || m.p.id === sel || m.warn);
     list.innerHTML = shown.map(([m, i]) => {
+      if (fog && !m.p.known) return `<button class="orb-row unknown${sel === m.p.id ? ' sel' : ''}" data-pid="${m.p.id}"><span class="orb-badge">?</span><span class="orb-main"><span class="orb-name">${esc(t('hud.fog.row'))}</span></span></button>`;
       const T = PLANET_TYPES[m.p.type] || {};
       const col = (T.palette || [])[1] || '#5ef2e8';
       return `<button class="orb-row${sel === m.p.id ? ' sel' : ''}${m.warn ? ' warn' : ''}" data-pid="${m.p.id}">
@@ -2199,9 +2224,58 @@ class Hud {
   renderRight() {
     const p = this.selPlanet();
     if (this.details != null && (!p || p.id !== this.details)) this.details = null;
+    if (p && fogOn(this.world) && !p.known) { this.renderUnknown(p); return; }
     if (p && this.simple && this.simple.on && this.details !== p.id) { this.simple.renderSheet(p); return; }
     if (p) this.renderPlanet(p);
     else this.renderNoPlanet();
+  }
+
+  /** exploration pass: an undiscovered world only shows as a signal, with one button to send a scout */
+  renderUnknown(p) {
+    const w = this.world;
+    const going = this.scoutFor(p);
+    const sig = `u|${p.id}|${going ? 1 : 0}|${getLang()}`;
+    if (this.sig.right === sig) return;
+    this.sig.right = sig;
+    this.closePop();
+    this.planetRefs = null;
+    const n = w.ships.filter((s) => !s.dead && s.owner === 0).length;
+    this.k.right.innerHTML = `<section class="hud-panel simple-sheet unknown-sheet">
+      <header class="ph-head ss-head"><span class="ss-name">? ${esc(t('hud.fog.title'))}</span><button class="x" data-act="close-planet" title="${esc(t('hud.close'))}">${icon('close')}</button></header>
+      <div class="ss-body"><div class="ss-info">${esc(t('hud.fog.txt'))}</div>
+      ${going ? `<div class="ss-info good">${esc(t('hud.fog.going'))}</div>` : n ? `<div class="sb-row"><button class="sbig explore" data-act="explore-planet">${icon('jump')}<b>${esc(t('hud.fog.go'))}</b></button></div>` : `<div class="ss-info warn">${esc(t('hud.fog.noShip'))}</div>`}
+      </div></section>`;
+  }
+
+  /** an own ship already flying to that unknown world */
+  scoutFor(p) {
+    const w = this.world;
+    for (const s of w.ships) {
+      if (s.dead || s.owner !== 0 || !s.order) continue;
+      if (s.order.scoutPid === p.id) return s;
+      if (s.order.type === 'attackPlanet' && s.order.planetId === p.id) return s;
+    }
+    return null;
+  }
+
+  /** send the fastest idle ship towards a planet (or point); the camera rides along. Returns the ship or null. */
+  exploreTo(p, opt = {}) {
+    const w = this.world;
+    if (!w || !p) return null;
+    const mine = w.ships.filter((s) => !s.dead && s.owner === 0 && !s.piloted && !(opt.exclude && opt.exclude.has(s.id)));
+    const idle = mine.filter((s) => !s.order || s.order.type === 'idle' || s.order.type === 'defend');
+    const pool = (idle.length ? idle : mine).slice();
+    pool.sort((a, b) => ((SHIPS[b.type].speed || 0) - (SHIPS[a.type].speed || 0)) || (Math.hypot(a.pos.x - p.pos.x, a.pos.z - p.pos.z) - Math.hypot(b.pos.x - p.pos.x, b.pos.z - p.pos.z)));
+    const sc = pool[0];
+    if (!sc) { if (!opt.quiet) this.toast(t('hud.fog.noShip'), 'bad'); return null; }
+    // stop short of the world (its turrets) : the sensors reach it from there
+    const dx = sc.pos.x - p.pos.x, dz = sc.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1, k = (p.radius || 20) * 2.5 + 70;
+    issueOrder(w, [sc.id], { type: 'move', point: { x: p.pos.x + (dx / d) * k, y: 0, z: p.pos.z + (dz / d) * k }, scoutPid: p.id });
+    if (opt.quiet) return sc;
+    this.toast(t('hud.fog.sent'), 'good');
+    if (this.controls && this.controls.followShip) this.controls.followShip(sc.id, 110, Math.atan2(sc.pos.z, sc.pos.x) + Math.PI - 1.1);
+    this.sig.right = null;
+    return sc;
   }
 
   /** Nothing selected: the right column stays empty (the full tips live in the help overlay, F1). */
@@ -2282,7 +2356,7 @@ class Hud {
           <div class="pp-owner"><i class="dot" style="background:${ownerColor(w, p.owner)}"></i>${esc(ownerName(w, p.owner))}</div>
         </div>
         <button class="x" data-act="close-planet" title="${esc(t('hud.close'))}">${icon('close')}</button>
-      </header>
+      </header>${traitHtml(p)}
       <div class="pp-inc"><span class="lbl">${esc(t('hud.revenue'))}</span><b class="inc" data-inc></b></div>
       <div class="bars">
         <div class="bar-row"><span class="lbl">${icon('dome')}${esc(t('hud.dome'))}</span><div class="bar"><i data-dome></i></div><b class="val" data-domet></b></div>
@@ -2448,6 +2522,45 @@ class Hud {
     return null;
   }
 
+  /** exploration pass: an arrow at the screen edge towards the nearest unknown signal (only when it is off screen) */
+  tickFogPin() {
+    const w = this.world;
+    let el = this.fogPinEl;
+    if (!el) {
+      el = this.fogPinEl = document.createElement('button');
+      el.className = 'obj-pin fog-pin off';
+      el.innerHTML = '<i class="op-arr"></i><b>?</b>';
+      el.addEventListener('click', () => { const id = this.fogPid; if (id != null) this.focusPlanet(id); });
+      this.root.appendChild(el);
+    }
+    const cam = window.NV3 && window.NV3.ctx && window.NV3.ctx.camera;
+    const cs = this.camState();
+    if (!w || !cam || !fogOn(w) || this.screen !== 'play' || !cs) { el.hidden = true; return; }
+    let best = null, bd = Infinity;
+    for (const p of w.planets) {
+      if (p.known) continue;
+      const d = (p.pos.x - cs.target.x) ** 2 + (p.pos.z - cs.target.z) ** 2;
+      if (d < bd) { bd = d; best = p; }
+    }
+    if (!best) { el.hidden = true; return; }
+    this.fogPid = best.id;
+    const v = new cam.position.constructor(best.pos.x, best.pos.y, best.pos.z).project(cam);
+    const W = window.innerWidth, H = window.innerHeight, mob = document.body.classList.contains('mobile') || W < 900;
+    let x = (v.x * 0.5 + 0.5) * W, y = (-v.y * 0.5 + 0.5) * H;
+    const behind = v.z > 1;
+    const L = mob ? 40 : 240, R = W - (mob ? 50 : 250), T = mob ? 70 : 90, B = H - (mob ? 100 : 140), cx = (L + R) / 2, cy = (T + B) / 2;
+    const off = behind || x < 0 || x > W || y < 0 || y > H;
+    el.hidden = !off;
+    if (!off) return;
+    let dx = x - cx, dy = y - cy;
+    if (behind) { dx = -dx; dy = -dy; }
+    const k = Math.min((R - L) / 2 / Math.max(1e-3, Math.abs(dx)), (B - T) / 2 / Math.max(1e-3, Math.abs(dy)));
+    el.style.setProperty('--a', Math.atan2(dy, dx) + 'rad');
+    el.style.left = (cx + dx * k).toFixed(0) + 'px';
+    el.style.top = (cy + dy * k).toFixed(0) + 'px';
+    el.title = t('hud.fog.title');
+  }
+
   tickObjPin() {
     const tg = this.objTarget();
     this.objTgt = tg;
@@ -2502,7 +2615,23 @@ class Hud {
     c.beginPath(); c.arc(C, C, (w.beltRadius || MAP.beltRadius) * S, 0, Math.PI * 2); c.stroke();
     c.setLineDash([]);
 
+    const fog = fogOn(w);
+    if (fog) {   // exploration pass: uncharted space is dark on the minimap too
+      const F = w.fog;
+      if (!this.fogCv) { this.fogCv = document.createElement('canvas'); this.fogCv.width = this.fogCv.height = FOG_N; this.fogVer = -1; }
+      if (this.fogVer !== F.ver) {
+        this.fogVer = F.ver;
+        const g = this.fogCv.getContext('2d'), img = g.createImageData(FOG_N, FOG_N);
+        for (let k = 0; k < FOG_N * FOG_N; k++) { img.data[k * 4] = 50; img.data[k * 4 + 1] = 120; img.data[k * 4 + 2] = 190; img.data[k * 4 + 3] = F.exp[k] ? 105 : 0; }
+        g.putImageData(img, 0, 0);
+        this.fogPct = Math.round(chartedShare(w) * 100);
+      }
+      const E = 1400 * S;
+      c.imageSmoothingEnabled = true;
+      c.drawImage(this.fogCv, C - E, C - E, E * 2, E * 2);
+    }
     for (const p of w.planets) {
+      if (fog && !p.known) continue;
       c.strokeStyle = p.owner === 0 ? 'rgba(94, 242, 232, 0.38)' : 'rgba(140, 160, 200, 0.18)';
       c.beginPath(); c.arc(C, C, p.orbit.r * S, 0, Math.PI * 2); c.stroke();
     }
@@ -2511,7 +2640,7 @@ class Hud {
     c.beginPath(); c.arc(C, C, 2.6, 0, Math.PI * 2); c.fill();
 
     for (const s of w.ships) {
-      if (s.dead || s.owner < 0) continue;
+      if (s.dead || s.owner < 0 || s.hid) continue;
       c.fillStyle = ownerColor(w, s.owner);
       c.fillRect(C + s.pos.x * S - 0.7, C + s.pos.z * S - 0.7, 1.5, 1.5);
     }
@@ -2525,11 +2654,12 @@ class Hud {
     }
     if (w.hap && w.hap.boss) {
       const b = w.shipsById.get(w.hap.boss.id);
-      if (b) { c.strokeStyle = '#ff4d6d'; c.lineWidth = 2; c.beginPath(); c.arc(C + b.pos.x * S, C + b.pos.z * S, 5, 0, Math.PI * 2); c.stroke(); }
+      if (b && !b.hid) { c.strokeStyle = '#ff4d6d'; c.lineWidth = 2; c.beginPath(); c.arc(C + b.pos.x * S, C + b.pos.z * S, 5, 0, Math.PI * 2); c.stroke(); }
     }
     // exploration: relics as small pulsing diamonds (gold cache, cyan beacon, orange derelict)
     const pulse = 0.6 + 0.4 * Math.sin(performance.now() / 300);
     for (const r of w.relics || []) {
+      if (fog && !w.fog.exp[Math.floor((r.pos.z + 1400) / (2800 / FOG_N)) * FOG_N + Math.floor((r.pos.x + 1400) / (2800 / FOG_N))]) continue;
       const x = C + r.pos.x * S, y = C + r.pos.z * S;
       c.fillStyle = r.type === 'beacon' ? '#5ef2e8' : r.type === 'derelict' ? '#ff9a4d' : '#ffd666';
       c.globalAlpha = pulse;
@@ -2539,6 +2669,12 @@ class Hud {
     const sel = w.selection.planetId;
     for (const p of w.planets) {
       const x = C + p.pos.x * S, y = C + p.pos.z * S;
+      if (fog && !p.known) {   // unknown signal: a small pulsing "?"
+        c.globalAlpha = 0.6 + 0.4 * pulse; c.fillStyle = '#b8f2ff'; c.font = 'bold 12px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('?', x, y); c.globalAlpha = 1;
+        if (sel === p.id) { c.strokeStyle = '#5ef2e8'; c.lineWidth = 1.2; c.beginPath(); c.arc(x, y, 4.8, 0, Math.PI * 2); c.stroke(); }
+        continue;
+      }
       c.fillStyle = ownerColor(w, p.owner);
       c.beginPath(); c.arc(x, y, p.home ? 3.2 : 2.3, 0, Math.PI * 2); c.fill();
       if (this.threat.has(p.id)) {
@@ -2564,8 +2700,20 @@ class Hud {
       c.lineWidth = 1;
       c.strokeRect(tx - h, ty - h, h * 2, h * 2);
     }
+    if (fogOn(w) && this.fogPct != null && this.fogPct < 100) {
+      c.font = '700 11px system-ui,sans-serif'; c.textAlign = 'left'; c.textBaseline = 'bottom';
+      c.fillStyle = 'rgba(143, 230, 255, 0.85)';
+      c.fillText(t('hud.fog.charted', { n: this.fogPct }), 4, MAP_SIZE - 3);
+    }
   }
 }
+
+/** exploration pass: a discovered world's trait (coloured line under its name) */
+function traitHtml(p) {
+  if (!p || !p.trait || !TRAITS[p.trait]) return '';
+  return `<div class="pp-trait" style="--tc:${TRAITS[p.trait].color}"><b>★ ${esc(traitName(p.trait))}</b><small>${esc(traitDesc(p.trait))}</small></div>`;
+}
+export { traitHtml };
 
 export function createHud(root, api) {
   const h = new Hud(root, api);

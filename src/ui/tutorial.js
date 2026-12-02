@@ -38,7 +38,7 @@ addStrings({
     'tuto.power.t': 'Pouvoirs de commandement',
     'tuto.power.x': 'Frappe, Stase (fige l’ennemi), Renforts, Réparer, Sabotage (coupe les défenses d’une planète). Ils se rechargent avec l’énergie (barre violette) : touchez-en un, puis visez.',
     'tuto.map.t': 'C’est parti',
-    'tuto.map.x': 'La carte montre tout le système ; touchez-la pour y aller. Vos objectifs apparaissent en haut à gauche. Le bouton ? rouvre l’aide et ce tutoriel.',
+    'tuto.map.x': 'Au début, vous ne connaissez qu’un petit coin du système : chaque « ? » est une planète inexplorée. Envoyez-y un vaisseau, la carte s’agrandit. Touchez la carte pour y aller. Vos objectifs apparaissent en haut à gauche. Le bouton ? rouvre l’aide et ce tutoriel.',
     'tuto.swelcome.t': 'Bienvenue, commandant',
     'tuto.swelcome.x': 'Votre but : capturer les planètes du système. C’est simple : touchez une planète, puis un gros bouton. La partie attend pendant ce tutoriel.',
     'tuto.sship.t': 'Produire un vaisseau',
@@ -50,7 +50,7 @@ addStrings({
     'tuto.sattack.t': 'Attaquer',
     'tuto.sattack.x': 'Touchez « Attaquer avec toute la flotte ». Vos vaisseaux y vont et restent en orbite jusqu’à la capture.',
     'tuto.sadv.t': 'Toujours savoir quoi faire',
-    'tuto.sadv.x': 'Ce bandeau propose la prochaine action. Un toucher sur son bouton suffit. Le bouton ? rouvre ce tutoriel.',
+    'tuto.sadv.x': 'Ce bandeau propose la prochaine action. Un toucher sur son bouton suffit. Chaque « ? » dans l’espace est une planète inexplorée : touchez-la puis « Explorer », la carte s’agrandit.',
   },
   en: {
     'tuto.skip': 'Skip tutorial',
@@ -82,7 +82,7 @@ addStrings({
     'tuto.power.t': 'Command powers',
     'tuto.power.x': 'Strike, Stasis (freezes enemies), Reinforcements, Repair, Sabotage (shuts a planet’s defences down). They recharge with energy (purple bar): tap one, then aim.',
     'tuto.map.t': 'Off you go',
-    'tuto.map.x': 'The map shows the whole system; tap it to jump there. Your objectives appear top left. The ? button reopens help and this tutorial.',
+    'tuto.map.x': 'At first you only know a small corner of the system: every “?” is an unexplored planet. Send a ship there and the map grows. Tap the map to jump there. Your objectives appear top left. The ? button reopens help and this tutorial.',
     'tuto.swelcome.t': 'Welcome, commander',
     'tuto.swelcome.x': 'Your goal: capture the planets of the system. It is simple: tap a planet, then a big button. The game waits during this tutorial.',
     'tuto.sship.t': 'Make a ship',
@@ -94,7 +94,7 @@ addStrings({
     'tuto.sattack.t': 'Attack',
     'tuto.sattack.x': 'Tap “Attack with the whole fleet”. Your ships fly there and stay in orbit until it is captured.',
     'tuto.sadv.t': 'Always know what to do',
-    'tuto.sadv.x': 'This bar suggests the next move. One tap on its button does it. The ? button reopens this tutorial.',
+    'tuto.sadv.x': 'This bar suggests the next move. One tap on its button does it. Every “?” in space is an unexplored planet: tap it, then “Explore”, and the map grows.',
   },
 });
 

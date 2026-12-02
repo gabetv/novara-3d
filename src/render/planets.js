@@ -553,6 +553,7 @@ function orbitPos(p, t, out) {
   return out;
 }
 function orbitColour(w, owner, out) {
+  if (owner === -99) return out.setRGB(0, 0, 0);   // undiscovered world: no orbit guide
   // readability pass: orbits are guides, not neon (neutral almost grey, owned ones a quiet faction tint)
   if (owner < 0) return out.setRGB(0.035, 0.045, 0.055);
   if (owner === 0) return out.set(CYAN).multiplyScalar(0.12);
@@ -983,6 +984,110 @@ uniform float uNear;`)
   /* -- planets -- */
   for (const p of world.planets) views.push(createView(p));
 
+  /* -- exploration pass: each planet trait shows on the world itself (sim/traits.js) --
+   * crystal / metal: glowing shard clusters on the equator band (buildings sit higher); deut: green geysers;
+   * fauna: bioluminescent spots; ruins: a ring of pale pillars around a golden glow; yard: a derelict orbital frame;
+   * moon: a small fortified moon on its own orbit. Built once, when the trait is first known. */
+  function buildTraitDeco(v) {
+    const p = v.p, R = p.radius, pl = v.pl, kind = p.trait;
+    const r = rng(((world.seed >>> 0) ^ Math.imul(p.id + 7, 40503)) >>> 0);
+    const on = new THREE.Group(), orbitG = new THREE.Group();
+    v.spin.add(on); v.pg.add(orbitG);
+    const surf = (lat, lon, out) => {
+      out.set(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon));
+      return R * (1 + dispOf(surfaceH(out, pl), pl));
+    };
+    const seat = (mesh, lat, lon, lift, scale) => {
+      const d = new THREE.Vector3();
+      const sr = surf(lat, lon, d);
+      mesh.position.copy(d).multiplyScalar(sr + lift);
+      mesh.quaternion.setFromUnitVectors(UP, d);
+      if (scale) mesh.scale.copy(scale);
+      on.add(mesh);
+      return mesh;
+    };
+    let spinY = 0;
+    if (kind === 'crystal' || kind === 'metal') {
+      const col = kind === 'crystal' ? new THREE.Color('#b48cff') : new THREE.Color('#ff9a3d');
+      const m = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: kind === 'crystal' ? 1.6 : 1.1, roughness: 0.3, metalness: 0.4, flatShading: true });
+      const g = new THREE.OctahedronGeometry(1, 0);
+      for (let c = 0; c < 4; c++) {
+        const lat = r.range(0.0, 0.4), lon = (c / 4) * Math.PI * 2 + r.range(0.3, 1.2);   // visible from the strategic camera
+        for (let k = 0; k < 5; k++) {
+          const s = R * r.range(0.06, 0.11);
+          seat(new THREE.Mesh(g, m), lat + r.range(-0.07, 0.07), lon + r.range(-0.07, 0.07), s * 0.6, new THREE.Vector3(s * 0.45, s * r.range(1.4, 2.4), s * 0.45))
+            .rotateY(r() * 3);
+        }
+      }
+    } else if (kind === 'deut') {
+      const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 1.6, 0.9), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+      const g = new THREE.ConeGeometry(1, 1, 10, 1, true); g.translate(0, 0.5, 0);
+      v.decoPulse = [];
+      for (let k = 0; k < 5; k++) {
+        const s = R * 0.07;
+        const mesh = seat(new THREE.Mesh(g, m), r.range(0.0, 0.45), r() * Math.PI * 2, -s * 0.2, new THREE.Vector3(s * 0.5, s * 3.2, s * 0.5));
+        v.decoPulse.push({ mesh, base: s * 3.2, ph: r() * 6 });
+      }
+    } else if (kind === 'fauna') {
+      const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 1.7, 0.35) });
+      const g = new THREE.SphereGeometry(1, 8, 6);
+      for (let k = 0; k < 14; k++) {
+        const s = R * r.range(0.025, 0.05);
+        seat(new THREE.Mesh(g, m), r.range(-0.2, 0.5), r() * Math.PI * 2, 0, new THREE.Vector3(s, s * 0.35, s));
+      }
+    } else if (kind === 'ruins') {
+      const stone = new THREE.MeshStandardMaterial({ color: 0xd8ccb0, roughness: 0.9, flatShading: true });
+      const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.25, 0.5), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      const lat = r.range(0.05, 0.3), lon = r() * Math.PI * 2;
+      const site = new THREE.Group();
+      seat(site, lat, lon, 0);
+      const pg = new THREE.BoxGeometry(1, 1, 1), s = R * 0.065;
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2, h = s * (k % 3 === 0 ? 1.6 : 2.6);
+        const pil = new THREE.Mesh(pg, stone);
+        pil.scale.set(s * 0.5, h, s * 0.5);
+        pil.position.set(Math.cos(a) * s * 3, h * 0.5 - s * 0.3, Math.sin(a) * s * 3);
+        site.add(pil);
+      }
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(s * 2.4, 24), glow);
+      disc.rotation.x = -Math.PI / 2; disc.position.y = s * 0.15;
+      site.add(disc);
+      v.decoGlow = glow;
+    } else if (kind === 'yard') {
+      const steel = new THREE.MeshStandardMaterial({ color: 0x59606c, roughness: 0.6, metalness: 0.6, flatShading: true });
+      const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.8, 0.3) });
+      const fr = new THREE.Group();
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(R * 0.55, R * 0.05, 5, 18, Math.PI * 1.35), steel);
+      fr.add(arc);
+      const bg = new THREE.BoxGeometry(1, 1, 1);
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 3) * Math.PI * 1.35;
+        const st = new THREE.Mesh(bg, steel);
+        st.scale.set(R * 0.05, R * 0.38, R * 0.05);
+        st.position.set(Math.cos(a) * R * 0.55, Math.sin(a) * R * 0.55, 0);
+        st.rotation.z = a;
+        fr.add(st);
+        const l = new THREE.Mesh(bg, lamp); l.scale.setScalar(R * 0.035); l.position.copy(st.position).multiplyScalar(1.12); fr.add(l);
+      }
+      fr.position.set(R * 2.1, R * 0.25, 0);
+      fr.rotation.set(0.5, 0.3, 0.2);
+      orbitG.add(fr);
+      orbitG.rotation.z = 0.15;
+      spinY = 0.05;
+    } else if (kind === 'moon') {
+      const rock = new THREE.MeshStandardMaterial({ color: 0x9aa2ae, roughness: 0.95, flatShading: true });
+      const moon = new THREE.Mesh(new THREE.IcosahedronGeometry(R * 0.22, 1), rock);
+      moon.position.set(R * 2.4, 0, 0);
+      const tur = new THREE.Mesh(new THREE.BoxGeometry(R * 0.08, R * 0.06, R * 0.08), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 0.35, 0.3) }));
+      tur.position.set(0, R * 0.22, 0);
+      moon.add(tur);
+      orbitG.add(moon);
+      orbitG.rotation.z = 0.22;
+      spinY = 0.22;
+    }
+    return { on, orbitG, spinY };
+  }
+
   function updateView(v, w, dt, alpha) {
     const p = v.p, owner = p.owner;
     // position: interpolate between the previous and current sim step
@@ -993,6 +1098,21 @@ uniform float uNear;`)
       _o.z + (p.pos.z - _o.z) * alpha,
     );
     v.spin.rotation.y += p.spin * dt;
+    // exploration pass: an undiscovered world is not drawn (render/fog.js shows a "?" signal); once found it pops in
+    const hidden = FEATURES.fogOfWar !== false && w.fog && !p.known;
+    v.pg.visible = !hidden;
+    if (hidden) { v.reveal = 0; return; }
+    if (v.reveal != null && v.reveal < 1) {
+      v.reveal = Math.min(1, v.reveal + dt / 1.1);
+      const e = 1 - Math.pow(1 - v.reveal, 3);
+      v.pg.scale.setScalar(0.35 + 0.65 * e + 0.08 * Math.sin(v.reveal * Math.PI));
+    } else v.pg.scale.setScalar(1);
+    if (p.trait && !v.deco) v.deco = buildTraitDeco(v);
+    if (v.deco) {
+      if (v.deco.spinY) v.deco.orbitG.rotation.y += v.deco.spinY * dt;
+      if (v.decoPulse) for (const g of v.decoPulse) g.mesh.scale.y = g.base * (0.55 + 0.45 * Math.abs(Math.sin(time * 1.3 + g.ph)));
+      if (v.decoGlow) v.decoGlow.opacity = 0.4 + 0.3 * Math.sin(time * 2);
+    }
 
     if (slotsChanged(v, p) || v.bOwner !== p.owner) { const own = v.bOwner === p.owner; if (!own) v.prevKeys = []; v.bOwner = p.owner; rebuildBuildings(v); }
     updateHolos(v, p, dt);
@@ -1131,7 +1251,9 @@ uniform float uNear;`)
     pxScale = ctx.renderer.domElement.height * 0.5 * ctx.camera.projectionMatrix.elements[5];
     for (let i = 0; i < views.length; i++) {
       const p = w.planets[i];
-      if (p && orbitOwner[i] !== p.owner) { orbitOwner[i] = p.owner; paintOrbit(w, i, p.owner); }
+      const ok = p && (p.known || !w.fog || FEATURES.fogOfWar === false);
+      const key = p ? (ok ? p.owner : -99) : NaN;
+      if (p && orbitOwner[i] !== key) { orbitOwner[i] = key; paintOrbit(w, i, key); }
     }
     // orbit guides are for the strategic view: they fade out as the camera comes down to the action
     orbit.material.opacity = 0.12 + 0.88 * sstep(160, 900, ctx.camera.position.y);

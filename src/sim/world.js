@@ -11,6 +11,8 @@ import { stepEvents } from './events.js';
 import { initExplore, stepExplore } from './explore.js';
 import { stepTech } from './tech.js';
 import { initHappenings, stepHappenings } from './happenings.js';
+import { initFog, stepFog, stepTraitRewards } from './fog.js';
+import { assignTraits } from './traits.js';
 import { stepStory } from '../story/story.js';
 
 /* ---------- helpers (used by every sim module) ---------- */
@@ -159,6 +161,7 @@ export function createWorld({ seed = (Math.random() * 2 ** 31) >>> 0, difficulty
       }
     }
   }
+  assignTraits(w);   // hidden planet traits (own rng stream), before the defences (fortified moons)
   w.planets.forEach((p) => refreshDefense(w, p, true));
 
   // Starting ships
@@ -172,6 +175,7 @@ export function createWorld({ seed = (Math.random() * 2 ** 31) >>> 0, difficulty
   w.stats.shipsBuilt = 0;
   initExplore(w);   // solid asteroids + relics (own rng stream)
   initHappenings(w);   // raids, mothership, comets, solar storms (own rng stream)
+  initFog(w);          // fog of war: the game starts in a small charted pocket around Novara Prime
   return w;
 }
 
@@ -188,6 +192,8 @@ export function step(w, dt) {
   stepExplore(w, dt);     // asteroid collisions, relic pickups
   stepHappenings(w, dt);  // raids, mothership, comet, solar storm
   stepCombat(w, dt);
+  stepTraitRewards(w);    // ruins / abandoned shipyard pay out on capture
+  stepFog(w, dt);         // what the player sees and has charted
   // After combat so this step's 'kill' events are read before main.js clears w.events at the end of the frame.
   // (ship.mods computed here apply from the next step: one 33 ms step of lag, invisible.)
   stepAbilities(w, dt);   // energy, buffs → ship.mods, delayed power effects, AI powers

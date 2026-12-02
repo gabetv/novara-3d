@@ -19,10 +19,10 @@ export const FEATURES = {
   fxShake: true,         // camera shake + slow-mo on big explosions (render/fx.js)
   fxPowers: true,        // commander powers, ship abilities, rank-up and kill-marker visuals (render/fx.js)
   ai: true,              // AI empires act
-  fogOfWar: false,       // not in v1
+  fogOfWar: true,        // exploration pass: small charted pocket at the start, the map grows as you explore (sim/fog.js)
   minimap: true,
   tutorial: true,
-  happenings: true,      // raids, mothership, comets, solar storms (sim/happenings.js)        // guided tutorial (ui/tutorial.js) instead of the "first steps" checklist
+  happenings: true,      // raids, mothership, comets, solar storms (sim/happenings.js)
   debugHud: false,       // fps / ms overlay (press F3)
   adaptiveQuality: true, // perf.js lowers/raises the pixel ratio to keep ~60 FPS
 };

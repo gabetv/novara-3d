@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { SHIPS } from '../data.js';
 import { RENDER, FEATURES } from '../config.js';
 import { bus } from '../core/util.js';
+import { eventHidden } from '../sim/fog.js';
 
 const BOLT_MAX = 2400;
 const BOLT_SPEED = 260;          // units / s
@@ -1189,6 +1190,7 @@ export function createFx(ctx, world) {
     if (disposed || !events) return;
     for (let i = 0; i < events.length; i++) {
       const e = events[i];
+      if (world && eventHidden(world, e)) continue;   // exploration pass: no effects out of sight
       switch (e.type) {
         case 'fire': fire(e); break;
         case 'happening': {    // raid / mothership: hyperspace arrival flash at the edge of the system; boss death burst
@@ -1208,6 +1210,20 @@ export function createFx(ctx, world) {
             randDir();
             emitPart(q.x, q.y, q.z, _rnd.x * rr(10, 30), Math.abs(_rnd.y) * rr(10, 30), _rnd.z * rr(10, 30), rr(0.8, 1.6), rr(0.8, 1.6), 3, c[0], c[1], c[2]);
           }
+          break;
+        }
+        case 'discover': {     // exploration: a sensor sweep washes over the newly found world
+          const q = e.pos;
+          if (!q) break;
+          ring(q.x, q.y, q.z, 1.6, 20, 190, 0.35, 0.85, 1.0, 1.2, true);
+          ring(q.x, q.y, q.z, 1.1, 10, 110, 0.6, 0.95, 1.0, 1.0, true);
+          break;
+        }
+        case 'traitReward': {  // ruins / abandoned shipyard paid out
+          const q = e.pos;
+          if (!q) break;
+          flash(flashPool, q.x, q.y, q.z, 0.8, 20, 120, 1.0, 0.85, 0.4, 1.4);
+          ring(q.x, q.y, q.z, 1.5, 20, 160, 1.0, 0.8, 0.35, 1.3, true);
           break;
         }
         case 'rockHit': {      // the piloted ship scraped an asteroid

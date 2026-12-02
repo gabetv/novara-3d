@@ -3,6 +3,7 @@ import { ECON, COMBAT } from '../config.js';
 import { PLANET_TYPES, BUILDINGS, SHIPS, SHIP_IDS, BUILDING_IDS } from '../data.js';
 import { getPlanet, getFaction, notify, addEvent } from './world.js';
 import { techMult } from './tech.js';
+import { applyTraitIncome, traitDefense } from './traits.js';
 import { spawnShip, issueOrder } from './units.js';
 import { addStrings, t as tx } from '../core/i18n.js';
 
@@ -126,6 +127,8 @@ export function refreshDefense(w, p, fill = false) {
       dMax += BUILDINGS.shieldDome.dome.hp * s.lvl;
     }
   }
+  const tk = traitDefense(p);   // fortified moon
+  tMax *= tk; dps *= tk;
   const growT = Math.max(0, tMax - d.turretHpMax);
   const growD = Math.max(0, dMax - d.domeMax);
   d.turretHpMax = tMax;
@@ -156,6 +159,7 @@ export function planetIncome(w, p) {
     for (const r of RES) if (inc[r]) out[r] += inc[r] * k * (bonus[r] || 1);
   }
   for (const r of RES) out[r] += ECON.baseIncome[r] || 0;
+  applyTraitIncome(p, out);   // planet trait (sim/traits.js)
   const mult = (f.player ? 1 : (w.diff ? w.diff.aiIncome : 1)) * techMult(w, p.owner, 'income');
   for (const r of RES) out[r] *= mult;
   return out;

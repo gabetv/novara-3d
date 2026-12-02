@@ -11,6 +11,8 @@ import { ECON } from '../config.js';
 import { TECH_IDS, TECH_MAX, techCost, orderResearch } from '../sim/tech.js';
 import { issueOrder } from '../sim/units.js';
 import { BUILDINGS, SHIPS } from '../data.js';
+import { fogOn, chartedAt } from '../sim/fog.js';
+import { TRAITS, traitName, traitDesc } from '../sim/traits.js';
 
 const KEY = 'novara.simple';
 const AUTO_KEY = 'novara.auto';
@@ -78,6 +80,7 @@ addStrings({
     'simple.adv.explore': 'Exploration : {what} repérée près de {name}',
     'simple.adv.scout': 'Envoyer',
     'simple.adv.scouting': 'Un éclaireur part chercher : {what}',
+    'simple.adv.fog': 'Un signal inconnu près de {name} : explore-le, la carte s’agrandira', 'simple.adv.fogBtn': 'Explorer', 'auto.scout': 'Éclaireur automatique vers un signal inconnu',
     'simple.relic.cache': 'une cache de ressources', 'simple.relic.derelict': 'une épave à réparer', 'simple.relic.beacon': 'une balise de commandement',
     'auto.title': 'Gestion automatique',
     'auto.master': 'Activée',
@@ -151,6 +154,7 @@ addStrings({
     'simple.adv.explore': 'Exploration: {what} spotted near {name}',
     'simple.adv.scout': 'Send',
     'simple.adv.scouting': 'A scout heads out for {what}',
+    'simple.adv.fog': 'An unknown signal near {name}: explore it, the map will grow', 'simple.adv.fogBtn': 'Explore', 'auto.scout': 'Automatic scout sent to an unknown signal',
     'simple.relic.cache': 'a resource cache', 'simple.relic.derelict': 'a derelict to repair', 'simple.relic.beacon': 'a command beacon',
     'auto.title': 'Automatic management',
     'auto.master': 'On',
@@ -458,7 +462,7 @@ export function createSimple(hud, H) {
     const oName = ownerName(w, p.owner);
     const col = p.owner >= 0 ? w.factions[p.owner].color : '#8a94a8';
     const head = `<header class="ph-head ss-head"><span class="ss-name">${esc(p.name)}</span><button class="x" data-act="close-planet" title="${esc(t('hud.close'))}">${icon('close')}</button></header>
-      <div class="ss-owner"><i class="dot" style="background:${col}"></i>${esc(oName)}</div>`;
+      <div class="ss-owner"><i class="dot" style="background:${col}"></i>${esc(oName)}</div>${p.trait && TRAITS[p.trait] ? `<div class="pp-trait" style="--tc:${TRAITS[p.trait].color}"><b>★ ${esc(traitName(p.trait))}</b><small>${esc(traitDesc(p.trait))}</small></div>` : ''}`;
     let body = '';
     if (own) {
       const eco = ecoChoice(p), def = defChoice(p), yard = yardChoice(p), sh = shipChoice(p);
@@ -559,6 +563,24 @@ export function createSimple(hud, H) {
     hud.sig.right = null;
   }
 
+  /* ---------- exploration pass: unknown signals ---------- */
+  function nearestUnknown(from) {
+    const w = W();
+    if (!fogOn(w) || !from) return null;
+    let best = null, bd = Infinity;
+    for (const p of w.planets) {
+      if (p.known) continue;
+      const d = Math.hypot(p.pos.x - from.pos.x, p.pos.z - from.pos.z);
+      if (d < bd) { bd = d; best = p; }
+    }
+    return best;
+  }
+  /** an own ship is already flying to a still-unknown world */
+  function scouting() {
+    const w = W();
+    return myShips().some((s) => s.order && s.order.scoutPid != null && w.planets[s.order.scoutPid] && !w.planets[s.order.scoutPid].known);
+  }
+
   /* ---------- the advisor ---------- */
   function suggest(opt = {}) {
     const w = W(), mine = owned(), ships = opt.exclude ? myShips().filter((s) => !opt.exclude.has(s.id)) : myShips();
@@ -573,12 +595,13 @@ export function createSimple(hud, H) {
     }
     // 2. the fleet can take something (objective planet first, else the nearest non-owned planet)
     const home = w.planets[w.factions[0].homeId] || mine[0];
-    const obj = (w.objectives || []).find((o) => o.state === 'active' && o.planetId != null && w.planets[o.planetId] && w.planets[o.planetId].owner !== 0);
+    const fog = fogOn(w), known = (p) => !fog || p.known;
+    const obj = (w.objectives || []).find((o) => o.state === 'active' && o.planetId != null && w.planets[o.planetId] && w.planets[o.planetId].owner !== 0 && known(w.planets[o.planetId]));
     const ft = w.firstTargetId != null ? w.planets[w.firstTargetId] : null;
     let tgt = obj ? w.planets[obj.planetId] : ft && ft.owner !== 0 ? ft : null;
     if (!tgt || (ships.length && chance(tgt) !== 'good')) {
       // the most takeable of the 4 nearest non-owned worlds (independents first); keeps the pace up
-      const near = w.planets.filter((p) => p.owner !== 0)
+      const near = w.planets.filter((p) => p.owner !== 0 && known(p))
         .map((p) => ({ p, d: Math.hypot(p.pos.x - home.pos.x, p.pos.z - home.pos.z) + (p.owner >= 0 ? 250 : 0) }))
         .sort((a, b) => a.d - b.d).slice(0, 4);
       const rank = { good: 0, even: 1, low: 2 };
@@ -605,8 +628,15 @@ export function createSimple(hud, H) {
         return { key: `atk${tgt.id}`, txt: t('simple.adv.attack', { name: tgt.name, c: t(`simple.chs.${c}`) }), btn: t('simple.adv.attackBtn'), run: () => { doAttack(tgt); } };
       }
     }
+    // 2a. exploration pass: an unknown signal nearby (one scout at a time) — the map grows as you explore
+    const u = fog && ships.length && w.t > 15 && !scouting() ? nearestUnknown(home) : null;
+    if (u) {
+      let near = home, nd = Infinity;
+      for (const p of w.planets) { if (!p.known) continue; const d = Math.hypot(p.pos.x - u.pos.x, p.pos.z - u.pos.z); if (d < nd) { nd = d; near = p; } }
+      return { key: `scout${u.id}`, txt: t('simple.adv.fog', { name: near.name }), btn: t('simple.adv.fogBtn'), run: () => hud.exploreTo(u) };
+    }
     // 2b. exploration: send one fast idle ship to the nearest relic (nobody already heading there)
-    const relics = w.relics || [];
+    const relics = (w.relics || []).filter((r) => chartedAt(w, r.pos.x, r.pos.z));
     if (relics.length && ships.length >= 2) {
       let best = null, bd = Infinity;
       for (const r of relics) {
@@ -704,10 +734,17 @@ export function createSimple(hud, H) {
           for (const id of ids) busy.add(id);
           if (!S.defAt[pid] || w.t - S.defAt[pid] > 30) { S.defAt[pid] = w.t; hud.toast(t('auto.fleetDef', { name: P.name }) + ' (' + ids.length + ')', 'warn', 3); }
         }
+        // exploration pass: one ship keeps exploring the unknown signals (nearest to home first)
+        if (fogOn(w) && !scouting() && myShips().length >= 3) {
+          const home = w.planets[w.factions[0].homeId] && w.planets[w.factions[0].homeId].owner === 0 ? w.planets[w.factions[0].homeId] : owned()[0];
+          const u = nearestUnknown(home);
+          const sc = u && hud.exploreTo(u, { quiet: true, exclude: busy });
+          if (sc) { busy.add(sc.id); hud.toast(t('auto.scout'), 'info', 2.5); }
+        }
         const a = suggest({ skipThreat: true, exclude: busy });
         if (a && (a.key || '').startsWith('atk')) {
           const P = w.planets[Number(a.key.replace(/\D+/g, ''))];
-          const rest = myShips().filter((s2) => !busy.has(s2.id)).map((s2) => s2.id);
+          const rest = myShips().filter((s2) => !busy.has(s2.id) && !(s2.order && s2.order.scoutPid != null && w.planets[s2.order.scoutPid] && !w.planets[s2.order.scoutPid].known)).map((s2) => s2.id);
           if (P && rest.length >= 3) {
             issueOrder(w, rest, { type: 'attackPlanet', planetId: P.id });
             hud.toast(t('auto.fleetGo', { name: P.name }) + ' (' + rest.length + ')', 'good', 3);

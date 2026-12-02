@@ -4,6 +4,7 @@
 // via speechSynthesis reste possible si elle est activée). Rien ne joue avant unlock() (politique autoplay).
 
 import { voiceLocale } from './core/i18n.js';
+import { eventHidden } from './sim/fog.js';
 
 const STORAGE_KEY = 'novara3d_volume';
 const VOICE_KEY = 'novara3d_voice';      // '1' = voix du narrateur (speechSynthesis fr-FR), désactivée par défaut
@@ -751,7 +752,7 @@ export function createAudio() {
           if (!e || typeof e !== 'object') continue;
           try {
             if (e.type === 'narrator') { narrate(e, now, live); continue; }
-            if (live) handle(e, now);
+            if (live && !(curWorld && eventHidden(curWorld, e))) handle(e, now);   // fog: fights out of sight stay silent
           } catch (_) { /* un événement malformé ne doit pas casser la trame */ }
         }
       } catch (_) { /* no-op */ }
