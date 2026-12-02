@@ -561,6 +561,10 @@ export function createFx(ctx, world) {
         bus.emit('camera:shake', { strength: 0.6, duration: 0.6 });
         bus.emit('fx:slowmo', { scale: 0.35, duration: 0.5 });
       }
+    } else if (d < 320) {
+      // wow pass: a cruiser blowing up close to the camera gets its own short beat
+      bus.emit('camera:shake', { strength: 0.42, duration: 0.45 });
+      bus.emit('fx:slowmo', { scale: 0.55, duration: 0.3 });
     } else if (d < 900) {
       bus.emit('camera:shake', { strength: 0.25, duration: 0.3 });
     }
@@ -620,7 +624,7 @@ export function createFx(ctx, world) {
     const c = colorOf(e.owner);
     const R = p.radius || 10;
     const cx = p.pos.x, cy = p.pos.y, cz = p.pos.z;
-    flash(flashPool, cx, cy, cz, 0.8, R * 1.2, R * 3.5, c.r, c.g, c.b, 1.6);
+    flash(flashPool, cx, cy, cz, 0.7, R * 1.1, R * 2.4, c.r, c.g, c.b, 0.85);   // wow pass: no white-out in the close capture shot
     ring(cx, cy, cz, 1.8, R * 1.1, R * 3.4 + 30, c.r, c.g, c.b, 1.6, true);
     ring(cx, cy, cz, 1.2, R * 1.0, R * 2.2, c.r, c.g, c.b, 1.6, false);
     for (let k = 0; k < 90; k++) {

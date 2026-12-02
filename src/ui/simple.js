@@ -7,10 +7,14 @@
 import { t, addStrings } from '../core/i18n.js';
 import { bus } from '../core/util.js';
 import { orderBuild, orderShip, slotActions, availableShips, shipyardLevel, canAfford } from '../sim/economy.js';
+import { ECON } from '../config.js';
 import { issueOrder } from '../sim/units.js';
 import { BUILDINGS, SHIPS } from '../data.js';
 
 const KEY = 'novara.simple';
+const AUTO_KEY = 'novara.auto';
+const readAuto = () => { try { return localStorage.getItem(AUTO_KEY) !== '0'; } catch (_) { return true; } };
+const writeAuto = (on) => { try { localStorage.setItem(AUTO_KEY, on ? '1' : '0'); } catch (_) { /* ignore */ } };
 export const readSimple = () => { try { return localStorage.getItem(KEY) !== '0'; } catch (_) { return true; } };
 export const writeSimple = (on) => { try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (_) { /* ignore */ } };
 
@@ -59,6 +63,13 @@ addStrings({
     'simple.unlock': 'Nouveau : pouvoirs de commandement (en bas)',
     'simple.gives': '+{v} {r}/s',
     'simple.r.metal': 'métal', 'simple.r.crystal': 'cristal', 'simple.r.deut': 'deutérium',
+    'simple.auto': 'Auto',
+    'simple.autoTitle': 'Gestion automatique : vos planètes construisent et produisent seules',
+    'simple.autoOn': 'Gestion automatique activée : vos planètes construisent et produisent seules',
+    'simple.autoOff': 'Gestion automatique coupée : à vous de construire',
+    'simple.adv.prep': 'Flotte en préparation ({n}). Cible : {name}, chances {c}',
+    'simple.chs.good': 'bonnes', 'simple.chs.even': 'serrées', 'simple.chs.low': 'faibles',
+    'simple.adv.target': 'Voir',
   },
   en: {
     'simple.menu': 'Simple mode (recommended)',
@@ -104,13 +115,23 @@ addStrings({
     'simple.unlock': 'New: command powers (bottom)',
     'simple.gives': '+{v} {r}/s',
     'simple.r.metal': 'metal', 'simple.r.crystal': 'crystal', 'simple.r.deut': 'deuterium',
+    'simple.auto': 'Auto',
+    'simple.autoTitle': 'Automatic management: your planets build and produce by themselves',
+    'simple.autoOn': 'Automatic management on: your planets build and produce by themselves',
+    'simple.autoOff': 'Automatic management off: building is up to you',
+    'simple.adv.prep': 'Fleet getting ready ({n}). Target: {name}, chances {c}',
+    'simple.chs.good': 'good', 'simple.chs.even': 'close', 'simple.chs.low': 'low',
+    'simple.adv.target': 'Show',
   },
 });
 
 export function createSimple(hud, H) {
   const { icon, esc, costHtml, fmt, ownerName } = H;
-  const S = { on: readSimple(), advT: 0, adv: null, advSig: '', unlocked: false, holdT: 0 };
+  const S = { on: readSimple(), auto: readAuto(), advT: 0, autoT: 0, adv: null, advSig: '', unlocked: false, holdT: 0 };
   document.body.classList.toggle('simple', S.on);
+  const paintAuto = () => {
+    for (const b of hud.root.querySelectorAll('[data-sact="auto"]')) { b.classList.toggle('on', S.auto); b.setAttribute('aria-pressed', S.auto ? 'true' : 'false'); }
+  };
 
   const adv = document.createElement('div');
   adv.className = 'advisor hud-game';
@@ -148,7 +169,12 @@ export function createSimple(hud, H) {
   }
   function ecoChoice(p) {
     const fs = freeSlot(p);
-    const want = lvlOf(p, 'metalMine') <= lvlOf(p, 'crystalMine') + 1 ? 'metalMine' : 'crystalMine';
+    // the empire's scarcest resource (target income ratio metal 4 : crystal 2 : deuterium 1; deuterium gates
+    // cruisers and destroyers), with stock taken into account
+    const inc = W().factions[0].income || {}, R = res();
+    const score = (r, wgt) => ((inc[r] || 0) + (R[r] || 0) / 300) / wgt;
+    const sm = score('metal', 4), sc = score('crystal', 2), sd = score('deut', 1);
+    const want = sd < sm && sd < sc ? 'deutRig' : sc < sm ? 'crystalMine' : 'metalMine';
     if (fs >= 0) return buildIn(p, fs, want);
     return bestUpgrade(p, [want]) || bestUpgrade(p, ['metalMine', 'crystalMine', 'deutRig']);
   }
@@ -311,6 +337,35 @@ export function createSimple(hud, H) {
     void w;
   }
 
+  /* ---------- automatic management (pace pass): planets build and the shipyards produce by themselves ---------- */
+  function autoTick() {
+    const w = W();
+    for (const p of owned()) {
+      // one building job at a time per planet: economy first, defence when threatened or far behind
+      if (!p.queue.some((q) => q.kind === 'build') && p.queue.length < ECON.maxQueue) {
+        const eco = lvlOf(p, 'metalMine') + lvlOf(p, 'crystalMine') + lvlOf(p, 'deutRig');
+        const def = lvlOf(p, 'turret') + lvlOf(p, 'shieldDome');
+        const wantDef = (hud.threat && hud.threat.has(p.id)) || def * 2 < eco - 3;
+        const a = wantDef ? defChoice(p) : ecoChoice(p);
+        const b = wantDef ? ecoChoice(p) : defChoice(p);
+        const rich = res().metal > 1500 && res().crystal > 800;
+        const y = p.home || rich ? yardChoice(p) : null;   // when rich, captured worlds get their own shipyard
+        // grow the shipyard with time so the fleet gets interceptors, cruisers, destroyers (not fighters forever)
+        const wantYard = w.t < 150 ? 1 : w.t < 360 ? 2 : w.t < 660 ? 3 : 4;
+        const yu = shipyardLevel(p) > 0 && shipyardLevel(p) < wantYard ? bestUpgrade(p, ['shipyard']) : null;
+        const c = [y, yu, a, b].find((x) => x && x.ok);
+        if (c) orderBuild(w, p.id, c.slot, c.b);
+      }
+      // keep the shipyard busy (deeper queue when resources pile up)
+      const qMax = res().metal > 1200 ? ECON.maxQueue - 1 : 3;
+      if (shipyardLevel(p) > 0 && p.queue.filter((q) => q.kind === 'ship').length < qMax) {
+        const sc = shipChoice(p);
+        if (sc && sc.ok) orderShip(w, p.id, sc.ship, 1);
+      }
+    }
+    hud.sig.right = null;
+  }
+
   /* ---------- the advisor ---------- */
   function suggest() {
     const w = W(), mine = owned(), ships = myShips();
@@ -328,13 +383,19 @@ export function createSimple(hud, H) {
     const obj = (w.objectives || []).find((o) => o.state === 'active' && o.planetId != null && w.planets[o.planetId] && w.planets[o.planetId].owner !== 0);
     const ft = w.firstTargetId != null ? w.planets[w.firstTargetId] : null;
     let tgt = obj ? w.planets[obj.planetId] : ft && ft.owner !== 0 ? ft : null;
-    if (!tgt) {
-      let bd = Infinity;
-      for (const p of w.planets) {
-        if (p.owner === 0) continue;
-        const d = (p.pos.x - home.pos.x) ** 2 + (p.pos.z - home.pos.z) ** 2 + (p.owner >= 0 ? 4e5 : 0);   // independents first
-        if (d < bd) { bd = d; tgt = p; }
+    if (!tgt || (ships.length && chance(tgt) !== 'good')) {
+      // the most takeable of the 4 nearest non-owned worlds (independents first); keeps the pace up
+      const near = w.planets.filter((p) => p.owner !== 0)
+        .map((p) => ({ p, d: Math.hypot(p.pos.x - home.pos.x, p.pos.z - home.pos.z) + (p.owner >= 0 ? 250 : 0) }))
+        .sort((a, b) => a.d - b.d).slice(0, 4);
+      const rank = { good: 0, even: 1, low: 2 };
+      let best = null;
+      for (const n of near) {
+        const c = ships.length ? chance(n.p) : 'low';
+        const k = rank[c] * 10000 + n.d;
+        if (!best || k < best.k) best = { p: n.p, k };
       }
+      if (best && (!tgt || best.k < 10000 * (rank[chance(tgt)] ?? 2))) tgt = best.p;
     }
     if (tgt && ships.length) {
       const attacking = (s) => s.order && s.order.type === 'attackPlanet' && w.planets[s.order.planetId] && w.planets[s.order.planetId].owner !== 0;
@@ -345,11 +406,19 @@ export function createSimple(hud, H) {
         if (P) return { key: `go${P.id}`, txt: t('simple.adv.going', { name: P.name }), btn: t('simple.adv.see'), run: () => watchFleet(P), passive: true, also: true };
       }
       const c = chance(tgt);
-      if (c === 'good' || (c === 'even' && ships.length >= 6)) {
-        return { key: `atk${tgt.id}`, txt: t('simple.adv.attack', { name: tgt.name, c: chanceTxt(c) }), btn: t('simple.adv.attackBtn'), run: () => { doAttack(tgt); } };
+      if (c === 'good' || (c === 'even' && ships.length >= 8)) {
+        return { key: `atk${tgt.id}`, txt: t('simple.adv.attack', { name: tgt.name, c: t(`simple.chs.${c}`) }), btn: t('simple.adv.attackBtn'), run: () => { doAttack(tgt); } };
       }
     }
-    // 3. economy / fleet, whichever is affordable (alternate: economy while income is small)
+    // 3. with automatic management on, the planets handle economy and ships: show the fleet build-up instead
+    if (S.auto) {
+      if (tgt) {
+        const c = ships.length ? chance(tgt) : 'low';
+        return { key: `prep${tgt.id}`, txt: t('simple.adv.prep', { n: ships.length, name: tgt.name, c: t(`simple.chs.${c || 'low'}`) }), btn: t('simple.adv.target'), run: () => focus(tgt, 6), passive: true };
+      }
+      return { key: 'wait', txt: t('simple.adv.wait'), btn: '', run: null, passive: true };
+    }
+    // 4. economy / fleet, whichever is affordable (alternate: economy while income is small)
     const inc = w.factions[0].income || {};
     let eco = null, ship = null, yard = null;
     for (const p of mine) {
@@ -391,7 +460,15 @@ export function createSimple(hud, H) {
     if (!S.unlocked && (owned().length >= 2 || w.t > 360)) {
       S.unlocked = true;
       document.body.classList.add('pw-unlocked');
-      if (w.t > 5) hud.toast(t('simple.unlock'), 'good', 5);
+      if (w.t > 5) S.unlockMsgT = 4.5;   // after the capture banner
+    }
+    if (S.auto && !(hud.tuto && hud.tuto.active)) {
+      S.autoT -= dt;
+      if (S.autoT <= 0) { S.autoT = 1.5; autoTick(); }
+    }
+    if (S.unlockMsgT > 0) {
+      S.unlockMsgT -= dt;
+      if (S.unlockMsgT <= 0) { if (hud.cine && hud.cine.cur) S.unlockMsgT = 0.5; else hud.toast(t('simple.unlock'), 'good', 5); }
     }
     S.advT -= dt;
     if (S.advT > 0) return;
@@ -403,6 +480,12 @@ export function createSimple(hud, H) {
   function act(a, arg) {
     const w = W();
     if (!w) return;
+    if (a === 'auto') {
+      S.auto = !S.auto; writeAuto(S.auto); paintAuto();
+      hud.toast(t(S.auto ? 'simple.autoOn' : 'simple.autoOff'), 'info', 3.5);
+      S.advT = 0; S.advSig = '';
+      return;
+    }
     if (a === 'adv') {
       const s = S.adv;
       if (s && s.run) { s.run(); S.advT = 0; S.advSig = ''; }
@@ -425,6 +508,8 @@ export function createSimple(hud, H) {
     reset() { S.unlocked = false; S.adv = null; S.advSig = ''; document.body.classList.remove('pw-unlocked'); adv.hidden = true; },
     renderSheet,
     update,
+    paintAuto,
+    get auto() { return S.auto; },
     act,
     chance,
   };

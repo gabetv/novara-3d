@@ -2,7 +2,7 @@
 // Targeting (spatial hash), firing with cooldowns, shields then hull, planet turrets and domes,
 // shield regen, turret repair, capture, faction elimination and world outcome.
 // Imports only config/data: world.js imports the other sim modules, so helpers are kept local (no cycle).
-import { COMBAT } from '../config.js';
+import { COMBAT, dominationNeed } from '../config.js';
 import { SHIPS } from '../data.js';
 import { addStrings, t as tx } from '../core/i18n.js';
 
@@ -370,6 +370,12 @@ function updateOutcome(w) {
   }
   if (w.outcome) return;
   if (factionPlanets[0] === 0) { w.outcome = { winner: -1, t: w.t }; return; }
+  // pace pass: a match ends on domination (default 2/3 of the planets), not only on total annihilation
+  const need = dominationNeed(w.planets.length);
+  if (factionPlanets[0] >= need) { w.outcome = { winner: 0, t: w.t, domination: true }; return; }
+  for (const f of w.factions) {
+    if (f.id !== 0 && f.alive && factionPlanets[f.id] >= need) { w.outcome = { winner: f.id, t: w.t, domination: true }; return; }
+  }
   let aiAlive = false;
   for (const f of w.factions) if (f.id !== 0 && f.alive) { aiAlive = true; break; }
   if (!aiAlive) w.outcome = { winner: 0, t: w.t };

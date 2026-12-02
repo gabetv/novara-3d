@@ -79,3 +79,19 @@ Retour joueur : « on perd le wow, c'est dézoomé, certaines couleurs saturées
   caméra placée côté soleil (lumière dans le dos, plus de contre-jour qui blanchissait la cible).
 - Couleurs : orbites qui s'effacent en zoomant (opacité 0,12 près → 1 en vue système), géantes gazeuses moins contrastées
   et moins saturées (36 %), repère d'objectif masqué pendant la caméra d'action, carte objectif plus fine sur téléphone.
+
+## Rythme, moments forts, appli installable (2026-12-02)
+- Victoire par domination : 2/3 des planètes (`SIM.domination`, 8 sur 12) ; une IA qui y arrive gagne. Compteur « 2/8 » dans la barre.
+- Gestion auto (bouton « Auto », activé par défaut en mode simple, `novara.auto`) : chaque planète construit selon la
+  ressource la plus rare (ratio visé métal 4 : cristal 2 : deutérium 1), défend si menacée, le chantier monte de niveau
+  avec le temps, file de vaisseaux entretenue ; chantiers sur les mondes capturés quand on est riche. Le bandeau
+  n'indique plus alors que les attaques (cible la plus prenable parmi les 4 plus proches).
+- Mesure (4 graines, en ne touchant que le bandeau) : avant = 2 à 3 planètes en 20 min dans le pire cas ;
+  après = victoire en 15,6 à 17,5 min, 3 planètes dès ~1,5 min. Les deux mondes indépendants suivants n'ont plus
+  qu'une tourelle niv. 1 (difficulté progressive).
+- Moments forts : capture = ralenti + caméra qui plonge côté soleil + vibration ; croiseur détruit près de la caméra =
+  secousse + court ralenti ; planète attaquée = pulsation rouge aux bords ; messages en double supprimés, un seul message
+  à la fois sur téléphone, messages masqués pendant les bannières.
+- Appli : manifest.webmanifest (plein écran, paysage), icônes générées (`node tools/make-icons.mjs`), sw.js (réseau
+  d'abord, cache hors-ligne ; jamais sur le serveur local sauf ?sw=1), bouton « Installer l'appli » (Android/ordinateur)
+  ou consigne Partager → écran d'accueil (iPhone). FPS affichables depuis l'aide (?).

@@ -40,6 +40,11 @@ import { createPerf, runBenchmark } from './perf.js';
     }, true);
   }
 }
+// installable app (manifest.webmanifest + sw.js): offline play once opened; on GitHub Pages / https only
+// (never on the local dev server, where a cache would hide edits) unless ?sw=1
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || new URLSearchParams(location.search).get('sw') === '1')) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch((e) => console.warn('[sw]', e)); });
+}
 const PORTRAIT = typeof matchMedia === 'function' ? matchMedia('(orientation: portrait)') : null;
 const portraitLocked = () => document.body.classList.contains('mobile') && PORTRAIT && PORTRAIT.matches;
 // URL switches for A/B performance checks: ?shadows=0 (no ship sun shadows), ?ao=0 (no baked ship AO)

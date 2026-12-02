@@ -140,6 +140,20 @@ export function createWorld({ seed = (Math.random() * 2 ** 31) >>> 0, difficulty
       // an undefended outpost: no turrets (the 4 starting fighters lose to even one), a mine worth taking
       first.slots = first.slots.map((sl) => (sl.b === 'turret' ? { b: null, lvl: 0 } : sl));
       if (!first.slots.some((sl) => sl.b)) first.slots[0] = { b: 'metalMine', lvl: 2 };
+      // progressive difficulty: the next two independents nearest the player keep a single level-1 turret
+      // (the second and third captures come in a few minutes instead of ten)
+      let k = 0;
+      for (const p of neutrals) {
+        if (p === first || aiFirst.has(p.id)) continue;
+        let kept = false;
+        p.slots = p.slots.map((sl) => {
+          if (sl.b !== 'turret') return sl;
+          if (kept) return { b: null, lvl: 0 };
+          kept = true;
+          return { b: 'turret', lvl: 1 };
+        });
+        if (++k >= 2) break;
+      }
     }
   }
   w.planets.forEach((p) => refreshDefense(w, p, true));

@@ -507,13 +507,13 @@ void main(){
   float s = 0.5 + 0.5 * sin(band * 3.1416);
   float t = smoothstep(0.15, 0.85, s);
   vec3 col = mix(uD, uM, t);
-  col = mix(col, uL, smoothstep(0.8, 1.0, s) * 0.45);
+  col = mix(col, uL, smoothstep(0.8, 1.0, s) * 0.3);
   float turb = fb(q * 7.0 + vec3(uSeed * 2.0, uTime * 0.03, 0.0));
   col *= 0.9 + 0.2 * turb;
   vec3 n = normalize(vN);
   float nd = dot(n, normalize(uSun));
   float lit = 0.34 + 0.95 * smoothstep(-0.3, 0.85, nd);
-  col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 0.36) * 0.8;   // readability: less candy, no neon
+  col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 0.26) * 0.8;   // readability: less candy, no neon
   gl_FragColor = vec4(col * lit, 1.0);
 }`;
 /* city lights: additive dots, visible only where the surface faces away from the sun (smooth terminator) */

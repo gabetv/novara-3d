@@ -44,7 +44,10 @@ export const SIM = {
   dt: 1 / 30,            // fixed simulation step (s)
   maxStepsPerFrame: 8,
   speeds: [0, 1, 2, 4],  // pause, x1, x2, x4
+  domination: 2 / 3,     // pace pass: owning this share of the planets wins (an AI reaching it beats you); 0 = off
 };
+/** planets needed for a domination victory (shared by sim/combat.js and the HUD counter) */
+export const dominationNeed = (n) => (SIM.domination > 0 ? Math.ceil(n * SIM.domination) : Infinity);
 
 export const MAP = {
   sunRadius: 46,

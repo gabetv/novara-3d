@@ -7,7 +7,7 @@ import { shipPower } from '../sim/combat.js';
 import { bus, fmt } from '../core/util.js';
 import { t, getLang, setLang, addStrings, LANGS } from '../core/i18n.js';
 import { BUILDINGS, SHIPS, SHIP_IDS, PLANET_TYPES, NEUTRAL } from '../data.js';
-import { FEATURES, MAP, ECON } from '../config.js';
+import { FEATURES, MAP, ECON, dominationNeed } from '../config.js';
 import * as controlsMod from './controls.js';
 import { POWERS, SHIP_ABILITIES, usePower, useShipAbility, powerState, abilityState } from '../sim/abilities.js';
 import { resolveChoice } from '../sim/events.js';
@@ -74,6 +74,9 @@ const FR_STRINGS = {
   'hud.victoryBanner': 'VICTOIRE',
   'hud.defeatBanner': 'DÉFAITE',
   'hud.victorySub': 'Les empires rivaux sont anéantis. Le système vous appartient.',
+  'hud.victoryDom': 'Vous contrôlez les deux tiers du système. Les empires rivaux capitulent.',
+  'hud.defeatDom': 'Un empire rival contrôle les deux tiers du système. Vous devez vous retirer.',
+  'hud.planetsGoal': 'Planètes pour gagner : {n} sur {need}',
   'hud.defeatSub': "Vous n'avez plus aucune planète. La flotte se disperse.",
   'hud.victoryBannerSub': 'Le système vous appartient',
   'hud.defeatBannerSub': 'Plus aucune planète',
@@ -159,6 +162,10 @@ const FR_STRINGS = {
   'hud.tkeys2': '<kbd>Glisser</kbd> caméra · <kbd>Pincer</kbd> zoom · <kbd>2 doigts</kbd> rotation',
   'hud.rotate': 'Astuce : tournez l’écran à l’horizontale pour mieux jouer',
   'hud.rotTitle': 'Tournez votre téléphone',
+  'hud.install': 'Installer l’appli',
+  'hud.installIos': 'Pour jouer en plein écran : bouton Partager, puis « Sur l’écran d’accueil »',
+  'hud.installed': 'NOVARA est installé : lancez-le depuis votre écran d’accueil',
+  'hud.fps': 'Afficher les images par seconde (FPS)',
   'hud.fold': 'Replier / déplier',
   'hud.ev.later': 'Réduire (décider plus tard)',
   'hud.subSkip': 'Toucher pour passer',
@@ -288,6 +295,9 @@ const EN_STRINGS = {
   'hud.victoryBanner': 'VICTORY',
   'hud.defeatBanner': 'DEFEAT',
   'hud.victorySub': 'The rival empires are annihilated. The system is yours.',
+  'hud.victoryDom': 'You control two thirds of the system. The rival empires surrender.',
+  'hud.defeatDom': 'A rival empire controls two thirds of the system. You must withdraw.',
+  'hud.planetsGoal': 'Planets to win: {n} of {need}',
   'hud.defeatSub': 'You have no planets left. The fleet scatters.',
   'hud.victoryBannerSub': 'The system is yours',
   'hud.defeatBannerSub': 'No planets left',
@@ -373,6 +383,10 @@ const EN_STRINGS = {
   'hud.tkeys2': '<kbd>Drag</kbd> camera · <kbd>Pinch</kbd> zoom · <kbd>2 fingers</kbd> rotate',
   'hud.rotate': 'Tip: turn your screen sideways to play better',
   'hud.rotTitle': 'Turn your phone',
+  'hud.install': 'Install the app',
+  'hud.installIos': 'To play full screen: Share button, then “Add to Home Screen”',
+  'hud.installed': 'NOVARA is installed: launch it from your home screen',
+  'hud.fps': 'Show frames per second (FPS)',
   'hud.fold': 'Fold / unfold',
   'hud.ev.later': 'Minimise (decide later)',
   'hud.subSkip': 'Tap to skip',
@@ -624,11 +638,13 @@ class Hud {
     this.bind();
     this.details = null;   // simple mode: planet id whose full panel was asked for ("Details")
     this.simple = createSimple(this, { icon, esc, costHtml, fmt, ownerName });
+    this.simple.paintAuto();
     if (this.k.simpleChk) {
       this.k.simpleChk.checked = this.simple.on;
       this.k.simpleChk.addEventListener('change', (e) => this.simple.set(!!e.target.checked));
     }
     this.tuto = FEATURES.tutorial ? createTutorial(this) : null;
+    this.initInstall();
   }
 
   /* ---------- DOM skeleton ---------- */
@@ -647,8 +663,9 @@ class Hud {
             <button data-speed="2" data-i18n-title="hud.speed2">×2</button>
             <button data-speed="4" data-i18n-title="hud.speed4">×4</button>
           </div>
-          <div class="planet-count"><span data-i18n="hud.planets"></span> <b data-k="planets">0/0</b></div>
+          <div class="planet-count">${icon('flame')}<span data-i18n="hud.planets"></span> <b data-k="planets">0/0</b></div>
           <div class="top-btns">
+            <button class="ghost auto-btn" data-sact="auto" data-i18n-title="simple.autoTitle"><span data-i18n="simple.auto"></span></button>
             <div class="snd" data-k="snd" hidden>
               <button class="ghost" data-act="mute" data-i18n-title="hud.sound">${icon('vol')}</button>
               <input type="range" min="0" max="100" step="1" data-k="sndRange" data-i18n-aria="hud.volume" data-i18n-title="hud.volume">
@@ -744,6 +761,10 @@ class Hud {
           <div class="diff menu-lang" data-k="langs" role="group" data-i18n-aria="hud.language">${LANGS.map((l) => `<button data-lang="${esc(l.id)}" aria-pressed="false">${esc(l.label)}</button>`).join('')}</div>
           <label class="menu-voice"><input type="checkbox" data-k="voice"><span data-i18n="hud.voice"></span></label>
           <label class="menu-voice menu-simple"><input type="checkbox" data-k="simpleChk"><span data-i18n="simple.menu"></span></label>
+          <div class="menu-install" data-k="installRow" hidden>
+            <button class="btn-ghost" data-act="install" data-k="installBtn" data-i18n="hud.install"></button>
+            <span class="menu-install-hint" data-k="installHint"></span>
+          </div>
           <ul class="menu-keys">
             <li data-i18n-html="hud.keys1"></li>
             <li data-i18n-html="hud.keys2"></li>
@@ -932,15 +953,18 @@ class Hud {
     this.bannerEvents(events, play);
     let texts = '';
     for (const ev of events) if (ev.type === 'notify' && ev.factionId === 0) texts += `${ev.text}\n`;
+    // objectives done / failed get a big banner: skip their duplicate toast
+    const objTexts = events.filter((e) => e.type === 'objective' && (e.phase === 'done' || e.phase === 'failed') && e.text).map((e) => String(e.text));
     for (const ev of events) {
       if (ev.type === 'domeHit' || ev.type === 'turretDown') {
         this.attackedAt[ev.planetId] = w.t;
       } else if (!play) {
         continue;
       } else if (ev.type === 'notify') {
-        if (ev.factionId === 0) this.toast(ev.text, ev.kind || 'info');
+        if (ev.factionId === 0 && !objTexts.some((x) => String(ev.text || '').includes(x))) this.toast(ev.text, ev.kind || 'info');
       } else if (ev.type === 'captured') {
         const p = w.planets[ev.planetId];
+        if (p && ev.owner === 0) this.captureCine(p);
         if (!p || texts.includes(p.name)) continue;
         if (ev.owner === 0) this.toast(t('hud.toast.captured', { name: p.name }), 'good');
         else if (ev.prev === 0) this.toast(t('hud.toast.lost', { name: p.name }), 'bad');
@@ -954,6 +978,38 @@ class Hud {
         this.say(ev);
       }
     }
+  }
+
+  /** Install button (Android/desktop Chrome: beforeinstallprompt) or a Share-menu hint (iPhone/iPad Safari). */
+  initInstall() {
+    const row = this.k.installRow, btn = this.k.installBtn, hint = this.k.installHint;
+    if (!row) return;
+    const standalone = (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) || navigator.standalone === true;
+    if (standalone) return;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      this.installEv = e;
+      row.hidden = false; btn.hidden = false; hint.textContent = '';
+    });
+    window.addEventListener('appinstalled', () => { row.hidden = true; this.toast(t('hud.installed'), 'good', 5); });
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (ios && location.protocol === 'https:') { row.hidden = false; btn.hidden = true; hint.setAttribute('data-i18n', 'hud.installIos'); hint.textContent = t('hud.installIos'); }
+  }
+
+  /** wow pass: a capture is a moment — slow beat, the camera swings low around the planet in your colour */
+  captureCine(p) {
+    const c = this.controls;
+    if (!c || !c.flyTo || (this.tuto && this.tuto.active) || this.world.outcome) return;
+    const now = performance.now();
+    if (now - (this.lastCapCine || 0) < 8000) return;   // back-to-back captures: one cinematic is enough
+    this.lastCapCine = now;
+    const st = this.camState();
+    // end on the sun side (lit 3/4 view, never into the glare), swinging in from wherever the camera is
+    const sunSide = Math.atan2(p.pos.z, p.pos.x) + Math.PI - 0.6;
+    void st;
+    bus.emit('fx:slowmo', { scale: 0.45, duration: 1.1 });
+    if (navigator.vibrate) { try { navigator.vibrate([20, 40, 30]); } catch (_) { /* ignore */ } }
+    c.flyTo(p.pos, p.radius * 4.6, sunSide, 0.5, 2.6);
   }
 
   showMenu() {
@@ -997,7 +1053,7 @@ class Hud {
     const win = !!o && o.winner === 0;
     this.k.ocTitle.textContent = t(win ? 'hud.victory' : 'hud.defeat');
     this.k.ocTitle.className = `oc-title ${win ? 'win' : 'lose'}`;
-    this.k.ocSub.textContent = t(win ? 'hud.victorySub' : 'hud.defeatSub');
+    this.k.ocSub.textContent = t(o && o.domination ? (win ? 'hud.victoryDom' : 'hud.defeatDom') : (win ? 'hud.victorySub' : 'hud.defeatSub'));
     const end = o && o.ending;
     this.k.ocEnd.hidden = !end;
     this.k.ocNext.hidden = !end;
@@ -1098,7 +1154,8 @@ class Hud {
   buildHelp() {
     const tips = `<div class="help-sec">${esc(t('hud.tips.title'))}</div><ul class="help-tips">${[1, 2, 3, 4, 5].map((i) => `<li>${esc(t(`hud.tips.${i}`))}</li>`).join('')}</ul><div class="help-sec">${esc(t('hud.helpTitle'))}</div>`;
     const replay = this.tuto && this.screen === 'play' ? `<button class="btn-primary tuto-replay" data-act="tuto">${esc(t('tuto.replay'))}</button>` : '';
-    this.k.helpList.innerHTML = replay + tips + helpRows()
+    const fps = `<button class="btn-ghost fps-btn" data-act="fps">${esc(t('hud.fps'))}</button>`;
+    this.k.helpList.innerHTML = replay + fps + tips + helpRows()
       .map((r) => `<div class="help-row">${r.k ? `<kbd>${esc(r.k)}</kbd>` : '<span></span>'}<span>${esc(r.d)}</span></div>`)
       .join('');
     this.helpBuilt = true;
@@ -1144,7 +1201,8 @@ class Hud {
     const item = { el, ttl };
     el.addEventListener('click', () => { item.ttl = Math.min(item.ttl, 0.3); });
     this.toasts.push(item);
-    while (this.toasts.length > 2) this.toasts.shift().el.remove();   // lead: 4 stacked toasts covered the centre banner
+    const maxT = document.body.classList.contains('mobile') ? 1 : 2;
+    while (this.toasts.length > maxT) this.toasts.shift().el.remove();   // lead: 4 stacked toasts covered the centre banner
   }
 
   clearToasts() {
@@ -1205,6 +1263,14 @@ class Hud {
         break;
       case 'ability': this.useAbility(); break;
       case 'tuto-next': if (this.tuto) this.tuto.next(); break;
+      case 'install':
+        if (this.installEv) {
+          const ev = this.installEv; this.installEv = null;
+          ev.prompt();
+          if (ev.userChoice) ev.userChoice.then((r) => { if (r && r.outcome === 'accepted') this.k.installRow.hidden = true; }).catch(() => {});
+        }
+        break;
+      case 'fps': if (window.NV3 && window.NV3.perf) window.NV3.perf.toggleOverlay(); break;
       case 'tuto-skip': if (this.tuto) this.tuto.skip(); break;
       case 'tuto': if (this.tuto && this.screen === 'play') { this.k.help.hidden = true; this.tuto.start(); } break;
       case 'ev-min': if (this.k.event) this.k.event.classList.toggle('min'); break;
@@ -1699,6 +1765,7 @@ class Hud {
   nextCine() {
     const c = this.cine;
     c.cur = c.q.length ? c.q.shift() : null;
+    this.root.classList.toggle('cine-on', !!c.cur);   // toasts wait while a big banner is on screen
     if (!c.cur) { c.phase = ''; this.k.cineBox.hidden = true; return; }
     c.t = 0;
     c.phase = 'in';
@@ -1731,6 +1798,7 @@ class Hud {
     this.cine.cur = null;
     this.cine.phase = '';
     this.k.cineBox.hidden = true;
+    this.root.classList.remove('cine-on');
   }
 
   bannerEvents(events, play) {
@@ -1996,7 +2064,10 @@ class Hud {
     setText(this.k.clock, fmt.time(w.t));
     let owned = 0;
     for (const p of w.planets) if (p.owner === 0) owned++;
-    setText(this.k.planets, `${owned}/${w.planets.length}`);
+    const need = dominationNeed(w.planets.length);
+    setText(this.k.planets, Number.isFinite(need) ? `${owned}/${need}` : `${owned}/${w.planets.length}`);
+    const pc = this.k.planets.parentElement;
+    if (pc && Number.isFinite(need)) pc.title = t('hud.planetsGoal', { n: owned, need });
     for (const b of this.speedBtns) b.classList.toggle('on', +b.dataset.speed === w.speed);
   }
 
@@ -2011,6 +2082,7 @@ class Hud {
       }
     }
     this.threat = thr;
+    this.root.classList.toggle('danger', thr.size > 0);   // wow pass: red pulse at the screen edges while attacked
     const el = this.k.alert;
     if (!thr.size) { el.hidden = true; return; }
     const ids = [...thr];
