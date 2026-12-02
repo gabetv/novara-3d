@@ -328,7 +328,8 @@ export const OBJECTIVE_KINDS = [
     id: 'capture', main: true, bonus: false, weight: 2,
     make(w, r, first) {
       // first objective (start pass): the nearest independent world, so a new player knows where to go
-      const indep = first ? w.planets.filter((p) => p.owner < 0) : [];
+      const ft = first && w.firstTargetId != null ? w.planets[w.firstTargetId] : null;
+      const indep = ft && ft.owner < 0 ? [ft] : first ? w.planets.filter((p) => p.owner < 0) : [];
       const cands = indep.length ? indep : w.planets.filter((p) => p.owner !== 0);
       if (!cands.length) return null;
       const home = homeOf(w);

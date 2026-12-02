@@ -39,6 +39,18 @@ addStrings({
     'tuto.power.x': 'Ils se rechargent avec l’énergie (barre violette). Touchez-en un, puis visez dans l’espace.',
     'tuto.map.t': 'C’est parti',
     'tuto.map.x': 'La carte montre tout le système ; touchez-la pour y aller. Vos objectifs apparaissent en haut à gauche. Le bouton ? rouvre l’aide et ce tutoriel.',
+    'tuto.swelcome.t': 'Bienvenue, commandant',
+    'tuto.swelcome.x': 'Votre but : capturer les planètes du système. C’est simple : touchez une planète, puis un gros bouton. La partie attend pendant ce tutoriel.',
+    'tuto.sship.t': 'Produire un vaisseau',
+    'tuto.sship.x': 'Touchez « Flotte » : votre chantier fabrique un vaisseau.',
+    'tuto.seco.t': 'Plus de ressources',
+    'tuto.seco.x': 'Touchez « Économie » : une mine de plus, c’est plus de ressources, donc plus de vaisseaux.',
+    'tuto.starget.t': 'Votre première cible',
+    'tuto.starget.x': 'Touchez {name}, entourée : un avant-poste indépendant sans défense, facile à prendre.',
+    'tuto.sattack.t': 'Attaquer',
+    'tuto.sattack.x': 'Touchez « Attaquer avec toute la flotte ». Vos vaisseaux y vont et restent en orbite jusqu’à la capture.',
+    'tuto.sadv.t': 'Toujours savoir quoi faire',
+    'tuto.sadv.x': 'Ce bandeau propose la prochaine action. Un toucher sur son bouton suffit. Le bouton ? rouvre ce tutoriel.',
   },
   en: {
     'tuto.skip': 'Skip tutorial',
@@ -71,6 +83,18 @@ addStrings({
     'tuto.power.x': 'They recharge with energy (purple bar). Tap one, then aim in space.',
     'tuto.map.t': 'Off you go',
     'tuto.map.x': 'The map shows the whole system; tap it to jump there. Your objectives appear top left. The ? button reopens help and this tutorial.',
+    'tuto.swelcome.t': 'Welcome, commander',
+    'tuto.swelcome.x': 'Your goal: capture the planets of the system. It is simple: tap a planet, then a big button. The game waits during this tutorial.',
+    'tuto.sship.t': 'Make a ship',
+    'tuto.sship.x': 'Tap “Fleet”: your shipyard builds a ship.',
+    'tuto.seco.t': 'More resources',
+    'tuto.seco.x': 'Tap “Economy”: one more mine means more resources, so more ships.',
+    'tuto.starget.t': 'Your first target',
+    'tuto.starget.x': 'Tap {name}, circled: an undefended independent outpost, easy to take.',
+    'tuto.sattack.t': 'Attack',
+    'tuto.sattack.x': 'Tap “Attack with the whole fleet”. Your ships fly there and stay in orbit until it is captured.',
+    'tuto.sadv.t': 'Always know what to do',
+    'tuto.sadv.x': 'This bar suggests the next move. One tap on its button does it. The ? button reopens this tutorial.',
   },
 });
 
@@ -102,6 +126,8 @@ export function createTutorial(hud) {
   const captureTarget = () => {
     const w = W(), h = home();
     if (!w || !h) return null;
+    const ft = w.firstTargetId != null ? w.planets[w.firstTargetId] : null;
+    if (ft && ft.owner !== 0) return ft;
     let best = null, bd = Infinity;
     for (const p of w.planets) {
       if (p.owner >= 0) continue;
@@ -119,7 +145,49 @@ export function createTutorial(hud) {
   const visible = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? el : null; };
 
   // ---- steps: text, target() → {el} | {planet} | null, done() → bool (null = needs the Next button)
-  const STEPS = [
+  const shipsOrdered = () => {
+    for (const s of W().ships) if (s.owner === 0 && !s.dead && s.order && s.order.type !== 'idle' && s.order.type !== 'stop') return true;
+    return false;
+  };
+  const sheetOpenOnHome = () => { const p = hud.selPlanet(); return !!p && p.owner === 0; };
+  // simple mode: the sheet's big buttons do everything
+  const SIMPLE = [
+    { id: 'swelcome', next: 'tuto.go' },
+    {
+      id: 'home', mob: true,
+      enter: () => { const h = home(); if (h && hud.controls) hud.controls.focus(h.pos, h.radius * 8, false); },
+      target: () => ({ planet: home() }),
+      done: sheetOpenOnHome,
+    },
+    {
+      id: 'sship',
+      target: () => (sheetOpenOnHome() ? { el: visible(q('.simple-sheet [data-sact="ship"]')) || visible(q('.simple-sheet [data-sact="yard"]')), avoid: ['.hud-right'] } : { planet: home() }),
+      done: () => queueKinds().s > S.base.s || queueKinds().b > S.base.b,
+    },
+    {
+      id: 'seco',
+      target: () => (sheetOpenOnHome() ? { el: visible(q('.simple-sheet [data-sact="eco"]')), avoid: ['.hud-right'] } : { planet: home() }),
+      done: () => queueKinds().b > S.base.b || hud.slotLevels(W()) > S.base.lv,
+    },
+    {
+      id: 'starget',
+      enter: () => {
+        const w = W();
+        if (w.selection.planetId != null) { w.selection.planetId = null; bus.emit('selection', w.selection); }   // close the home sheet
+        const c = captureTarget(); if (c && hud.controls) hud.controls.focus(c.pos, Math.max(140, c.radius * 11), false);
+      },
+      vars: () => ({ name: (captureTarget() || {}).name || '' }),
+      target: () => ({ planet: captureTarget() }),
+      done: () => { const p = hud.selPlanet(), c = captureTarget(); return !!p && !!c && p.id === c.id; },
+    },
+    {
+      id: 'sattack',
+      target: () => (hud.selPlanet() ? { el: visible(q('.simple-sheet [data-sact="attack"]')), avoid: ['.hud-right'] } : { planet: captureTarget() }),
+      done: shipsOrdered,
+    },
+    { id: 'sadv', next: 'tuto.play', target: () => ({ el: visible(q('.advisor .adv-card')) }) },
+  ];
+  const FULL = [
     { id: 'welcome', next: 'tuto.go' },
     { id: 'res', target: () => ({ el: q('.res-bar') }) },
     {
@@ -174,6 +242,7 @@ export function createTutorial(hud) {
     { id: 'power', target: () => ({ el: visible(q('.pw-card')) }) },
     { id: 'map', next: 'tuto.play', target: () => ({ el: visible(q('.hud-minimap canvas')) }) },
   ];
+  let STEPS = FULL;
 
   function snapshot() {
     const w = W(), k = queueKinds();
@@ -185,6 +254,7 @@ export function createTutorial(hud) {
     S.sig = '';
     snapshot();
     const st = STEPS[i];
+    document.body.dataset.tutoStep = st ? st.id : '';
     if (st && st.enter) { try { st.enter(); } catch (e) { console.error('[tuto]', e); } }
     paint();
   }
@@ -211,6 +281,7 @@ export function createTutorial(hud) {
     const w = W();
     if (!w || hud.screen !== 'play') return false;
     if (!force && readDone()) return false;
+    STEPS = document.body.classList.contains('simple') ? SIMPLE : FULL;
     S.active = true;
     S.prevSpeed = w.speed > 0 ? w.speed : 1;
     hud.api.setSpeed(0);

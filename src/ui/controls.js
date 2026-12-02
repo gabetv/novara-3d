@@ -1025,7 +1025,7 @@ export function createControls(ctx, world, views) {
     followPlanet = null; followId = null;
   }
   function onTouchTap(x, y) {
-    const ids = mineSelectedIds();
+    const ids = document.body.classList.contains('simple') ? [] : mineSelectedIds();   // simple mode: a tap always opens the planet sheet
     if (ids.length) {
       const hit = pickAt(x, y);
       // with ships selected, a tap on something hostile is an order (no right click on a phone)

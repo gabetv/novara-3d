@@ -956,3 +956,87 @@ body.mobile .hud-root .hud-event.min { left: 226px; transform: none; max-width: 
 body.mobile .hud-event.min .ph-head > span { max-width: 20px; overflow: hidden; white-space: nowrap; }
 body.mobile .hud-event.min .ph-head { gap: 6px; padding-left: 8px; padding-right: 4px; }
 body.mobile .hud-fleet kbd, body.mobile .hud-fleet .ab-key { display: none; }
+
+/* ======================= simple mode (body.simple, default on; ui/simple.js) =======================
+ * Less on screen, one-tap actions: planet sheet with big buttons + a "next move" advisor. */
+body.simple .hud-root .hud-fleet, body.simple .hud-root .hud-left .orb-panel, body.simple .hud-root .kill-feed,
+body.simple .hud-root .hud-alert, body.simple .res-inc, body.simple .res-name, body.simple .planet-count,
+body.simple .clock-box, body.simple .speed button[data-speed="4"], body.simple .fleet-all { display: none !important; }
+body.simple:not(.pw-unlocked) .hud-root .hud-power { display: none !important; }
+body.simple .pw-row { justify-content: center; }
+
+/* advisor: bottom-centre (above the powers dock once it is unlocked) */
+.hud-root .advisor { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 9; pointer-events: none; width: max-content; max-width: min(640px, calc(100vw - 300px)); }
+body.simple.pw-unlocked .hud-root .advisor { bottom: 96px; }
+.adv-card { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; pointer-events: auto; border-color: rgba(255, 214, 102, 0.7); box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5), 0 0 16px rgba(255, 214, 102, 0.2); }
+.adv-lbl { font: 700 11px 'Exo 2', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #ffd666; white-space: nowrap; }
+.adv-txt { font-size: 15.5px; line-height: 1.25; color: #f1f6ff; }
+.adv-go { min-height: 40px; min-width: 96px; padding: 0 16px; white-space: nowrap; }
+.advisor.warn .adv-card { border-color: var(--bad); box-shadow: 0 0 18px rgba(255, 93, 122, 0.45); }
+.advisor.warn .adv-lbl { color: var(--bad); }
+.advisor.passive .adv-card { border-color: var(--hud-edge); box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5); }
+.advisor.passive .adv-lbl { color: var(--dim); }
+.advisor.pop .adv-card { animation: advPop .35s ease; }
+@keyframes advPop { from { transform: translateY(8px); opacity: .3; } to { transform: none; opacity: 1; } }
+.screen-menu .advisor, body.piloting .advisor { display: none !important; }
+body.tuto-on:not([data-tuto-step="sadv"]) .advisor { display: none !important; }
+body.simple .hud-root:has(.hud-event:not([hidden]):not(.min)) .advisor { display: none; }
+
+/* planet sheet */
+.simple-sheet { padding-bottom: 10px; }
+.ss-head .ss-name { font: 700 19px 'Exo 2', sans-serif; letter-spacing: .02em; text-transform: none; color: #fff; }
+.ss-owner { display: flex; align-items: center; gap: 6px; padding: 6px 12px 2px; font-size: 14px; color: var(--dim); }
+.ss-body { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px 0; }
+.sb-row { display: flex; gap: 6px; align-items: stretch; }
+.sbig {
+  flex: 1; display: flex; align-items: center; gap: 10px; text-align: left; min-height: 58px; padding: 8px 12px;
+  border-radius: 8px; border: 1px solid rgba(94, 242, 232, 0.45); background: linear-gradient(180deg, rgba(94, 242, 232, 0.14), rgba(94, 242, 232, 0.04));
+  color: #eaf6ff; cursor: pointer;
+}
+.sbig:hover:not(:disabled) { border-color: var(--cyan); box-shadow: 0 0 14px rgba(94, 242, 232, 0.35); }
+.sbig:active:not(:disabled) { transform: scale(0.985); }
+.sbig.off { opacity: .55; cursor: not-allowed; }
+.sb-ico .ico { width: 26px; height: 26px; color: var(--cyan); }
+.sb-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sb-main b { font: 700 16px 'Exo 2', sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+.sb-main small { font-size: 13.5px; line-height: 1.3; color: #c7d6ee; }
+.sb-why { font-size: 12.5px; color: var(--warn); }
+.sb-x5 { flex: none; width: 54px; border-radius: 8px; border: 1px solid var(--hud-edge); background: rgba(94, 242, 232, 0.05); font-weight: 700; color: #dff9ff; }
+.sb-x5:disabled { opacity: .45; }
+.sbig.attack { justify-content: center; min-height: 54px; background: linear-gradient(180deg, #ffd666, #f0a92e); color: #1a1205; border-color: transparent; }
+.sbig.attack .ico { width: 22px; height: 22px; color: #1a1205; }
+.sbig.attack b { font: 700 16px 'Exo 2', sans-serif; letter-spacing: .03em; }
+.sbig.attack.ch-low { background: linear-gradient(180deg, #ff8a9c, #d94a62); }
+.ss-info { font-size: 14px; line-height: 1.5; color: #d6e4fb; }
+.ss-info .ico { width: 14px; height: 14px; vertical-align: -2px; }
+.ss-info.warn { color: var(--warn); }
+.ss-info.good { color: var(--cyan); font-weight: 700; }
+.ch-good { color: #7dffa8; } .ch-even { color: #ffd666; } .ch-low { color: #ff8a9c; }
+.ss-q { font-size: 13px; color: var(--dim); padding: 2px 2px 0; }
+.ss-q b { color: #dff9ff; }
+.ss-det { display: block; margin: 8px 10px 0 auto; background: none; border: 0; color: var(--dim); text-decoration: underline; font-size: 13px; cursor: pointer; }
+.menu-simple { margin-top: 4px; }
+
+/* mobile simple: advisor bottom, wide; sheet buttons a bit tighter */
+body.mobile .hud-root .advisor { max-width: calc(100vw - 160px); left: calc(50% - 64px); bottom: 6px; }
+body.mobile.simple.pw-unlocked .hud-root .advisor { bottom: 80px; }
+body.mobile .adv-card { padding: 5px 5px 5px 10px; gap: 8px; }
+body.mobile .adv-lbl { display: none; }
+body.mobile .adv-txt { font-size: 13.5px; }
+body.mobile .adv-go { min-height: 40px; min-width: 80px; }
+body.mobile .sbig { min-height: 52px; padding: 6px 10px; }
+body.mobile .sb-main b { font-size: 14.5px; }
+body.mobile .sb-main small { font-size: 12.5px; }
+@media (orientation: landscape) {
+  body.mobile.simple .hud-root .hud-left { max-height: calc(100vh - 120px); }
+}
+/* landscape phone menu: the simple-mode switch gets its own row */
+@media (orientation: landscape) {
+  body.mobile .menu-card > .menu-simple { grid-area: simple; margin-top: 4px; font-size: 13px; }
+  body.mobile .hud-root .hud-menu .menu-card { grid-template-areas:
+      "logo  dsec" "sub diff" "lead ddesc" "lsec story" "lang story" "voice row" "simple row" "keys keys"; }
+}
+@media (orientation: landscape) and (max-height: 340px) {
+  body.mobile .hud-root .hud-menu .menu-card { grid-template-areas:
+      "logo dsec" "sub diff" "lsec ddesc" "lang story" "voice row" "simple row" "keys keys"; }
+}

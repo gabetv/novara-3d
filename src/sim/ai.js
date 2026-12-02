@@ -43,9 +43,12 @@ function gateLevel(t, k) {
   return 1;
 }
 
+const RESERVE_T = 300;   // s: the player's first target (world.js reservedFor) is left alone this long
+const reserved = (w, f, p) => p.reservedFor != null && p.reservedFor !== f.id && w.t < RESERVE_T;
+
 function attackable(w, f, p) {
   if (p.owner === f.id) return false;
-  if (p.owner < 0) return true;
+  if (p.owner < 0) return !reserved(w, f, p);
   const of = w.factions[p.owner];
   if (!of || !of.alive) return false;
   if (of.player && w.t < graceOf(w)) return false;
@@ -254,7 +257,7 @@ function pickTarget(w, f, c) {
   if (t < EARLY_END && home) {
     let best = null, bestD = Infinity;
     for (const p of w.planets) {
-      if (p.owner !== -1) continue;
+      if (p.owner !== -1 || reserved(w, f, p)) continue;
       const d = vdist(home.pos, p.pos);
       if (d < bestD) { bestD = d; best = p; }
     }

@@ -77,13 +77,13 @@ test('objective lifecycle: new, then done with reward', () => {
   const o = w.objectives[0];
   assert.ok(o, 'first objective created around 20 s');
   assert.equal(o.state, 'active');
-  // start pass: the first objective is to capture the nearest independent world (clear target for a new player)
+  // start pass: the first objective is to capture the player's reserved first target (world.firstTargetId):
+  // an undefended independent outpost near home that no AI goes for early
   assert.equal(o.kind, 'capture');
   const target = w.planets[o.planetId];
   assert.ok(target && target.owner < 0, 'first capture target is an independent world');
-  const home = w.planets.find((q) => q.owner === 0 && q.home) || w.planets.find((q) => q.owner === 0);
-  const dist = (q) => Math.hypot(q.pos.x - home.pos.x, q.pos.z - home.pos.z);
-  for (const q of w.planets) if (q.owner < 0) assert.ok(dist(target) <= dist(q) + 1e-6, 'nearest independent world');
+  assert.equal(o.planetId, w.firstTargetId, 'first objective = the reserved first target');
+  assert.equal(target.defense.turretHpMax, 0, 'first target is undefended');
   assert.ok(w.events.some((e) => e.type === 'objective' && e.phase === 'new' && e.id === o.id));
   const metalBefore = w.factions[0].res.metal;
   const energyBefore = w.factions[0].cmd.energy;

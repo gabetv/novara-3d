@@ -13,6 +13,7 @@ import { POWERS, SHIP_ABILITIES, usePower, useShipAbility, powerState, abilitySt
 import { resolveChoice } from '../sim/events.js';
 import { loadProfile, endingsCatalog, resolveStoryChoice } from '../story/story.js';
 import { createTutorial } from './tutorial.js';
+import { createSimple } from './simple.js';
 
 /* ---------- strings (FR is the reference; EN must keep the same placeholders) ---------- */
 const FR_STRINGS = {
@@ -621,6 +622,12 @@ class Hud {
     this.voice = readVoice();
     this.build();
     this.bind();
+    this.details = null;   // simple mode: planet id whose full panel was asked for ("Details")
+    this.simple = createSimple(this, { icon, esc, costHtml, fmt, ownerName });
+    if (this.k.simpleChk) {
+      this.k.simpleChk.checked = this.simple.on;
+      this.k.simpleChk.addEventListener('change', (e) => this.simple.set(!!e.target.checked));
+    }
     this.tuto = FEATURES.tutorial ? createTutorial(this) : null;
   }
 
@@ -736,6 +743,7 @@ class Hud {
           <div class="menu-sec" data-i18n="hud.language"></div>
           <div class="diff menu-lang" data-k="langs" role="group" data-i18n-aria="hud.language">${LANGS.map((l) => `<button data-lang="${esc(l.id)}" aria-pressed="false">${esc(l.label)}</button>`).join('')}</div>
           <label class="menu-voice"><input type="checkbox" data-k="voice"><span data-i18n="hud.voice"></span></label>
+          <label class="menu-voice menu-simple"><input type="checkbox" data-k="simpleChk"><span data-i18n="simple.menu"></span></label>
           <ul class="menu-keys">
             <li data-i18n-html="hud.keys1"></li>
             <li data-i18n-html="hud.keys2"></li>
@@ -879,6 +887,8 @@ class Hud {
     this.k.steps.hidden = true; this.k.steps.classList.remove('fade');
     this.clearEvent(); this.clearKills(); this.clearSubs();
     if (this.tuto) this.tuto.reset();
+    if (this.simple) this.simple.reset();
+    this.details = null;
     // R key: the controls module may call this; the HUD's own R handler dedupes against it (abilityKey).
     if (c) c.onAbilityKey = () => this.abilityKey();
   }
@@ -895,6 +905,7 @@ class Hud {
     this.tickSubs(dt);
     if (!this.world || this.screen !== 'play') return;
     if (this.tuto) this.tuto.update(dt);
+    if (this.simple) this.simple.update(dt);
     this.animateRes(dt);
     this.tickMisc(dt);
     this.tickObjPin();
@@ -1159,6 +1170,7 @@ class Hud {
     if ((el = t2.closest('[data-lang]'))) { setLang(el.dataset.lang); return; }
     if ((el = t2.closest('[data-power]'))) { this.firePower(el.dataset.power); return; }
     if ((el = t2.closest('[data-choice]'))) { this.chooseEvent(+el.dataset.choice); return; }
+    if ((el = t2.closest('[data-sact]'))) { if (this.simple) this.simple.act(el.dataset.sact, el.dataset.arg); return; }
     if ((el = t2.closest('[data-act]'))) { this.onAct(el.dataset.act); return; }
     if ((el = t2.closest('[data-slot]'))) { this.onSlot(el); return; }
     if ((el = t2.closest('[data-buy]'))) { this.onBuy(+el.dataset.buy); return; }
@@ -2044,6 +2056,8 @@ class Hud {
 
   renderRight() {
     const p = this.selPlanet();
+    if (this.details != null && (!p || p.id !== this.details)) this.details = null;
+    if (p && this.simple && this.simple.on && this.details !== p.id) { this.simple.renderSheet(p); return; }
     if (p) this.renderPlanet(p);
     else this.renderNoPlanet();
   }

@@ -119,6 +119,29 @@ export function createWorld({ seed = (Math.random() * 2 ** 31) >>> 0, difficulty
     for (let i = 0; i < turrets && k < p.slots.length; i++) p.slots[k++] = { b: 'turret', lvl: r.int(1, 2) };
     if (k < p.slots.length && r() < 0.7) p.slots[k++] = { b: r.pick(['metalMine', 'crystalMine', 'deutRig']), lvl: r.int(1, 3) };
   });
+  // Beginner-friendly first target (the first objective points at it): the independent world nearest the player
+  // that is NOT an AI's own nearest neutral (their early-game target), left undefended and reserved
+  // for the player for the first minutes (ai.js skips it), so the 4 starting fighters can take it. No rng used here.
+  {
+    const h0 = homes[0];
+    const d2 = (a, b) => (a.pos.x - b.pos.x) ** 2 + (a.pos.z - b.pos.z) ** 2;
+    const aiFirst = new Set();
+    homes.forEach((h, f) => {
+      if (f === 0) return;
+      let best = null, bd = Infinity;
+      for (const p of w.planets) if (p.owner === -1 && d2(p, h) < bd) { bd = d2(p, h); best = p; }
+      if (best) aiFirst.add(best.id);
+    });
+    const neutrals = w.planets.filter((p) => p.owner === -1).sort((a, b) => d2(a, h0) - d2(b, h0));
+    const first = neutrals.find((p) => !aiFirst.has(p.id)) || neutrals[0];
+    if (first) {
+      first.reservedFor = 0;
+      w.firstTargetId = first.id;
+      // an undefended outpost: no turrets (the 4 starting fighters lose to even one), a mine worth taking
+      first.slots = first.slots.map((sl) => (sl.b === 'turret' ? { b: null, lvl: 0 } : sl));
+      if (!first.slots.some((sl) => sl.b)) first.slots[0] = { b: 'metalMine', lvl: 2 };
+    }
+  }
   w.planets.forEach((p) => refreshDefense(w, p, true));
 
   // Starting ships

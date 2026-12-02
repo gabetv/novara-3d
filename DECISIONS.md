@@ -55,3 +55,19 @@ Retour joueur : « menus qui se chevauchent, durs à fermer, boîtes de dialogue
 - Fermeture : décision (événement) réductible en pastille, ordre d'ÆON et objectif repliables, sous-titres d'ÆON passés
   au toucher, toasts fermés au toucher, aide/fins fermées en touchant le fond, Échap ferme la fenêtre du dessus.
 - Mobile : liste de construction en fenêtre à droite, barre de flotte réduite à une bande, cibles de fermeture 38 px.
+
+## Mode simple par défaut (2026-12-02)
+Retour joueur : « compliqué à prendre en main » — trop d'infos, commandes difficiles, on ne sait pas quoi faire.
+- `src/ui/simple.js` (case « Mode simple » au menu, activée par défaut, `novara.simple`) : toucher une planète ouvre
+  une fiche à gros boutons. Sa planète : Économie (mine choisie automatiquement), Flotte (meilleur vaisseau payable, ×5),
+  Défense. Autre planète : « Attaquer avec toute la flotte » + chances en clair (bonnes / serrées / faibles). Plus besoin
+  de sélectionner la flotte. « Détails » ouvre l'ancienne fiche complète.
+- Bandeau « Prochaine action » toujours visible : défendre si attaqué > attaquer si les chances sont bonnes >
+  économie tant que le revenu est faible > produire. Un toucher exécute. En le suivant seul, on capture, on développe, on produit.
+- Interface réduite : pas de barre de flotte, de liste des planètes, de fil des combats, de ×4, de revenus détaillés.
+  Pouvoirs débloqués à la première capture (ou 6 min).
+- Tutoriel simple en 7 étapes (au lieu de 10).
+- Équilibrage : les 4 chasseurs de départ perdaient contre une seule tourelle, et l'IA visait la même planète
+  (première capture 6/24 en simulation). La première cible (`world.firstTargetId`) est maintenant un avant-poste
+  indépendant sans défense, qui n'est la cible de départ d'aucune IA, et que l'IA laisse au joueur pendant 300 s
+  (24/24 captures en simulation, 8 graines × 3 difficultés).
