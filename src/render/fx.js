@@ -35,6 +35,8 @@ const MISS_MAX = 24;             // cruiser missiles in flight
 const HIT_DIRS = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 // attachment kinds (ability id + phase -> kind, see onAbility)
 const K_SHIELD = 1, K_BURN = 2, K_AURA = 3, K_REPAIR = 4, K_WARN = 5, K_WARP = 6, K_CANNON = 7, K_CBEAM = 8, K_COL = 9, K_CHEV = 10;
+const K_STASIS = 11, K_SABO = 12;   // powers rework: stasis bubble, sabotaged planet
+const REPAIR_COL = new THREE.Color(0.35, 1.25, 0.6);
 const NEUTRAL_HEX = '#c9d3e0';
 const PART_DRAG = [2.6, 1.4, 2.0, 0.9];   // by kind: 0 spark, 1 fire, 2 smoke, 3 fountain
 const PART_GRAV = [0, 0, 0, 22];          // gravity (units/s^2) by kind: fountain droplets fall back
@@ -863,6 +865,29 @@ export function createFx(ctx, world) {
           }
           break;
         }
+        case K_STASIS: {   // stasis field: icy translucent bubble with slow rings, fades at the end
+          const R = a.aux;
+          const fade = Math.min(1, a.age * 3) * Math.min(1, (a.life - a.age) * 1.5);
+          const pulse = 0.5 + 0.5 * Math.sin(a.age * 2.2);
+          imSpr(px, py, pz, R * 2.1, 0.55, 0.85, 1.3, 0.16 * fade);
+          imRing(px, py, pz, R, true, 0.6, 0.95, 1.35, 0.42 * fade);
+          imRing(px, py, pz, R * 0.98, false, 0.6, 0.95, 1.35, 0.22 * fade);
+          imRing(px, py + R * 0.5, pz, R * 0.85, true, 0.6, 0.95, 1.35, 0.16 * fade * pulse);
+          imRing(px, py - R * 0.5, pz, R * 0.85, true, 0.6, 0.95, 1.35, 0.16 * fade * (1 - pulse));
+          break;
+        }
+        case K_SABO: {     // sabotaged planet: flickering red-orange ring with sparks while its defences are down
+          const R = a.aux;
+          const fade = Math.min(1, a.age * 4) * Math.min(1, (a.life - a.age) * 1.2);
+          const fl = Math.random() < 0.15 ? 0.3 : 1;
+          imRing(px, py, pz, R, true, 1.4, 0.45, 0.15, 0.6 * fade * fl);
+          imRing(px, py, pz, R * 0.9, false, 1.4, 0.45, 0.15, 0.35 * fade * fl);
+          if (live && Math.random() < 0.35) {
+            randDir();
+            emitPart(px + _rnd.x * R * 0.7, py + _rnd.y * R * 0.7, pz + _rnd.z * R * 0.7, _rnd.x * 12, Math.abs(_rnd.y) * 18, _rnd.z * 12, rr(0.3, 0.6), rr(0.6, 1.1), 0, 1.3, 0.55, 0.2);
+          }
+          break;
+        }
         case K_WARN: {     // orbital strike warning: red ground circle pulsing faster, targeting beam from high above
           const R = a.aux, hz = 2 + 9 * f * f;
           const pulse = 0.5 + 0.5 * Math.sin(a.age * hz * 6.2832);
@@ -1067,6 +1092,26 @@ export function createFx(ctx, world) {
       case 'overcharge':
         if (ids && start) for (const id of ids) attach(K_AURA, id, 0, 0, 0, 10, 0);
         break;
+      case 'stasisField':
+        if (p && start) {
+          const R = e.radius || 80;
+          attach(K_STASIS, null, p.x, p.y, p.z, 5, R);
+          ring(p.x, p.y, p.z, 0.7, 4, R * 1.1, 0.6, 0.95, 1.35, 1.3, true);
+          flash(flashPool, p.x, p.y, p.z, 0.4, 6, R * 0.6, 0.6, 0.9, 1.4, 1.1);
+        }
+        break;
+      case 'reinforcements':
+        if (p && (start || charge)) ring(p.x, p.y, p.z, 1.0, 40, 6, 0.6, 0.9, 1.3, 1.2, true);
+        if (p && impact) warpArrive(p);
+        break;
+      case 'sabotage':
+        if (p && start) {
+          const R = e.radius || 40;
+          attach(K_SABO, null, p.x, p.y, p.z, 12, R);
+          ring(p.x, p.y, p.z, 0.8, R * 0.6, R * 1.5, 1.4, 0.45, 0.15, 1.3, true);
+          flash(flashPool, p.x, p.y, p.z, 0.5, R * 0.5, R * 1.2, 1.3, 0.5, 0.2, 1.0);
+        }
+        break;
       case 'afterburner':
         if (ids && start) for (const id of ids) attach(K_BURN, id, 0, 0, 0, 4, 0);
         break;
@@ -1146,6 +1191,13 @@ export function createFx(ctx, world) {
       const e = events[i];
       switch (e.type) {
         case 'fire': fire(e); break;
+        case 'repairBeam': {   // support frigate: thin green link to the ship it repairs
+          const f = e.from, t2 = e.to;
+          if (!f || !t2) break;
+          const dx = t2.x - f.x, dy = t2.y - f.y, dz = t2.z - f.z, L = Math.hypot(dx, dy, dz);
+          if (L > 1) addBeam(f.x, f.y, f.z, dx / L, dy / L, dz / L, L, REPAIR_COL);
+          break;
+        }
         case 'hit': hit(e); break;
         case 'explode': if (e.pos) explode(e.pos.x, e.pos.y, e.pos.z, e.size || 2, false); break;
         case 'spawn': onSpawn(e); break;

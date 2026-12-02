@@ -160,7 +160,7 @@ addStrings({
 
 export const RANKS = [0, 1, 2, 3].map((i) => ({ get name() { return t(`ev.rank.${i}`); } }));
 const RANK_XP = [4, 12, 30];                                   // xp needed for ranks 1, 2, 3
-const XP_BY_TYPE = { fighter: 1, interceptor: 1.5, cruiser: 4, destroyer: 10 };
+const XP_BY_TYPE = { fighter: 1, interceptor: 1.5, bomber: 2, cruiser: 4, frigate: 3, destroyer: 10, dreadnought: 20 };
 
 const FIRST_EVENT_T = 90;      // first choice event (s)
 const EVENT_GAP_MIN = 150;     // next choice event 150..240 s after the previous one opened

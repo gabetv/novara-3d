@@ -67,6 +67,7 @@ export const ECON = {
   maxQueue: 10,          // balance pass: 5 → 10 (bigger fleets)
   shipLanes: 1,          // player shipyards build shipLanes + shipyard level ships at once (lvl 1 → 2, lvl 4 → 5); AI: 1
   refundRatio: 1,
+  popCap: 90,            // max ships per faction (alive + queued): readable battles and phone-friendly frame rates
 };
 
 export const COMBAT = {

@@ -1,4 +1,4 @@
-// NOVARA 3D — ship models (lead, ship rework 2026-12-02). Original designs: 4 classes x 4 faction styles.
+// NOVARA 3D — ship models (lead, ship rework 2026-12-02). Original designs: 7 classes x 4 faction styles (bomber, frigate, dreadnought added 2026-12-02).
 // Model frame: +X forward, +Y up, Z lateral. Units ≈ the old models (destroyer ~38 long, cruiser ~19, fighters ~5.5).
 // Hull parts carry attribute `nvs` = (shade, ao, windows): shade >= 0.97 = faction accent paint, lower = bare metal tone;
 // ao = contact darkening at the base of parts; windows = 1 where lit windows may appear (hull sides).
@@ -12,7 +12,7 @@ export const STYLE_IDS = ['novara', 'orion', 'vael', 'nyx'];
 
 let seed = 7;
 let PSCALE = 1;   // plating density of the model being built (set per class in buildModel)
-const PSCALE_OF = { fighter: 1.9, interceptor: 1.8, cruiser: 1.3, destroyer: 1.0 };
+const PSCALE_OF = { fighter: 1.9, interceptor: 1.8, bomber: 1.6, cruiser: 1.3, frigate: 1.2, destroyer: 1.0, dreadnought: 0.8 };
 function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
 const rr = (a, b) => a + (b - a) * rnd();
 
@@ -542,7 +542,210 @@ function fighter(M, st) {
   cyl(M, 0.28, 0.34, 0.45, 10, -2.6, 0, 0, 'x', DARK); gdisc(M, 0.26, -2.85, 0, 0, 1); M.eng.push(-2.9, 0, 0, 0.29);
 }
 
-const BUILD = { fighter, interceptor, cruiser, destroyer };
+/* ======================= BOMBER (~9 long, new class 2026-12-02) ======================= */
+function bomber(M, st) {
+  if (st === 'orion') {
+    // industrial bomb-truck: boxy armoured body, quad engines on stub pylons, belly bomb racks
+    const H = [[-4.2, 0.9, 0.7, -0.8, 0.25], [1.5, 1.0, 0.8, -0.9, 0.3], [3.6, 0.6, 0.5, -0.5, 0.2], [4.6, 0.15, 0.1, -0.15, 0.05]];
+    L(M, H, HULL, { win: 1 }); plating(M, H, -4, 3, 8, 0, HULL, 0.4);
+    canopy(M, 2.6, 0.55, 1.2, 0.35, 0.25);
+    both((s) => {
+      wing(M, [-1.2, 0, 0.9 * s], [-1.6, -0.1, 3.0 * s], 2.2, 1.4, 0.18, MID);
+      for (const z of [1.9, 2.9]) { cyl(M, 0.3, 0.34, 1.6, 10, -2.1, -0.15, z * s, 'x', DARK); bell(M, -2.9, -0.15, z * s, 0.28, 0.4); }
+      cb(M, 2.2, 0.25, 0.3, 0.2, -0.95, 0.45 * s, DARK, { c: 0.06 });
+      for (let i = 0; i < 3; i++) cyl(M, 0.13, 0.13, 0.7, 8, -0.6 + i * 0.75, -1.2, 0.45 * s, 'x', MID);
+    });
+    greebTop(M, -3.5, 1.2, -0.6, 0.6, 0.7, 8, 0.25, MID, 0.4);
+    nav(M, -1.6, -0.1, -3.1, 0); nav(M, -1.6, -0.1, 3.1, 1);
+    return;
+  }
+  if (st === 'vael') {
+    // flying crescent: a broad swept lifting body, central engine and two wingtip pods
+    const H = [[-3.8, 0.9, 0.5, -0.4, 0.3], [0.5, 1.1, 0.6, -0.45, 0.35], [3.4, 0.5, 0.35, -0.25, 0.15], [4.4, 0.05, 0.05, -0.05, 0.02]];
+    L(M, H, HULL, { win: 1 });
+    both((s) => {
+      wing(M, [0.3, 0.05, 0.8 * s], [-2.6, 0.05, 3.6 * s], 2.8, 0.9, 0.16, HULL);
+      L(M, [[-3.2, 0.25, 0.25, -0.2, 0.08], [-1.4, 0.28, 0.28, -0.22, 0.09], [-0.6, 0.05, 0.05, -0.05, 0.02]], ACC, { z: 3.6 * s });
+      bell(M, -3.3, 0.02, 3.6 * s, 0.22, 0.35);
+      L(M, [[-1.5, 0.12, 0.62, 0.45, 0.04], [1.5, 0.1, 0.55, 0.42, 0.03]], ACC, { z: 0.75 * s });
+    });
+    canopy(M, 2.2, 0.45, 1.2, 0.3, 0.22);
+    bell(M, -3.9, 0, 0, 0.4, 0.6);
+    cb(M, 1.8, 0.3, 0.9, -0.4, -0.55, 0, DARK, { c: 0.1 });
+    nav(M, -2.5, 0.1, -3.9, 0); nav(M, -2.5, 0.1, 3.9, 1);
+    return;
+  }
+  if (st === 'nyx') {
+    // dark spike with three blade-wings and a slung payload spine
+    const H = [[-4.2, 0.55, 0.45, -0.45, 0.2], [0.8, 0.65, 0.5, -0.5, 0.22], [4.8, 0.03, 0.03, -0.03, 0.01]];
+    L(M, H, DARK * 1.4, { win: 1 });
+    for (const a of [0, 2.094, -2.094]) {
+      const dy = Math.cos(a), dz = Math.sin(a);
+      wing(M, [-0.5, dy * 0.45, dz * 0.45], [-2.8, dy * 2.6, dz * 2.6], 2.0, 0.5, 0.13, a === 0 ? ACC : HULL);
+      gb(M, 0.16, 0.16, 0.16, -2.8, dy * 2.6, dz * 2.6, 0.85);
+    }
+    L(M, [[-2.6, 0.3, -0.7, -1.3, 0.1], [1.2, 0.34, -0.7, -1.35, 0.11], [2.0, 0.1, -0.85, -1.1, 0.04]], MID);
+    gb(M, 3.0, 0.05, 0.05, -0.6, -1.0, 0.36, 0.8); gb(M, 3.0, 0.05, 0.05, -0.6, -1.0, -0.36, 0.8);
+    bell(M, -4.3, 0, 0, 0.36, 0.55);
+    return;
+  }
+  // NOVARA: armoured wedge — straight shoulder wings with under-slung nacelles, twin tails, open bomb bay
+  const H = [[-4.3, 0.75, 0.55, -0.55, 0.22], [-0.5, 0.95, 0.75, -0.75, 0.28], [2.6, 0.7, 0.6, -0.55, 0.22], [4.4, 0.12, 0.12, -0.1, 0.04]];
+  L(M, H, HULL, { win: 1 }); plating(M, H, -4, 3.5, 9, 0, HULL, 0.4);
+  band(M, H, -3.8, 2.2, -0.15, 0.2, 0.06);
+  canopy(M, 2.4, 0.55, 1.4, 0.32, 0.24);
+  cb(M, 2.6, 0.2, 0.9, -0.4, -0.78, 0, BLACK * 1.5, { c: 0.05 });                       // bomb bay
+  for (let i = 0; i < 3; i++) gb(M, 0.5, 0.06, 0.7, -1.3 + i * 0.9, -0.86, 0, 0.5);
+  both((s) => {
+    wing(M, [-0.6, 0.15, 0.85 * s], [-1.1, 0.05, 3.4 * s], 2.4, 1.3, 0.18, HULL);
+    L(M, [[-0.8, 0.08, 0.3, 0.2, 0.03], [0.9, 0.07, 0.28, 0.18, 0.02]], ACC, { z: 2.2 * s });
+    const z = 2.0 * s;
+    L(M, [[-2.8, 0.32, -0.15, -0.75, 0.1], [0.6, 0.34, -0.12, -0.78, 0.1], [1.2, 0.18, -0.3, -0.6, 0.05]], MID, { z });
+    bell(M, -2.9, -0.45, z, 0.28, 0.42);
+    wing(M, [-3.6, 0.5, 0.45 * s], [-4.2, 1.7, 0.75 * s], 1.0, 0.55, 0.08, HULL);           // twin tails
+    tur(M, 0.6, 0.75, 0.45 * s, 0.22, 2, 0.55);
+  });
+  nav(M, -1.1, 0.1, -3.5, 0); nav(M, -1.1, 0.1, 3.5, 1); nav(M, -4.2, 1.75, 0.75, 2);
+}
+
+/* ======================= SUPPORT FRIGATE (~14 long, new class) ======================= */
+function frigate(M, st) {
+  if (st === 'orion') {
+    // tug-frigate: thick block hull, two crane arms with repair heads, cargo pods
+    const H = [[-6.5, 1.6, 1.1, -1.2, 0.4], [2.5, 1.7, 1.2, -1.2, 0.45], [5.5, 1.0, 0.8, -0.8, 0.3], [7, 0.3, 0.3, -0.3, 0.1]];
+    L(M, H, HULL, { win: 1 }); plating(M, H, -6, 5, 12, 0, HULL, 0.5);
+    both((s) => {
+      for (let i = 0; i < 3; i++) cb(M, 1.4, 0.9, 0.7, -4.5 + i * 1.6, 0.2, (1.7 + 0.35) * s, MID, { c: 0.12 });
+      beam(M, [1.5, 1.2, 1.2 * s], [3.2, 2.6, 3.2 * s], 0.16, DARK);
+      beam(M, [3.2, 2.6, 3.2 * s], [5.0, 1.8, 3.8 * s], 0.13, DARK);
+      cyl(M, 0.32, 0.32, 0.5, 12, 5.0, 1.8, 3.8 * s, 'y', LIGHT);
+      gb(M, 0.36, 0.36, 0.36, 5.0, 1.45, 3.8 * s, 1.2);
+    });
+    cb(M, 2.2, 1.1, 1.8, -2, 1.6, 0, LIGHT, { c: 0.25, ao: 0.3 }); cb(M, 0.07, 0.16, 1.4, -0.89, 1.75, 0, BLACK * 1.7, { win: 2, c: 0.02 });
+    for (const z of [-0.9, 0.9]) bell(M, -6.9, 0, z, 0.55);
+    nav(M, -3, 0.3, -2.6, 0); nav(M, -3, 0.3, 2.6, 1); nav(M, -2, 2.3, 0, 2);
+    return;
+  }
+  if (st === 'vael') {
+    // halo frigate: slender hull through a ring of curved segments that carries the repair emitters
+    const H = [[-6.5, 1.2, 0.9, -0.8, 0.5], [1, 1.4, 1.0, -0.9, 0.6], [5.5, 0.7, 0.5, -0.4, 0.3], [7.2, 0.05, 0.05, -0.05, 0.02]];
+    L(M, H, HULL, { win: 1 }); plating(M, H, -6, 5, 10, 0, HULL, 0.5);
+    const R = 3.4, cx = -1.2;
+    for (let i = 0; i < 10; i++) {
+      const a0 = (i / 10) * Math.PI * 2, a1 = ((i + 1) / 10) * Math.PI * 2;
+      wing(M, [cx, Math.cos(a0) * R, Math.sin(a0) * R], [cx, Math.cos(a1) * R, Math.sin(a1) * R], 0.9, 0.9, 0.18, i % 5 === 0 ? ACC : HULL);
+      if (i % 5 === 2) gb(M, 0.3, 0.3, 0.3, cx, Math.cos(a0) * R, Math.sin(a0) * R, 1.2);
+    }
+    both((s) => wing(M, [cx, 0, 1.2 * s], [cx, 0, (R - 0.1) * s], 0.5, 0.4, 0.12, MID));
+    wing(M, [cx, 0.9, 0], [cx, R - 0.1, 0], 0.5, 0.4, 0.12, MID); wing(M, [cx, -0.8, 0], [cx, -R + 0.1, 0], 0.5, 0.4, 0.12, MID);
+    L(M, [[-4.5, 0.9, 1.6, 0.9, 0.4], [1.5, 0.8, 1.5, 0.9, 0.35]], LIGHT, { ao: 0.3, win: 1 });
+    for (const z of [-0.6, 0.6]) bell(M, -6.9, 0, z, 0.5);
+    nav(M, cx, 0, -R - 0.2, 0); nav(M, cx, 0, R + 0.2, 1); nav(M, cx, R + 0.2, 0, 2);
+    return;
+  }
+  if (st === 'nyx') {
+    // dark needle with three emitter spines and glowing lattices
+    const H = [[-6.8, 0.9, 0.8, -0.8, 0.3], [2, 1.1, 0.9, -0.9, 0.35], [7.2, 0.04, 0.04, -0.04, 0.01]];
+    L(M, H, DARK * 1.4, { win: 1 });
+    for (const a of [0, 2.094, -2.094]) {
+      const dy = Math.cos(a), dz = Math.sin(a);
+      wing(M, [-1, dy * 0.8, dz * 0.8], [-3.5, dy * 3.2, dz * 3.2], 2.6, 0.8, 0.14, a === 0 ? ACC : HULL);
+      beam(M, [-3.5, dy * 3.2, dz * 3.2], [1.5, dy * 3.0, dz * 3.0], 0.09, DARK);
+      gb(M, 0.32, 0.32, 0.32, 1.6, dy * 3.0, dz * 3.0, 1.2);
+    }
+    for (let x = -5; x < 4; x += 1.4) gb(M, 1.1, 0.05, 0.05, x, 0.2, 0.92, 0.85), gb(M, 1.1, 0.05, 0.05, x, 0.2, -0.92, 0.85);
+    bell(M, -7.0, 0, 0, 0.6, 0.8);
+    return;
+  }
+  // NOVARA: support frigate — armoured hull, two articulated repair booms with emitter heads, dorsal sensor dish
+  const H = [[-6.5, 1.4, 1.0, -1.0, 0.45], [0, 1.6, 1.15, -1.1, 0.5], [4.5, 1.2, 0.9, -0.8, 0.4], [6.6, 0.4, 0.35, -0.3, 0.12], [7.2, 0.05, 0.05, -0.05, 0.02]];
+  L(M, H, HULL, { win: 1 }); plating(M, H, -6, 5.5, 14, 0, HULL, 0.5);
+  band(M, H, -6, 4, -0.3, 0.2, 0.1);
+  L(M, [[-5, 1.0, 1.8, 1.0, 0.35], [1.5, 0.9, 1.7, 1.0, 0.3]], LIGHT, { ao: 0.3, win: 1 });
+  both((s) => {
+    cyl(M, 0.42, 0.42, 0.5, 12, -0.5, 0.2, 1.75 * s, 'z', MID);                          // boom shoulder
+    beam(M, [-0.5, 0.2, 1.9 * s], [1.6, 1.0, 3.4 * s], 0.17, DARK);
+    beam(M, [1.6, 1.0, 3.4 * s], [3.6, 0.5, 3.6 * s], 0.14, DARK);
+    cyl(M, 0.26, 0.42, 0.55, 12, 3.9, 0.5, 3.6 * s, 'x', LIGHT);                         // emitter head
+    gdisc(M, 0.3, 4.2, 0.5, 3.6 * s, 1.3);
+    greebSide(M, H, -5.5, 4, -0.5, 0.5, s, 5, 0.15, MID, 0.6);
+  });
+  cyl(M, 0.12, 0.12, 0.9, 10, -2.5, 2.2, 0, 'y', DARK);
+  cyl(M, 0.9, 0.25, 0.25, 16, -2.5, 2.75, 0, 'y', LIGHT);                                // sensor dish
+  cb(M, 1.6, 0.7, 1.2, 1.2, 2.05, 0, LIGHT, { c: 0.2 }); cb(M, 0.07, 0.14, 1.0, 2.03, 2.1, 0, BLACK * 1.7, { win: 2, c: 0.02 });
+  greebTop(M, -5, 0, -0.8, 0.8, 1.8, 10, 0.3, MID, 0.5);
+  for (const z of [-0.8, 0.8]) bell(M, -6.9, 0, z, 0.55);
+  nav(M, -3, 0.3, -2.4, 0); nav(M, -3, 0.3, 2.4, 1); nav(M, -2.5, 3.0, 0, 2);
+}
+
+/* ======================= DREADNOUGHT (capital, ~70 long, new class) ======================= */
+function dreadnought(M, st) {
+  const turrets = (xs, y, zs, r) => { for (const x of xs) for (const z of zs) tur(M, x, y, z, r, 3, r * 3); };
+  if (st === 'orion') {
+    // fortress-carrier: massive armoured slab, forked bow, flight-deck trench, turret batteries
+    const H = [[-34, 9, 3.5, -4.5, 1.6], [-10, 10.5, 4, -5, 1.8], [12, 9, 3.4, -4.2, 1.5], [20, 6, 2.4, -3, 1.0]];
+    L(M, H, HULL, { win: 1 }); plating(M, H, -33, 19, 60, 0, HULL, 1.2);
+    both((s) => {
+      const PR = [[16, 2.6, 2.2, -3.0, 0.8], [30, 2.2, 1.6, -2.4, 0.7], [37, 0.4, 0.3, -0.6, 0.1]];
+      L(M, PR, HULL, { z: 4.6 * s, win: 1 }); plating(M, PR, 16, 34, 10, 4.6 * s, HULL, 0.9);
+      greebSide(M, H, -32, 18, -3, 2.5, s, 22, 0.5, MID, 1.3);
+    });
+    cb(M, 40, 0.6, 5, -6, 3.9, 0, BLACK * 1.6, { c: 0.2 });
+    for (let i = 0; i < 8; i++) gb(M, 0.6, 0.08, 4.4, -24 + i * 5, 4.25, 0, 0.6);
+    turrets([-26, -16, 8], 4.0, [-6.5, 6.5], 1.3);
+    cb(M, 7, 5, 6, -18, 6.5, 0, LIGHT, { c: 0.8, ao: 0.3 }); cb(M, 0.1, 0.3, 5, -14.45, 7.6, 0, BLACK * 1.7, { win: 2, c: 0.04 });
+    for (const z of [-6, -2, 2, 6]) bell(M, -35, 0, z, 1.6);
+    nav(M, -10, 1, -11, 0); nav(M, -10, 1, 11, 1); nav(M, -18, 9.2, 0, 2);
+    return;
+  }
+  if (st === 'vael') {
+    // great swan: long curved hull, two sweeping wing-hulls, crescent bridge
+    const H = [[-34, 6, 3, -3, 2.5], [-8, 8, 4, -3.6, 3.2], [16, 5.5, 2.8, -2.4, 2.2], [30, 1.6, 1, -0.8, 0.7], [36, 0.1, 0.1, -0.1, 0.05]];
+    L(M, H, HULL, { win: 1 }); plating(M, H, -32, 28, 50, 0, HULL, 1.1);
+    both((s) => {
+      wing(M, [-6, 0, 7 * s], [-26, 0.5, 19 * s], 16, 7, 1.2, HULL);
+      L(M, [[-30, 2.2, 1.4, -1.4, 1.0], [-14, 2.6, 1.6, -1.6, 1.1], [-6, 0.6, 0.4, -0.4, 0.2]], ACC, { z: 18 * s });
+      bell(M, -31, 0, 18 * s, 1.5);
+      L(M, [[-20, 0.5, 4.6, 3.4, 0.2], [10, 0.45, 4.0, 3.2, 0.18]], ACC, { z: 6.4 * s });
+    });
+    L(M, [[-16, 3.5, 7, 3.5, 1.5], [4, 3.0, 6.6, 3.5, 1.3], [8, 0.6, 5, 3.5, 0.3]], LIGHT, { ao: 0.3, win: 1 });
+    turrets([-24, 0, 14], 4.0, [-3.5, 3.5], 1.2);
+    for (const z of [-3, 3]) bell(M, -35, 0, z, 1.9);
+    nav(M, -26, 0.6, -20, 0); nav(M, -26, 0.6, 20, 1); nav(M, -6, 7.4, 0, 2);
+    return;
+  }
+  if (st === 'nyx') {
+    // black monolith: angular spine, a forest of fins, glowing seams, spinal lance
+    const H = [[-34, 5.5, 4, -4, 1.0], [0, 7, 5, -5, 1.2], [26, 3, 2.4, -2.4, 0.6], [37, 0.1, 0.1, -0.1, 0.03]];
+    L(M, H, DARK * 1.4, { win: 1 }); plating(M, H, -33, 24, 45, 0, DARK * 1.4, 1.0);
+    for (let i = 0; i < 9; i++) {
+      const x = -30 + i * 6, h = 4 + Math.sin(i * 1.3) * 2.5;
+      L(M, [[x - 2, 0.35, 5, 4.6, 0.1], [x + 1, 0.3, 5 + h, 4.6, 0.08], [x + 1.6, 0.05, 5 + h * 0.4, 4.6, 0.02]], i % 3 === 0 ? ACC : HULL);
+      both((s) => L(M, [[x - 1.5, 0.3, 0.4, -0.4, 0.1], [x + 1.2, 0.05, 0.2, -0.2, 0.02]], HULL, { z: (7 + h * 0.5) * s }));
+    }
+    both((s) => { for (let x = -30; x < 22; x += 4) gb(M, 3.4, 0.12, 0.12, x, 0.5, s * (hwAt(H, x) + 0.02), 0.9); });
+    beam(M, [10, 0, 0], [40, 0, 0], 0.6, DARK); gb(M, 1.2, 1.2, 1.2, 40.5, 0, 0, 1.3);
+    turrets([-22, -8, 6], 5.0, [-3, 3], 1.1);
+    for (const [y, z] of [[1.5, -3], [1.5, 3], [-2, 0]]) bell(M, -35, y, z, 1.7);
+    return;
+  }
+  // NOVARA: battleship — stepped armoured superstructure, six heavy turrets, command tower, five-bell engine bank
+  const H = [[-34, 7.5, 3, -4, 1.4], [-12, 8.5, 3.6, -4.6, 1.6], [12, 7.5, 3.2, -4, 1.4], [26, 4, 2, -2.6, 0.8], [33, 1.4, 0.8, -1.2, 0.4], [36, 0.15, 0.15, -0.1, 0.05]];
+  L(M, H, HULL, { win: 1 }); plating(M, H, -33, 30, 70, 0, HULL, 1.2);
+  band(M, H, -33, 24, -1.5, 0, 0.35);
+  L(M, [[-28, 5.5, 5.6, 3, 1.1], [14, 5, 5.4, 3, 1.0], [22, 2, 4.2, 3, 0.5]], LIGHT, { ao: 0.3, win: 1 });     // upper deck
+  L(M, [[-22, 3.4, 7.8, 5.4, 0.8], [2, 3.0, 7.5, 5.4, 0.7]], HULL, { ao: 0.35, win: 1 });                       // second step
+  both((s) => greebSide(M, H, -32, 24, -2.5, 2.5, s, 26, 0.5, MID, 1.3));
+  cb(M, 6, 6, 4.5, -14, 10.5, 0, LIGHT, { c: 0.8, ao: 0.3 }); cb(M, 4, 2.5, 3.5, -14.5, 14.5, 0, HULL, { c: 0.5 });  // tower
+  cb(M, 0.1, 0.35, 4, -10.95, 11.8, 0, BLACK * 1.7, { win: 2, c: 0.04 });
+  beam(M, [-15, 15.8, 0], [-15, 20, 0], 0.18, DARK);
+  turrets([10, 18], 5.6, [0], 1.6); turrets([-4, -26], 7.8, [0], 1.5); turrets([4], 5.6, [-3.6, 3.6], 1.1);
+  greebTop(M, -26, 12, -4, 4, 5.6, 40, 1.0, MID, 1.3);
+  for (const [y, z] of [[0, -5], [0, -2.5], [0, 0], [0, 2.5], [0, 5]]) bell(M, -35, y, z, 1.25);
+  nav(M, -14, 1, -9, 0); nav(M, -14, 1, 9, 1); nav(M, -15, 20.2, 0, 2);
+}
+
+const BUILD = { fighter, interceptor, bomber, cruiser, frigate, destroyer, dreadnought };
 
 /** Build one model: { hull, glow, eng, nav, len }. style = 0..3 (faction index). */
 export function buildModel(type, style = 0) {

@@ -160,7 +160,7 @@ export function damagePlanet(w, p, dmg, impact) { if (p) hurtPlanet(w, p, dmg, i
 /** Dome absorbs first ('domeHit'), then turrets; turretHp reaching 0 raises 'turretDown'. */
 function hurtPlanet(w, p, dmg, impact) {
   const d = p.defense;
-  if (d.dome > 0) {
+  if (d.dome > 0 && !(p.sabotageUntil > w.t)) {   // sabotage (command power): the dome is down
     const a = Math.min(d.dome, dmg);
     d.dome -= a;
     dmg -= a;
@@ -293,6 +293,7 @@ function updateShip(w, s, dt) {
 function planetFire(w, p, dt) {
   const d = p.defense;
   if (!(d.dps > 0) || !(d.turretHp > 0)) return;
+  if (p.sabotageUntil > w.t) return;                // sabotage: turrets offline
   let cd = (planetCd.get(p) || 0) - dt;
   if (cd > 0) { planetCd.set(p, cd); return; }
   const t = nearestEnemy(p.pos, p.owner, d.range + p.radius, null);
@@ -313,6 +314,7 @@ function planetFire(w, p, dt) {
 function repairTurrets(w, p, dt) {
   const d = p.defense;
   if (p.owner < 0 || !(d.turretHpMax > 0) || d.turretHp >= d.turretHpMax) return;
+  if (p.sabotageUntil > w.t) return;
   if (nearestEnemy(p.pos, p.owner, REPAIR_SAFE, null)) return;
   d.turretHp = Math.min(d.turretHpMax, d.turretHp + d.turretHpMax * REPAIR_RATE * dt);
 }

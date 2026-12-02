@@ -16,6 +16,7 @@ addStrings({
     'eco.err.unknownBuilding': 'Bâtiment inconnu',
     'eco.err.alreadyBuilt': 'Déjà construit sur cette planète',
     'eco.err.queueFull': 'File pleine',
+    'eco.err.popCap': 'Flotte au maximum ({n} vaisseaux)',
     'eco.err.noResources': 'Ressources insuffisantes',
     'eco.err.unknownShip': 'Vaisseau inconnu',
     'eco.err.shipyardReq': 'Chantier orbital requis (niv. {n})',
@@ -33,6 +34,7 @@ addStrings({
     'eco.err.unknownBuilding': 'Unknown building',
     'eco.err.alreadyBuilt': 'Already built on this planet',
     'eco.err.queueFull': 'Queue full',
+    'eco.err.popCap': 'Fleet at maximum ({n} ships)',
     'eco.err.noResources': 'Insufficient resources',
     'eco.err.unknownShip': 'Unknown ship',
     'eco.err.shipyardReq': 'Orbital shipyard required (lvl {n})',
@@ -235,7 +237,7 @@ export function stepEconomy(w, dt) {
       f.income[r] += inc[r];
       f.res[r] += inc[r] * dt;
     }
-    if (p.defense.domeMax > 0) {
+    if (p.defense.domeMax > 0 && !(p.sabotageUntil > w.t)) {   // sabotaged: the dome stays down
       const dome = p.slots.find((s) => s.b === 'shieldDome');
       const lvl = dome ? dome.lvl : 0;
       p.defense.dome = Math.min(p.defense.domeMax, p.defense.dome + BUILDINGS.shieldDome.dome.regen * lvl * dt);
@@ -290,6 +292,14 @@ export function orderShip(w, planetId, shipType, count = 1) {
   if (!def) return fail(tx('eco.err.unknownShip'), { queued: 0 });
   if (shipyardLevel(p) < def.shipyard) return fail(tx('eco.err.shipyardReq', { n: def.shipyard }), { queued: 0 });
 
+  // fleet cap (alive + queued ships of the faction)
+  if (ECON.popCap > 0) {
+    let pop = 0;
+    for (const s of w.ships) if (!s.dead && s.owner === p.owner) pop++;
+    for (const q of w.planets) if (q.owner === p.owner) for (const it of q.queue) if (it.kind === 'ship') pop++;
+    if (pop >= ECON.popCap) return fail(tx('eco.err.popCap', { n: ECON.popCap }), { queued: 0 });
+    count = Math.min(Math.max(1, Math.floor(Number(count) || 1)), ECON.popCap - pop);
+  }
   const want = Math.max(1, Math.floor(Number(count) || 1));
   const room = ECON.maxQueue - p.queue.length;
   if (room <= 0) return fail(tx('eco.err.queueFull'), { queued: 0 });

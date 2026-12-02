@@ -3,10 +3,25 @@
 
 import { SHIPS } from '../data.js';
 import { damageShip, damagePlanet } from './combat.js';
+import { spawnShip } from './units.js';
 import { addStrings, t as tx } from '../core/i18n.js';
 
 addStrings({
   fr: {
+    'ab.power.stasisField.name': 'Champ de stase',
+    'ab.power.stasisField.desc': 'Fige les vaisseaux ennemis dans la zone pendant 5 s : ils ne bougent ni ne tirent, et encaissent +20 %.',
+    'ab.power.reinforcements.name': 'Renforts',
+    'ab.power.reinforcements.desc': 'Une escadrille surgit en hyperespace près d’une de vos planètes ou de vos vaisseaux (plus forte au fil de la partie).',
+    'ab.power.sabotage.name': 'Sabotage',
+    'ab.power.sabotage.desc': 'Coupe le dôme et les tourelles d’une planète ennemie pendant 12 s et endommage ses tourelles de 35 %.',
+    'ab.n.stasis': 'Champ de stase : {n} vaisseau(x) figé(s)',
+    'ab.n.stasisEnemy': 'Champ de stase ennemi : {n} de vos vaisseaux figés',
+    'ab.n.reinfComing': 'Renforts en approche : arrivée dans 2 s',
+    'ab.n.reinfArrived': 'Renforts arrivés : {n} vaisseaux',
+    'ab.n.sabotage': 'Sabotage de {p} : défenses coupées 12 s',
+    'ab.n.sabotageEnemy': 'Sabotage ennemi sur {p} : défenses coupées 12 s',
+    'ab.err.noPlanet': 'Visez une planète ennemie',
+    'ab.err.tooFar': 'Trop loin de vos planètes et de vos vaisseaux',
     'ab.power.orbitalStrike.name': 'Frappe orbitale',
     'ab.power.orbitalStrike.desc': 'Désigne un point : 900 dégâts (×0,5 au bord) dans un rayon de 70 après 2 s d’alerte. Frappe aussi les planètes.',
     'ab.power.emergencyShield.name': 'Bouclier d’urgence',
@@ -42,6 +57,20 @@ addStrings({
     'ab.n.strikeEnemy': 'Frappe orbitale ennemie : {n} de vos vaisseaux touchés',
   },
   en: {
+    'ab.power.stasisField.name': 'Stasis field',
+    'ab.power.stasisField.desc': 'Freezes enemy ships in the area for 5 s: they neither move nor fire, and take +20 % damage.',
+    'ab.power.reinforcements.name': 'Reinforcements',
+    'ab.power.reinforcements.desc': 'A squadron jumps in near one of your planets or ships (stronger as the game goes on).',
+    'ab.power.sabotage.name': 'Sabotage',
+    'ab.power.sabotage.desc': 'Shuts an enemy planet’s dome and turrets down for 12 s and damages its turrets by 35 %.',
+    'ab.n.stasis': 'Stasis field: {n} ship(s) frozen',
+    'ab.n.stasisEnemy': 'Enemy stasis field: {n} of your ships frozen',
+    'ab.n.reinfComing': 'Reinforcements inbound: arriving in 2 s',
+    'ab.n.reinfArrived': 'Reinforcements arrived: {n} ships',
+    'ab.n.sabotage': '{p} sabotaged: defences down for 12 s',
+    'ab.n.sabotageEnemy': 'Enemy sabotage on {p}: defences down for 12 s',
+    'ab.err.noPlanet': 'Aim at an enemy planet',
+    'ab.err.tooFar': 'Too far from your planets and ships',
     'ab.power.orbitalStrike.name': 'Orbital strike',
     'ab.power.orbitalStrike.desc': 'Designate a point: 900 damage (×0.5 at the rim) within a radius of 70 after 2 s of warning. Also hits planets.',
     'ab.power.emergencyShield.name': 'Emergency shield',
@@ -102,7 +131,22 @@ export const POWERS = {
     id: 'overcharge', get name() { return tx('ab.power.overcharge.name'); }, icon: 'overcharge', cost: 30, cooldown: 40, target: 'selection',
     get desc() { return tx('ab.power.overcharge.desc'); },
   },
+  // powers rework (2026-12-02): stasis / reinforcements / sabotage replace shield / warp / overcharge in the active set
+  stasisField: {
+    id: 'stasisField', get name() { return tx('ab.power.stasisField.name'); }, icon: 'stasis', cost: 35, cooldown: 45, target: 'point', radius: 80,
+    get desc() { return tx('ab.power.stasisField.desc'); },
+  },
+  reinforcements: {
+    id: 'reinforcements', get name() { return tx('ab.power.reinforcements.name'); }, icon: 'reinf', cost: 50, cooldown: 80, target: 'point', range: 260,
+    get desc() { return tx('ab.power.reinforcements.desc'); },
+  },
+  sabotage: {
+    id: 'sabotage', get name() { return tx('ab.power.sabotage.name'); }, icon: 'sabotage', cost: 40, cooldown: 55, target: 'point', radius: 140,
+    get desc() { return tx('ab.power.sabotage.desc'); },
+  },
 };
+/** The command powers in play (HUD dock order, AI use). The older ones stay defined (switch, tests). */
+export const ACTIVE_POWERS = ['orbitalStrike', 'stasisField', 'reinforcements', 'repairDrones', 'sabotage'];
 
 // Class abilities (one per ship type). Cooldown per ship (s), target 'self' | 'point' | 'enemyShip'.
 // name/desc are getters: they return the current language at each read.
@@ -121,6 +165,10 @@ export const SHIP_ABILITIES = {
   },
   destroyer: {
     id: 'mainCannon', get name() { return tx('ab.ship.destroyer.name'); }, cooldown: 26, target: 'enemyShip', range: 280,
+    get desc() { return tx('ab.ship.destroyer.desc'); },
+  },
+  dreadnought: {
+    id: 'mainCannon', get name() { return tx('ab.ship.destroyer.name'); }, cooldown: 20, target: 'enemyShip', range: 320,
     get desc() { return tx('ab.ship.destroyer.desc'); },
   },
 };
@@ -160,7 +208,14 @@ const GOLDEN = 2.399963229728653;
 const RANK_DMG = [1, 1.08, 1.16, 1.24];
 const RANK_TAKEN = [1, 0.94, 0.8836, 0.830584];
 
-const EMP_TYPES = { fighter: true, interceptor: true };
+const EMP_TYPES = { fighter: true, interceptor: true, bomber: true };
+const STASIS_T = 5, SABOTAGE_T = 12, SABOTAGE_TURRET = 0.35, REINF_CHARGE = 2;
+/** Reinforcement squad: grows with the game time. */
+function reinfSquad(t) {
+  if (t < 360) return ['fighter', 'fighter', 'fighter', 'fighter'];
+  if (t < 720) return ['interceptor', 'interceptor', 'fighter', 'fighter', 'bomber'];
+  return ['cruiser', 'cruiser', 'interceptor', 'interceptor', 'frigate'];
+}
 
 /* ---------- helpers ---------- */
 const fail = (error) => ({ ok: false, error });
@@ -239,6 +294,23 @@ export function usePower(w, factionId, powerId, target) {
     if (!point) return fail(tx('ab.err.target'));
   }
   if (powerId === 'warpJump' && dxz(barycentre(ships), point) > WARP_RANGE) return fail(tx('ab.err.range'));
+  let sabP = null;
+  if (powerId === 'reinforcements') {
+    const R = def.range;
+    let near = false;
+    for (const q of w.planets) if (q.owner === factionId && dxz(q.pos, point) <= R + q.radius) { near = true; break; }
+    if (!near) for (const q of w.ships) if (!q.dead && q.owner === factionId && dxz(q.pos, point) <= R) { near = true; break; }
+    if (!near) return fail(tx('ab.err.tooFar'));
+  }
+  if (powerId === 'sabotage') {
+    let bd = Infinity;
+    for (const q of w.planets) {
+      if (q.owner === factionId) continue;
+      const d = dxz(q.pos, point) - q.radius;
+      if (d <= def.radius && d < bd) { bd = d; sabP = q; }
+    }
+    if (!sabP) return fail(tx('ab.err.noPlanet'));
+  }
 
   // accepted: pay and arm
   cmd.energy -= def.cost;
@@ -288,6 +360,39 @@ export function usePower(w, factionId, powerId, target) {
       w.effects.push(e);
       emitAbility(w, e, 'start', point, null);
       if (player) note(w, tx('ab.n.dronesDeployed'), 'good', 0);
+      break;
+    }
+    case 'stasisField': {
+      let n = 0, pn = 0;
+      for (const s of w.ships) {
+        if (s.dead || s.owner === factionId || d3(s.pos, point) > def.radius) continue;
+        addBuff(s, { id: 'stasis', until: t + STASIS_T, speed: 0, fireRate: 0.001, damageTaken: 1.2 });
+        s.vel.x = 0; s.vel.y = 0; s.vel.z = 0;
+        n++; if (s.owner === 0) pn++;
+      }
+      const e = { kind: 'timed', id: powerId, owner: factionId, point, radius: def.radius, shipIds: null, t0: t, tFire: t + STASIS_T };
+      w.effects.push(e);
+      emitAbility(w, e, 'start', point, null);
+      if (player) note(w, tx('ab.n.stasis', { n }), 'good', 0);
+      else if (pn) note(w, tx('ab.n.stasisEnemy', { n: pn }), 'bad', 0);
+      break;
+    }
+    case 'reinforcements': {
+      const e = { kind: 'reinforce', id: powerId, owner: factionId, point, radius: 30, shipIds: null, t0: t, tFire: t + REINF_CHARGE, chargeAt: true, charged: false };
+      w.effects.push(e);
+      emitAbility(w, e, 'start', point, null);
+      if (player) note(w, tx('ab.n.reinfComing'), 'info', 0);
+      break;
+    }
+    case 'sabotage': {
+      sabP.sabotageUntil = t + SABOTAGE_T;
+      sabP.defense.dome = 0;
+      sabP.defense.turretHp = Math.max(0, sabP.defense.turretHp * (1 - SABOTAGE_TURRET));
+      const e = { kind: 'timed', id: powerId, owner: factionId, point: cp(sabP.pos), radius: sabP.radius * 1.6, shipIds: null, t0: t, tFire: t + SABOTAGE_T, planetId: sabP.id };
+      w.effects.push(e);
+      emitAbility(w, e, 'start', sabP.pos, null);
+      if (player) note(w, tx('ab.n.sabotage', { p: sabP.name }), 'good', 0);
+      else if (sabP.owner === 0) note(w, tx('ab.n.sabotageEnemy', { p: sabP.name }), 'bad', 0);
       break;
     }
     case 'overcharge': {
@@ -456,6 +561,40 @@ function resolveCannon(w, e) {
   emitAbility(w, e, 'end', t ? t.pos : e.point, null);
 }
 
+function resolveReinforce(w, e) {
+  const types = reinfSquad(w.t);
+  const ids = [];
+  types.forEach((ty, i) => {
+    const a = (i / types.length) * Math.PI * 2;
+    const r = 10 + 4 * i;
+    const s = spawnShip(w, ty, e.owner, { x: e.point.x + Math.cos(a) * r, y: 0, z: e.point.z + Math.sin(a) * r });
+    if (s) ids.push(s.id);
+  });
+  emitAbility(w, e, 'impact', e.point, null);
+  emitAbility(w, e, 'end', e.point, null);
+  if (e.owner === 0) note(w, tx('ab.n.reinfArrived', { n: ids.length }), 'good', 0);
+}
+
+/** Support frigates: continuous repair of up to N damaged allies in range (+ a beam event for the FX twice a second). */
+function frigateRepair(w, dt) {
+  for (const s of w.ships) {
+    if (s.dead) continue;
+    const R = SHIPS[s.type] && SHIPS[s.type].repair;
+    if (!R) continue;
+    s._rpT = (s._rpT || 0) - dt;
+    const beam = s._rpT <= 0;
+    if (beam) s._rpT = 0.5;
+    let n = 0;
+    for (const o of w.ships) {
+      if (o === s || o.dead || o.owner !== s.owner || o.hull >= o.hullMax) continue;
+      if (d3(o.pos, s.pos) > R.range) continue;
+      o.hull = Math.min(o.hullMax, o.hull + Math.max(R.min, o.hullMax * R.frac) * dt);
+      if (beam) addEvt(w, { type: 'repairBeam', from: cp(s.pos), to: cp(o.pos), owner: s.owner });
+      if (++n >= R.max) break;
+    }
+  }
+}
+
 function healZone(w, e, dt) {
   const R = e.radius, P = e.point;
   for (const s of w.ships) {
@@ -487,6 +626,9 @@ function stepEffects(w, dt) {
         break;
       case 'cannon':
         if (w.t >= e.tFire) { resolveCannon(w, e); keep = false; }
+        break;
+      case 'reinforce':
+        if (w.t >= e.tFire) { resolveReinforce(w, e); keep = false; }
         break;
       case 'drones':
         if (w.t >= e.tEnd) { emitAbility(w, e, 'end', e.point, null); keep = false; }
@@ -573,13 +715,52 @@ function aiDrones(w, f, own) {
   return usePower(w, f, 'repairDrones', { point: { x: cx / k, y: 0, z: cz / k } }).ok;
 }
 
+function aiStasis(w, f, own, foes, minGroup) {
+  let best = null, bc = 0;
+  for (const h of foes) {
+    let reach = false;
+    for (const o of own) if (d3(o.pos, h.pos) <= 220) { reach = true; break; }   // only in a fight it is part of
+    if (!reach) continue;
+    let c = 0;
+    for (const g of foes) if (d3(g.pos, h.pos) <= POWERS.stasisField.radius) c++;
+    if (c > bc) { bc = c; best = h; }
+  }
+  if (!best || bc < minGroup) return false;
+  return usePower(w, f, 'stasisField', { point: best.pos }).ok;
+}
+
+function aiSabotage(w, f, own) {
+  // the planet most of its attacking ships are hitting, if it still has defences
+  const cnt = new Map();
+  for (const s of own) if (s.order && s.order.type === 'attackPlanet') cnt.set(s.order.planetId, (cnt.get(s.order.planetId) || 0) + 1);
+  let pid = null, bc = 2;
+  for (const [id, c] of cnt) if (c > bc) { bc = c; pid = id; }
+  const P = pid != null ? w.planets[pid] : null;
+  if (!P || P.owner === f || !(P.defense.turretHp > 0 || P.defense.dome > 0)) return false;
+  let near = 0;
+  for (const s of own) if (dxz(s.pos, P.pos) < P.radius + 160) near++;
+  if (near < 3) return false;
+  return usePower(w, f, 'sabotage', { point: P.pos }).ok;
+}
+
+function aiReinforce(w, f, own, foes) {
+  // one of its planets has enemies around: reinforce it
+  for (const P of w.planets) {
+    if (P.owner !== f) continue;
+    let en = 0;
+    for (const s of foes) if (dxz(s.pos, P.pos) < P.radius + 150) en++;
+    if (en >= 3) return usePower(w, f, 'reinforcements', { point: { x: P.pos.x + P.radius + 20, y: 0, z: P.pos.z } }).ok;
+  }
+  return false;
+}
+
 function aiPowers(w, f) {
   const cmd = cmdOf(w, f);
   if (!cmd || w.t < AI_GRACE || w.t < (cmd.nextAI || 0)) return;
   cmd.nextAI = w.t + AI_THINK;
   if (w.t - (cmd.lastAI == null ? -1e9 : cmd.lastAI) < AI_GAP) return;
-  const can = (id) => (cmd.ready[id] || 0) <= w.t && cmd.energy >= POWERS[id].cost;
-  if (!can('orbitalStrike') && !can('emergencyShield') && !can('overcharge') && !can('repairDrones')) return;
+  const can = (id) => ACTIVE_POWERS.includes(id) && (cmd.ready[id] || 0) <= w.t && cmd.energy >= POWERS[id].cost;
+  if (!ACTIVE_POWERS.some(can)) return;
 
   const aggro = (w.diff && w.diff.aiAggro) || 1;
   const minGroup = Math.max(2, Math.round(4 / aggro));
@@ -590,11 +771,22 @@ function aiPowers(w, f) {
   }
   if (!own.length) return;
 
+  // try each usable power, starting after the one used last time (variety: not strike after strike)
+  const tries = [
+    ['orbitalStrike', () => foes.length && aiStrike(w, f, own, foes, minGroup)],
+    ['stasisField', () => foes.length && aiStasis(w, f, own, foes, minGroup)],
+    ['sabotage', () => aiSabotage(w, f, own)],
+    ['reinforcements', () => aiReinforce(w, f, own, foes)],
+    ['repairDrones', () => aiDrones(w, f, own)],
+    ['emergencyShield', () => aiShield(w, f, own, foes)],
+    ['overcharge', () => aiOvercharge(w, f, own, minGroup)],
+  ];
+  const k0 = Math.max(0, tries.findIndex((x) => x[0] === cmd.lastAIPower) + 1);
   let used = false;
-  if (can('orbitalStrike') && foes.length) used = aiStrike(w, f, own, foes, minGroup);
-  if (!used && can('emergencyShield')) used = aiShield(w, f, own, foes);
-  if (!used && can('overcharge')) used = aiOvercharge(w, f, own, minGroup);
-  if (!used && can('repairDrones')) used = aiDrones(w, f, own);
+  for (let k = 0; k < tries.length && !used; k++) {
+    const [id, fn] = tries[(k0 + k) % tries.length];
+    if (can(id) && fn()) { used = true; cmd.lastAIPower = id; }
+  }
   if (used) cmd.lastAI = w.t;
 }
 
@@ -625,6 +817,7 @@ export function stepAbilities(w, dt) {
 
   for (const s of w.ships) recomputeMods(w.t, s);
   stepEffects(w, dt);
+  frigateRepair(w, dt);
 
   for (let f = 1; f < w.factions.length; f++) {
     const F = w.factions[f];
@@ -636,7 +829,7 @@ export function stepAbilities(w, dt) {
 export function powerState(w, factionId) {
   const cmd = cmdOf(w, factionId);
   if (!cmd) return [];
-  return Object.values(POWERS).map((d) => ({
+  return ACTIVE_POWERS.map((id) => POWERS[id]).map((d) => ({
     id: d.id, name: d.name, desc: d.desc, icon: d.icon, cost: d.cost, cooldown: d.cooldown,
     readyIn: Math.max(0, (cmd.ready[d.id] || 0) - w.t),
     affordable: cmd.energy >= d.cost,

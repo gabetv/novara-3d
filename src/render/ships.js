@@ -100,7 +100,7 @@ const CHEV_GEO = new THREE.ShapeGeometry(new THREE.Shape([
 const RING_BILL_GEO = new THREE.RingGeometry(0.9, 1, 48);
 const NAV_COL = [new THREE.Color(1, 0.12, 0.1), new THREE.Color(0.2, 1, 0.35), new THREE.Color(1, 1, 1)];  // port, starboard, top
 // plume length at full speed, in ship lengths (fighters: 2.5 x their length; capitals: 1 x)
-const PLUME_FULL = { fighter: 2.5, interceptor: 2.2, cruiser: 1.0, destroyer: 1.0 };
+const PLUME_FULL = { fighter: 2.5, interceptor: 2.2, bomber: 1.6, cruiser: 1.0, frigate: 1.1, destroyer: 1.0, dreadnought: 0.8 };
 
 function makeGlowTexture() {
   const c = document.createElement('canvas');

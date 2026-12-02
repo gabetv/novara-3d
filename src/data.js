@@ -49,17 +49,38 @@ export const SHIPS = {
     weapon: { kind: 'laser', damage: 9, cooldown: 0.45, range: 78 }, vs: { fighter: 2.2, planet: 0.4 },
     desc: 'Chasseur de chasseurs. Fond sur les essaims.',
   },
+  bomber: {
+    name: 'Bombardier', cost: { metal: 120, crystal: 35, deut: 10 }, time: 8, shipyard: 2,
+    hull: 170, shield: 40, speed: 26, turn: 2.0, size: 2.8,
+    weapon: { kind: 'heavy', damage: 34, cooldown: 1.5, range: 72 },
+    vs: { planet: 3.0, fighter: 0.3, interceptor: 0.3, bomber: 0.5, cruiser: 0.6, frigate: 0.6, destroyer: 0.6, dreadnought: 0.6 },
+    desc: 'Pulvérise tourelles et dômes. Vulnérable aux chasseurs : à escorter.',
+  },
   cruiser: {
     name: 'Croiseur', cost: { metal: 260, crystal: 95, deut: 30 }, time: 14, shipyard: 3,
     hull: 650, shield: 160, speed: 22, turn: 1.4, size: 4.2,
     weapon: { kind: 'heavy', damage: 42, cooldown: 1.4, range: 105 }, vs: { interceptor: 1.8, fighter: 0.7 },
     desc: 'Polyvalent et robuste. Colonne vertébrale de la flotte.',
   },
+  frigate: {
+    name: 'Frégate de soutien', cost: { metal: 210, crystal: 90, deut: 40 }, time: 12, shipyard: 3,
+    hull: 420, shield: 220, speed: 24, turn: 1.6, size: 3.6,
+    weapon: { kind: 'laser', damage: 6, cooldown: 0.8, range: 90 }, vs: { planet: 0.5 },
+    repair: { frac: 0.015, min: 6, range: 100, max: 4 },
+    desc: 'Répare en continu les vaisseaux alliés proches (4 à la fois).',
+  },
   destroyer: {
     name: 'Destroyer lourd', cost: { metal: 720, crystal: 300, deut: 160 }, time: 28, shipyard: 4,
     hull: 2400, shield: 650, speed: 14, turn: 0.7, size: 8.5,
     weapon: { kind: 'beam', damage: 150, cooldown: 2.2, range: 140 }, vs: { cruiser: 1.7, planet: 2.0, fighter: 0.35 },
     desc: 'Vaisseau amiral. Brise les lignes et les défenses planétaires.',
+  },
+  dreadnought: {
+    name: 'Cuirassé', cost: { metal: 1500, crystal: 650, deut: 380 }, time: 50, shipyard: 5,
+    hull: 7000, shield: 1800, speed: 10, turn: 0.45, size: 13,
+    weapon: { kind: 'beam', damage: 240, cooldown: 2.3, range: 170 },
+    vs: { planet: 1.8, fighter: 0.4, interceptor: 0.5, bomber: 0.6, cruiser: 1.4, frigate: 1.3, destroyer: 1.5, dreadnought: 1.2 },
+    desc: 'Vaisseau-amiral colossal (chantier niveau 5) : rayon à longue portée, très lent.',
   },
 };
 export const SHIP_IDS = Object.keys(SHIPS);

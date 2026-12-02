@@ -18,7 +18,7 @@ const world = createWorld({ seed: 11 });
 world.ships.length = 0; world.shipsById.clear(); world.planets.length = 0;
 world.alpha = 1; world.t = 10;
 const views = createShipViews(ctx, world);
-const LEN = { fighter: 5.5, interceptor: 5.8, cruiser: 19, destroyer: 38 };   // model length (units), refined by shot fit
+const LEN = { fighter: 5.5, interceptor: 5.8, bomber: 9, cruiser: 19, frigate: 14.5, destroyer: 38, dreadnought: 72 };   // model length (units), refined by shot fit
 
 const q = new URLSearchParams(location.search);
 const ORIGIN = { x: 600, y: 0, z: 0 };   // away from the sun, sun-lit
@@ -52,6 +52,14 @@ const SHOTS = {
     put('interceptor', o.f, 8 * S, 44 * S, 0);
     put('fighter', o.f, -4 * S, 52 * S, 0);
     look(ORIGIN.x, 0, ORIGIN.z + 26 * S, o.yaw ?? 60, o.pitch ?? 35, 80 * S * (o.d ?? 1));
+  },
+  // the three classes added 2026-12-02 (bomber, frigate, dreadnought) side by side
+  newclasses(o) {
+    clear(); const S = RENDER.shipScale;
+    put('dreadnought', o.f, 0, 0, 0);
+    put('frigate', o.f, 20 * S, 42 * S, 0);
+    put('bomber', o.f, 34 * S, 58 * S, 0);
+    look(ORIGIN.x + 10 * S, 0, ORIGIN.z + 28 * S, o.yaw ?? 55, o.pitch ?? 32, 120 * S * (o.d ?? 1));
   },
   // mixed fleet in formation, game-like distance
   fleet(o) {

@@ -237,8 +237,64 @@ test('powerState lists the five powers with affordability', () => {
   const ps = powerState(w, 0);
   assert.equal(ps.length, 5);
   assert.equal(ps.find((p) => p.id === 'orbitalStrike').affordable, false);
-  assert.equal(ps.find((p) => p.id === 'overcharge').affordable, true);
-  assert.equal(POWERS.warpJump.cost, 35);
+  assert.equal(ps.find((p) => p.id === 'repairDrones').affordable, true);
+  assert.deepEqual(ps.map((p) => p.id), ['orbitalStrike', 'stasisField', 'reinforcements', 'repairDrones', 'sabotage']);
+  assert.equal(POWERS.warpJump.cost, 35);   // the older powers stay defined (switch), just not in the active set
+});
+
+test('stasis field freezes enemy ships in the area for 5 s (no move, no fire), not allies', () => {
+  const w = world();
+  w.factions[0].cmd.energy = 100;
+  const P = { x: 520, y: 0, z: 40 };
+  const foe = spawnShip(w, 'cruiser', 1, { x: P.x + 10, y: 0, z: P.z });
+  const far = spawnShip(w, 'cruiser', 1, { x: P.x + 300, y: 0, z: P.z });
+  const ally = spawnShip(w, 'cruiser', 0, { x: P.x - 10, y: 0, z: P.z });
+  assert.equal(usePower(w, 0, 'stasisField', { point: P }).ok, true);
+  run(w, 0.2);
+  assert.equal(foe.mods.speed, 0);
+  assert.ok(foe.mods.fireRate < 0.01);
+  assert.equal(far.mods.speed, 1);
+  assert.equal(ally.mods.speed, 1);
+  run(w, 5.2);
+  assert.equal(foe.mods.speed, 1, 'stasis ended');
+});
+
+test('reinforcements jump in near your planets after 2 s; refused far from them', () => {
+  const w = world();
+  w.factions[0].cmd.energy = 100;
+  const home = w.planets[w.factions[0].homeId];
+  assert.equal(usePower(w, 0, 'reinforcements', { point: { x: 5000, y: 0, z: 5000 } }).ok, false);
+  const before = w.ships.filter((s) => s.owner === 0 && !s.dead).length;
+  const P = { x: home.pos.x + home.radius + 40, y: 0, z: home.pos.z };
+  assert.equal(usePower(w, 0, 'reinforcements', { point: P }).ok, true);
+  run(w, 1);
+  assert.equal(w.ships.filter((s) => s.owner === 0 && !s.dead).length, before, 'too early');
+  run(w, 1.2);
+  assert.ok(w.ships.filter((s) => s.owner === 0 && !s.dead).length >= before + 4);
+});
+
+test('sabotage drops an enemy planet dome and silences its turrets for 12 s', () => {
+  const w = world();
+  w.factions[0].cmd.energy = 100;
+  const p = w.planets.find((q) => q.owner === 1 && q.home);
+  p.defense.dome = 800; p.defense.turretHp = Math.max(400, p.defense.turretHp);
+  const t0 = p.defense.turretHp;
+  assert.equal(usePower(w, 0, 'sabotage', { point: { x: 9999, y: 0, z: 9999 } }).ok, false);
+  assert.equal(usePower(w, 0, 'sabotage', { point: p.pos }).ok, true);
+  assert.equal(p.defense.dome, 0);
+  assert.ok(p.defense.turretHp < t0 * 0.7);
+  assert.ok(p.sabotageUntil > w.t + 11);
+});
+
+test('support frigates repair damaged allies in range', () => {
+  const w = world();
+  const P = { x: 600, y: 0, z: -300 };
+  spawnShip(w, 'frigate', 0, P);
+  const hurt = spawnShip(w, 'cruiser', 0, { x: P.x + 20, y: 0, z: P.z });
+  hurt.hull = hurt.hullMax * 0.5;
+  const h0 = hurt.hull;
+  run(w, 2);
+  assert.ok(hurt.hull > h0 + 10, `repaired ${Math.round(hurt.hull - h0)}`);
 });
 
 test('ship orders still work with a warp group (no crash in a full step)', () => {

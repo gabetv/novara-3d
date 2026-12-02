@@ -15,9 +15,9 @@ const DOME_GATE = { aggressive: 720, builder: 480, turtle: 360 }; // s
 const AGGRO_MUL = { aggressive: 0.85, builder: 1, turtle: 1.15 };
 const GRACE = { facile: 900, normal: 540, difficile: 300 };       // s before AI may attack player planets
 const SHIP_W = {
-  aggressive: { fighter: 5, interceptor: 2, cruiser: 1.5, destroyer: 0.6 },
-  builder: { fighter: 3, interceptor: 2, cruiser: 2, destroyer: 0.8 },
-  turtle: { fighter: 3, interceptor: 3, cruiser: 1.2, destroyer: 0.5 },
+  aggressive: { fighter: 5, interceptor: 2, bomber: 1.2, cruiser: 1.5, frigate: 0.5, destroyer: 0.6, dreadnought: 0.15 },
+  builder: { fighter: 3, interceptor: 2, bomber: 1.0, cruiser: 2, frigate: 0.9, destroyer: 0.8, dreadnought: 0.25 },
+  turtle: { fighter: 3, interceptor: 3, bomber: 0.7, cruiser: 1.2, frigate: 1.2, destroyer: 0.5, dreadnought: 0.2 },
 };
 const NO_ORDER = { type: 'idle' };
 const warned = new Set();
@@ -202,6 +202,8 @@ function pickShip(w, f, ai, avail, budget, own, enemy, t) {
     if (!canAfford(f, cost)) continue;
     let wgt = weights[id] || 0.5;
     if (id === 'destroyer' && t < 600 * ai.k) wgt = 0;
+    if (id === 'dreadnought' && t < 960 * ai.k) wgt = 0;
+    if (id === 'frigate' && own.frigate * 6 > own.fighter + own.interceptor + own.cruiser + own.bomber + 2) wgt *= 0.2;   // a few medics, not a hospital fleet
     if (id === 'interceptor' && enemy.fighter > 1.5 * (own.fighter + 2)) wgt *= 2.5;
     if ((id === 'cruiser' || id === 'destroyer') && enemy.cruiser + enemy.destroyer > own.cruiser + own.destroyer) wgt *= 1.8;
     if (wgt <= 0) continue;
@@ -404,8 +406,8 @@ function thinkFaction(w, f, ai) {
 
   // ship production with a 60 % spend budget
   const own = [];
-  const enemy = { fighter: 0, interceptor: 0, cruiser: 0, destroyer: 0 };
-  const ownCnt = { fighter: 0, interceptor: 0, cruiser: 0, destroyer: 0 };
+  const enemy = { fighter: 0, interceptor: 0, bomber: 0, cruiser: 0, frigate: 0, destroyer: 0, dreadnought: 0 };
+  const ownCnt = { fighter: 0, interceptor: 0, bomber: 0, cruiser: 0, frigate: 0, destroyer: 0, dreadnought: 0 };
   for (const s of w.ships) {
     if (s.dead) continue;
     if (s.owner === f.id) {

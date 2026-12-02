@@ -111,3 +111,20 @@ vaisseaux dans les chantiers ; un mode auto avec un sous-menu ».
   meilleur / chasseur / intercepteur / croiseur / destroyer), Flotte automatique (attaque quand les chances sont
   bonnes, défend les planètes attaquées). Réglages gardés (`novara.autoCfg`).
 - Mesure (4 graines, en ne touchant que le bandeau) : victoire 4/4 en 4,3 / 14,6 / 16,2 / 17,7 min, flottes de 50 à 80.
+
+## Nouveaux vaisseaux + refonte des pouvoirs (2026-12-02)
+Retour joueur : « nouveaux types de vaisseaux ; seuls Frappe et Soin sont intéressants ».
+- 3 classes (données `src/data.js`, modèles originaux × 4 styles dans `shipModels.js`) :
+  Bombardier (chantier 2) : 3× contre planètes, faible contre vaisseaux. Frégate de soutien (chantier 3) : répare
+  en continu 4 alliés à 100 u (1,5 %/s, rayons verts). Cuirassé (chantier 5) : 7000 coque, rayon 240 à 170 u, canon principal.
+- Pouvoirs actifs (`ACTIVE_POWERS`) : Frappe, Stase (fige 5 s, +20 % dégâts subis), Renforts (escadrille en
+  hyperespace près de vos planètes/vaisseaux, plus forte avec le temps), Réparer, Sabotage (dôme et tourelles coupés
+  12 s, −35 % tourelles). Bouclier, Saut et Surcharge restent dans le code (interrupteur) mais ne sont plus proposés.
+- IA : utilise stase (groupes au contact), sabotage (planète qu'elle assiège), renforts (planète menacée) ; ne produit
+  le cuirassé qu'après 16 min et peu de frégates. Gestion Auto « le meilleur » = flotte équilibrée (1 frégate / 7,
+  1 bombardier / 5), chantier monté jusqu'au niveau 5.
+- Plafond de flotte `ECON.popCap` = 90 vaisseaux par faction (vivants + en file) : sans lui, la gestion auto montait à
+  200 vaisseaux (illisible, trop lourd pour un téléphone). La gestion auto économise pour monter le chantier (sinon
+  jamais de croiseurs), et l'IA fait tourner ses pouvoirs (avant : uniquement Frappe et Réparer).
+- Mesure (4 graines, en ne touchant que le bandeau) : victoire 4/4 en 11,0 / 11,4 / 11,6 / 14,0 min ; flotte finale
+  mixte (croiseurs, intercepteurs, bombardiers, frégates) ; l'IA a utilisé Frappe, Stase, Renforts, Réparer.

@@ -43,8 +43,8 @@ addStrings({
   },
 });
 
-const PRIORITY = { destroyer: 4, cruiser: 3, interceptor: 2, fighter: 1 };
-const ABILITY_KEY = { fighter: 'pilot.ab.fighter', interceptor: 'pilot.ab.interceptor', cruiser: 'pilot.ab.cruiser', destroyer: 'pilot.ab.destroyer' };
+const PRIORITY = { dreadnought: 6, destroyer: 4, frigate: 3, cruiser: 3, bomber: 2, interceptor: 2, fighter: 1 };
+const ABILITY_KEY = { fighter: 'pilot.ab.fighter', interceptor: 'pilot.ab.interceptor', cruiser: 'pilot.ab.cruiser', destroyer: 'pilot.ab.destroyer', dreadnought: 'pilot.ab.destroyer' };
 const abilityName = (type) => t(ABILITY_KEY[type] || 'pilot.ab.generic');
 const AIM_HALF_DEG = 6;               // cône d'aide à la visée (demi-angle)
 const CHASE_K_MIN = 0.6, CHASE_K_MAX = 2.6;

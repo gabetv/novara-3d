@@ -210,6 +210,9 @@ const FR_STRINGS = {
   'hud.pw.cost': 'Coût {cost} énergie · Recharge {s} s · {scope}',
   'hud.pw.short.orbitalStrike': 'Frappe',
   'hud.pw.short.emergencyShield': 'Bouclier',
+  'hud.pw.short.stasisField': 'Stase',
+  'hud.pw.short.reinforcements': 'Renforts',
+  'hud.pw.short.sabotage': 'Sabotage',
   'hud.pw.short.warpJump': 'Saut',
   'hud.pw.short.repairDrones': 'Réparer',
   'hud.pw.short.overcharge': 'Surcharge',
@@ -231,7 +234,7 @@ const FR_STRINGS = {
   'hud.hk.14': 'P', 'hud.hd.14': 'Pause',
   'hud.hk.15': '+ / -', 'hud.hd.15': 'Vitesse du temps',
   'hud.hk.16': 'F1 ou ?', 'hud.hd.16': 'Cette aide',
-  'hud.hk.17': 'F2 à F6', 'hud.hd.17': 'Pouvoirs de commandement (ciblage ensuite)',
+  'hud.hk.17': 'F2 à F6', 'hud.hd.17': 'Pouvoirs : Frappe, Stase (fige), Renforts (escadrille), Réparer, Sabotage (coupe les défenses)',
   'hud.hk.18': 'R', 'hud.hd.18': 'Capacité de classe de la sélection',
   'hud.hk.19': 'F', 'hud.hd.19': 'Piloter le vaisseau le plus puissant de la sélection',
   'hud.hk.20': 'F3', 'hud.hd.20': 'Indicateurs de performance',
@@ -431,6 +434,9 @@ const EN_STRINGS = {
   'hud.pw.cost': 'Cost {cost} energy · Cooldown {s} s · {scope}',
   'hud.pw.short.orbitalStrike': 'Strike',
   'hud.pw.short.emergencyShield': 'Shield',
+  'hud.pw.short.stasisField': 'Stasis',
+  'hud.pw.short.reinforcements': 'Reinforce',
+  'hud.pw.short.sabotage': 'Sabotage',
   'hud.pw.short.warpJump': 'Warp',
   'hud.pw.short.repairDrones': 'Repair',
   'hud.pw.short.overcharge': 'Boost',
@@ -452,7 +458,7 @@ const EN_STRINGS = {
   'hud.hk.14': 'P', 'hud.hd.14': 'Pause',
   'hud.hk.15': '+ / -', 'hud.hd.15': 'Time speed',
   'hud.hk.16': 'F1 or ?', 'hud.hd.16': 'This help',
-  'hud.hk.17': 'F2 to F6', 'hud.hd.17': 'Command powers (then targeting)',
+  'hud.hk.17': 'F2 to F6', 'hud.hd.17': 'Powers: Strike, Stasis (freeze), Reinforcements (squadron), Repair, Sabotage (defences down)',
   'hud.hk.18': 'R', 'hud.hd.18': 'Class ability of the selection',
   'hud.hk.19': 'F', 'hud.hd.19': 'Pilot the most powerful ship in the selection',
   'hud.hk.20': 'F3', 'hud.hd.20': 'Performance indicators',
@@ -475,7 +481,7 @@ const C_CYAN = '#5ef2e8', C_BAD = '#ff5d7a', C_WARN = '#ffb347';
 const TYPE_CPS = 35;          // ÆON typewriter speed (characters / s)
 const RANK_COUNT = 4;
 const MOOD_CLASS = { calme: 'mood-calme', 'agacé': 'mood-agace', inquiet: 'mood-inquiet', complice: 'mood-complice', 'brisé': 'mood-brise' };
-const POWER_ICON = { orbitalStrike: 'strike', emergencyShield: 'shield', warpJump: 'jump', repairDrones: 'repair', overcharge: 'bolt' };
+const POWER_ICON = { orbitalStrike: 'strike', emergencyShield: 'shield', warpJump: 'jump', repairDrones: 'repair', overcharge: 'bolt', stasisField: 'stasis', reinforcements: 'reinf', sabotage: 'sabotage' };
 const ABIL_ICON = { afterburner: 'flame', emp: 'bolt', missileBarrage: 'missile', mainCannon: 'cannon' };
 // Annihilation notices come from sim/combat.js as text ("X a été anéanti" / "X was annihilated"): match both.
 const ANNIHILATED_RE = /anéanti|annihilated/;
@@ -500,6 +506,9 @@ const ICON = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.5M12 17.5v.2"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   chev: '<path d="M6 9.5 12 15.5 18 9.5"/>',
+  stasis: '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/><circle cx="12" cy="12" r="3.2"/>',
+  reinf: '<path d="M5 17 9 7l4 10M11 17l4-10 4 10"/><path d="M3 20h18"/>',
+  sabotage: '<path d="M12 3 3 20h18L12 3Z"/><path d="M12 9.5v5"/><path d="M12 17.2v.3"/>',
   check: '<path d="M5 12.5 10 17.5 19 7"/>',
   vol: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>',
   mute: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
@@ -1446,9 +1455,11 @@ class Hud {
       return;
     }
     const home = w.planets[w.factions[0].homeId];
+    const hostile = id === 'orbitalStrike' || id === 'stasisField' || id === 'sabotage';
     this.beginTarget({
-      kind: 'point', radius: d.radius, label: name, color: C_CYAN,
-      range: d.range && home ? { from: { x: home.pos.x, z: home.pos.z }, max: d.range } : undefined,
+      kind: 'point', radius: d.radius, label: name, color: hostile ? C_BAD : C_CYAN,
+      // reinforcements: any of your planets or ships is a valid anchor (checked by the sim), no single range ring
+      range: d.range && home && id !== 'reinforcements' ? { from: { x: home.pos.x, z: home.pos.z }, max: d.range } : undefined,
       onPick: (tp) => this.report(safe(() => usePower(this.world, 0, id, tp), { ok: false, error: t('hud.err.unavailable') }), name),
       onCancel: () => {},
     });

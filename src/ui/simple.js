@@ -272,7 +272,15 @@ export function createSimple(hud, H) {
     let pick = null;
     const pref = S.cfg.type && S.cfg.type !== 'auto' ? S.cfg.type : null;
     if (pref && av.includes(pref)) { if (canAfford(f, SHIPS[pref].cost)) pick = pref; }
-    else for (const id of av) if (canAfford(f, SHIPS[id].cost)) pick = id;   // most advanced affordable
+    else {
+      // "the best": a balanced fleet — a support frigate per ~7 ships, a bomber per ~5, else the strongest warship
+      const own = myShips(), n = own.length;
+      const cnt = (ty) => own.filter((x) => x.type === ty).length;
+      const ok = (ty) => av.includes(ty) && canAfford(f, SHIPS[ty].cost);
+      if (ok('frigate') && cnt('frigate') * 7 < n) pick = 'frigate';
+      else if (ok('bomber') && cnt('bomber') * 5 < n) pick = 'bomber';
+      else for (const id of av) if (id !== 'frigate' && id !== 'bomber' && canAfford(f, SHIPS[id].cost)) pick = id;
+    }
     const id = pick || (pref && av.includes(pref) ? pref : av[0]);
     return { ship: id, cost: { metal: 0, crystal: 0, deut: 0, ...SHIPS[id].cost }, ok: !!pick && !full, reason: full ? t('simple.queueFull') : pick ? null : t('simple.noRes') };
   }
@@ -430,14 +438,15 @@ export function createSimple(hud, H) {
         const rich = res().metal > 700 && res().crystal > 350;
         const y = C.ships && (p.home || rich) ? yardChoice(p) : null;   // when rich, captured worlds get their own shipyard
         // grow the shipyard with time so the fleet gets interceptors, cruisers, destroyers (not fighters forever)
-        const wantYard = w.t < 150 ? 1 : w.t < 360 ? 2 : w.t < 660 ? 3 : 4;
+        const wantYard = w.t < 150 ? 1 : w.t < 360 ? 2 : w.t < 660 ? 3 : w.t < 900 ? 4 : 5;
         const yu = C.ships && shipyardLevel(p) > 0 && shipyardLevel(p) < wantYard ? bestUpgrade(p, ['shipyard']) : null;
         const c = [y, yu, a, b].find((x) => x && x.ok);
         if (c) orderBuild(w, p.id, c.slot, c.b);
+        p._saveForYard = !!(yu && !yu.ok && myShips().length >= 8);   // save up for the shipyard upgrade
       }
       // keep the shipyard busy (deeper queue when resources pile up)
       const qMax = res().metal > 600 ? ECON.maxQueue : 3;
-      if (S.cfg.ships && shipyardLevel(p) > 0 && p.queue.filter((q) => q.kind === 'ship').length < qMax) {
+      if (S.cfg.ships && !p._saveForYard && shipyardLevel(p) > 0 && p.queue.filter((q) => q.kind === 'ship').length < qMax) {
         const sc = shipChoice(p);
         if (sc && sc.ok) orderShip(w, p.id, sc.ship, 1);
       }

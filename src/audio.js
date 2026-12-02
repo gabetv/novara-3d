@@ -268,7 +268,9 @@ export function createAudio() {
   // ---- Capacités (ENGAGE §7 : 'ability' par id et phase) ----
   // Phases : start | charge (= charge en cours) | impact | end (silencieux).
   function playAbility(e, now) {
-    const id = String(e.id || '');
+    const id0 = String(e.id || '');
+    // powers rework: stasis sounds like the old shield, reinforcements like a jump, sabotage like an EMP
+    const id = { stasisField: 'emergencyShield', reinforcements: 'warpJump', sabotage: 'emp' }[id0] || id0;
     const phase = String(e.phase || 'start');
     if (phase === 'end') return;
     const charge = phase === 'start' || phase === 'charge';
