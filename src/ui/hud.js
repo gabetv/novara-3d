@@ -12,6 +12,7 @@ import * as controlsMod from './controls.js';
 import { POWERS, SHIP_ABILITIES, usePower, useShipAbility, powerState, abilityState } from '../sim/abilities.js';
 import { resolveChoice } from '../sim/events.js';
 import { loadProfile, endingsCatalog, resolveStoryChoice } from '../story/story.js';
+import { createTutorial } from './tutorial.js';
 
 /* ---------- strings (FR is the reference; EN must keep the same placeholders) ---------- */
 const FR_STRINGS = {
@@ -157,6 +158,9 @@ const FR_STRINGS = {
   'hud.tkeys2': '<kbd>Glisser</kbd> caméra · <kbd>Pincer</kbd> zoom · <kbd>2 doigts</kbd> rotation',
   'hud.rotate': 'Astuce : tournez l’écran à l’horizontale pour mieux jouer',
   'hud.rotTitle': 'Tournez votre téléphone',
+  'hud.fold': 'Replier / déplier',
+  'hud.ev.later': 'Réduire (décider plus tard)',
+  'hud.subSkip': 'Toucher pour passer',
   'hud.rotBody': 'NOVARA se joue à l’horizontale. La partie est en pause.',
   'hud.ob.done': 'Bien joué ! Toute l’aide : F1',
   'hud.tips.1': 'Cliquez une planète pour la sélectionner et la voir de près.',
@@ -368,6 +372,9 @@ const EN_STRINGS = {
   'hud.tkeys2': '<kbd>Drag</kbd> camera · <kbd>Pinch</kbd> zoom · <kbd>2 fingers</kbd> rotate',
   'hud.rotate': 'Tip: turn your screen sideways to play better',
   'hud.rotTitle': 'Turn your phone',
+  'hud.fold': 'Fold / unfold',
+  'hud.ev.later': 'Minimise (decide later)',
+  'hud.subSkip': 'Tap to skip',
   'hud.rotBody': 'NOVARA is played sideways. The game is paused.',
   'hud.ob.done': 'Well done! Full help: F1',
   'hud.tips.1': 'Click a planet to select it and see it up close.',
@@ -614,6 +621,7 @@ class Hud {
     this.voice = readVoice();
     this.build();
     this.bind();
+    this.tuto = FEATURES.tutorial ? createTutorial(this) : null;
   }
 
   /* ---------- DOM skeleton ---------- */
@@ -646,7 +654,7 @@ class Hud {
 
       <div class="hud-left hud-game" data-k="left">
         <div class="hud-panel obj-card" data-k="obj" hidden>
-          <header class="ph-head"><span data-i18n="hud.objective"></span><b class="obj-t" data-k="objT"></b></header>
+          <header class="ph-head" data-act="obj-fold"><span data-i18n="hud.objective"></span><b class="obj-t" data-k="objT"></b><button class="x" data-act="obj-fold" data-i18n-title="hud.fold">${icon('chev')}</button></header>
           <div class="obj-body">
             <div class="obj-text" data-k="objText"></div>
             <div class="obj-prog"><div class="bar"><i data-k="objBar"></i></div><span class="obj-n" data-k="objN"></span></div>
@@ -698,7 +706,7 @@ class Hud {
       <div class="hud-event hud-game" data-k="event" hidden></div>
       <div class="kill-feed hud-game" data-k="kills"></div>
       <div class="hud-subs hud-game" data-k="subs" hidden>
-        <div class="aeon mood-calme" data-k="aeon">
+        <div class="aeon mood-calme" data-k="aeon" data-act="sub-skip" data-i18n-title="hud.subSkip">
           <div class="aeon-hd"><span class="aeon-lbl">ÆON</span><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div>
           <div class="aeon-txt" data-k="aeonTxt"></div>
         </div>
@@ -870,6 +878,7 @@ class Hud {
     this.onb = { done: [false, false, false, false], base: this.slotLevels(w), allAt: 0, gone: readOnb(), sig: '' };
     this.k.steps.hidden = true; this.k.steps.classList.remove('fade');
     this.clearEvent(); this.clearKills(); this.clearSubs();
+    if (this.tuto) this.tuto.reset();
     // R key: the controls module may call this; the HUD's own R handler dedupes against it (abilityKey).
     if (c) c.onAbilityKey = () => this.abilityKey();
   }
@@ -885,6 +894,7 @@ class Hud {
     this.tickCine(dt);
     this.tickSubs(dt);
     if (!this.world || this.screen !== 'play') return;
+    if (this.tuto) this.tuto.update(dt);
     this.animateRes(dt);
     this.tickMisc(dt);
     this.tickObjPin();
@@ -1012,6 +1022,7 @@ class Hud {
     this.unlockAudio();
     this.api.start(story ? { difficulty, story: true } : { difficulty });
     this.setScreen('play');
+    if (this.tuto) this.tuto.queue();
     this.root.classList.add('play-intro');
     this.introT = 1.8;
     const w = this.world;
@@ -1075,14 +1086,15 @@ class Hud {
 
   buildHelp() {
     const tips = `<div class="help-sec">${esc(t('hud.tips.title'))}</div><ul class="help-tips">${[1, 2, 3, 4, 5].map((i) => `<li>${esc(t(`hud.tips.${i}`))}</li>`).join('')}</ul><div class="help-sec">${esc(t('hud.helpTitle'))}</div>`;
-    this.k.helpList.innerHTML = tips + helpRows()
+    const replay = this.tuto && this.screen === 'play' ? `<button class="btn-primary tuto-replay" data-act="tuto">${esc(t('tuto.replay'))}</button>` : '';
+    this.k.helpList.innerHTML = replay + tips + helpRows()
       .map((r) => `<div class="help-row">${r.k ? `<kbd>${esc(r.k)}</kbd>` : '<span></span>'}<span>${esc(r.d)}</span></div>`)
       .join('');
     this.helpBuilt = true;
   }
 
   toggleHelp() {
-    if (!this.helpBuilt) this.buildHelp();
+    this.buildHelp();
     this.k.help.hidden = !this.k.help.hidden;
   }
 
@@ -1118,7 +1130,9 @@ class Hud {
     el.className = `toast ${kind}`;
     el.textContent = text;
     this.k.toasts.appendChild(el);
-    this.toasts.push({ el, ttl });
+    const item = { el, ttl };
+    el.addEventListener('click', () => { item.ttl = Math.min(item.ttl, 0.3); });
+    this.toasts.push(item);
     while (this.toasts.length > 2) this.toasts.shift().el.remove();   // lead: 4 stacked toasts covered the centre banner
   }
 
@@ -1131,6 +1145,9 @@ class Hud {
   onClick(e) {
     const t2 = e.target;
     if (!(t2 instanceof Element)) return;
+    // tap on the dark backdrop around help / endings closes them
+    if (t2 === this.k.help) { this.k.help.hidden = true; return; }
+    if (t2 === this.k.endings) { this.k.endings.hidden = true; return; }
     let el;
     if ((el = t2.closest('[data-pid]'))) { if (this.screen === 'play') this.focusPlanet(+el.dataset.pid); return; }
     if ((el = t2.closest('[data-speed]'))) {
@@ -1175,6 +1192,15 @@ class Hud {
         if (w) { this.closePop(); w.selection.planetId = null; bus.emit('selection', w.selection); }
         break;
       case 'ability': this.useAbility(); break;
+      case 'tuto-next': if (this.tuto) this.tuto.next(); break;
+      case 'tuto-skip': if (this.tuto) this.tuto.skip(); break;
+      case 'tuto': if (this.tuto && this.screen === 'play') { this.k.help.hidden = true; this.tuto.start(); } break;
+      case 'ev-min': if (this.k.event) this.k.event.classList.toggle('min'); break;
+      case 'ao-fold': if (this.aeonEl) this.aeonEl.classList.toggle('folded'); break;
+      case 'obj-fold': this.k.obj.classList.toggle('folded'); break;
+      case 'sub-skip':
+        if (this.sub) { this.sub = null; if (!this.subQ.length) this.clearSubs(); }
+        break;
       case 'pilot': this.enterPilot(); break;
       default: break;
     }
@@ -1189,6 +1215,8 @@ class Hud {
       if (!this.k.endings.hidden) this.k.endings.hidden = true;
       else if (!this.k.help.hidden) this.k.help.hidden = true;
       else if (this.pop) this.closePop();
+      else if (this.k.event && !this.k.event.hidden && !this.k.event.classList.contains('min')) this.k.event.classList.add('min');
+      else if (this.world && this.world.selection.planetId != null) this.onAct('close-planet');
       return;
     }
     if (this.screen !== 'play' || !this.world) return;
@@ -1462,7 +1490,7 @@ class Hud {
     const choices = Array.isArray(pe.choices) ? pe.choices : [];
     const ch = choices.map((c, i) => `<button class="ev-ch" data-choice="${i}"><b>${esc(c && c.label)}</b>${c && c.hint ? `<small>${esc(c.hint)}</small>` : ''}</button>`).join('');
     el.innerHTML = `<div class="hud-panel ev-card${story ? ' story' : ''}">
-      <header class="ph-head"><span>${icon(icn)}${esc(story ? t('hud.aeonDecision') : t('hud.event'))}</span></header>
+      <header class="ph-head" data-act="ev-min"><span>${icon(icn)}${esc(story ? t('hud.aeonDecision') : t('hud.event'))}</span><b class="ev-left"></b><button class="x" data-act="ev-min" title="${esc(t('hud.ev.later'))}">${icon('chev')}</button></header>
       <div class="ev-body">
         <div class="ev-title">${esc(pe.title)}</div>
         <p class="ev-text">${esc(pe.text)}</p>
@@ -1473,7 +1501,9 @@ class Hud {
       </div>
     </div>`;
     el.hidden = false;
+    el.classList.remove('min');
     this.evEl = {
+      left: el.querySelector('.ev-left'),
       bar: el.querySelector('.ev-timer i'), foot: el.querySelector('.ev-foot'),
       ch: el.querySelector('.ev-choices'), res: el.querySelector('.ev-res'), pe,
     };
@@ -1495,6 +1525,7 @@ class Hud {
     const dc = pe.defaultChoice;
     const dl = typeof dc === 'number' ? ((pe.choices || [])[dc] || {}).label : dc;
     setText(this.evEl.foot, `${dl ? t('hud.defaultChoice', { label: dl }) : ''}${Math.ceil(rem)} s`);
+    setText(this.evEl.left, `${Math.ceil(rem)} s`);
   }
 
   chooseEvent(i) {
@@ -1524,7 +1555,8 @@ class Hud {
     if (!this.aeonEl) {
       this.aeonEl = document.createElement('div');
       this.aeonEl.className = 'hud-panel aeon-order';
-      this.aeonEl.innerHTML = `<header class="ph-head"><span data-i18n="hud.aeonOrder">${esc(t('hud.aeonOrder'))}</span><b class="ao-t"></b></header><div class="ao-text"></div>`;
+      this.aeonEl.innerHTML = `<header class="ph-head" data-act="ao-fold"><span data-i18n="hud.aeonOrder">${esc(t('hud.aeonOrder'))}</span><b class="ao-t"></b><button class="x" data-act="ao-fold" title="${esc(t('hud.fold'))}">${icon('chev')}</button></header><div class="ao-text"></div>`;
+      if (document.body.classList.contains('mobile')) this.aeonEl.classList.add('folded');
     }
     // lead: first in the right column so it never overlaps the planet panel; renderRight() rewrites the column's
     // innerHTML, so re-attach whenever it got detached
@@ -1610,6 +1642,8 @@ class Hud {
   }
 
   tickSubs(dt) {
+    if (this.tuto && this.tuto.active) { if (this.k.subs) this.k.subs.hidden = true; return; }
+    if (this.sub && this.k.subs.hidden) this.k.subs.hidden = false;
     let s = this.sub;
     if (!s) {
       if (!this.subQ.length) return;
@@ -1874,6 +1908,7 @@ class Hud {
 
   renderSteps() {
     const w = this.world, O = this.onb, el = this.k.steps;
+    if (this.tuto) { el.hidden = true; w.onboarding = this.tuto.active; document.body.dataset.ob = ''; return; }
     if (O.gone) { el.hidden = true; w.onboarding = false; document.body.dataset.ob = ''; return; }
     const d = O.done;
     if (!d[0]) { const p = this.selPlanet(); if (p && p.owner === 0) d[0] = true; }
@@ -2170,7 +2205,7 @@ class Hud {
       const s = w.shipsById.get(id);
       if (s && !s.dead && s.owner === 0) ships.push(s);
     }
-    if (ships.length && !this.tipsSeen.pilot) {
+    if (ships.length && !this.tipsSeen.pilot && !document.body.classList.contains('mobile')) {
       this.markTip('pilot');
       this.toast(t('hud.toast.pilotTip'), 'info', 6);
     }

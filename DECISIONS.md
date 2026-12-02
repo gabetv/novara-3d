@@ -45,3 +45,13 @@ Retour joueur : « menus injouables sur mobile ». Le téléphone se joue à l'h
 « Tournez votre téléphone » et simulation en pause (main.js `portraitLocked`). Lancer une partie demande le plein
 écran + verrouillage paysage (Android Chrome ; iOS l'ignore, l'écran de rotation prend le relais). Menu en deux
 colonnes sans défilement (844x390 et 740x340 vérifiés en émulation). Panneau planète = volet à droite, pouvoirs centrés en bas.
+
+## Tutoriel guidé + tout se ferme (2026-12-02)
+Retour joueur : « menus qui se chevauchent, durs à fermer, boîtes de dialogue impossibles à fermer, il faut un vrai tuto ».
+- `src/ui/tutorial.js` (interrupteur `FEATURES.tutorial`) remplace la liste « Premiers pas » : 10 étapes, une carte à la
+  fois + projecteur sur l'élément ou la planète à toucher, partie en pause, étapes d'action validées automatiquement,
+  « Passer le tutoriel » toujours visible, rejouable depuis l'aide (?). Une seule fois par navigateur (`novara.tuto.done`).
+- Pendant le tutoriel : colonne gauche, ordre d'ÆON, événements, sous-titres, alertes masqués.
+- Fermeture : décision (événement) réductible en pastille, ordre d'ÆON et objectif repliables, sous-titres d'ÆON passés
+  au toucher, toasts fermés au toucher, aide/fins fermées en touchant le fond, Échap ferme la fenêtre du dessus.
+- Mobile : liste de construction en fenêtre à droite, barre de flotte réduite à une bande, cibles de fermeture 38 px.

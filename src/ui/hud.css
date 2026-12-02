@@ -871,3 +871,88 @@ body.mobile .hud-right .hint { display: none; }
   body.mobile .hud-root .hud-left { bottom: 4px; max-height: calc(100vh - 58px); width: 214px; }
   body.mobile .hud-root .hud-fleet { left: 226px; right: 142px; bottom: 76px; }
 }
+
+/* ======================= tutorial + "everything closes" pass =======================
+ * Guided tutorial (ui/tutorial.js): one coach card + a spotlight ring; the rest of the HUD that is not part of the
+ * lesson is hidden so nothing overlaps. Every card can be folded or closed; ÆON's lines skip on tap. */
+.hud-root .tuto { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+.tuto-ring {
+  position: fixed; border: 3px solid var(--cyan); border-radius: 10px; pointer-events: none;
+  box-shadow: 0 0 0 9999px rgba(2, 5, 14, 0.42), 0 0 22px rgba(94, 242, 232, 0.8), inset 0 0 14px rgba(94, 242, 232, 0.35);
+  animation: tutoPulse 1.4s ease-in-out infinite; transition: left .25s ease, top .25s ease, width .25s ease, height .25s ease;
+}
+.tuto-ring.round { border-radius: 50%; }
+@keyframes tutoPulse { 0%, 100% { border-color: rgba(94, 242, 232, 0.65); } 50% { border-color: #c9fffb; } }
+.tuto-card {
+  position: fixed; width: min(340px, calc(100vw - 16px)); padding: 12px 14px 12px; pointer-events: auto;
+  border-color: rgba(94, 242, 232, 0.75); box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55), 0 0 18px rgba(94, 242, 232, 0.25);
+  transition: left .2s ease, top .2s ease;
+}
+.tuto-hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tuto-n { font: 700 12px 'Exo 2', sans-serif; letter-spacing: .14em; color: var(--cyan); }
+.tuto-skip { background: none; border: 1px solid rgba(143, 163, 196, 0.4); border-radius: 4px; color: var(--dim); font-size: 13px; padding: 5px 9px; min-height: 30px; }
+.tuto-skip:hover { color: #fff; border-color: var(--cyan); }
+.tuto-t { margin-top: 8px; font: 700 20px/1.15 'Exo 2', sans-serif; color: #fff; }
+.tuto-x { margin: 6px 0 0; font-size: 15.5px; line-height: 1.4; color: #d6e4fb; }
+.tuto-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.tuto-wait { font-size: 12.5px; color: var(--dim); }
+.tuto-wait.act { color: var(--cyan); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; animation: tutoPulse 1.4s ease-in-out infinite; }
+.tuto-next { min-width: 112px; min-height: 38px; }
+.tuto-replay { width: 100%; margin: 4px 0 10px; min-height: 40px; }
+/* while the tutorial runs, only the lesson is on screen */
+body.tuto-on .hud-root .hud-left, body.tuto-on .hud-root .aeon-order, body.tuto-on .hud-root .hud-event,
+body.tuto-on .hud-root .kill-feed, body.tuto-on .hud-root .hud-alert, body.tuto-on .obj-pin,
+body.tuto-on .hud-root .hud-subs, body.tuto-on .hud-root .hud-fight { display: none !important; }
+
+/* fold / minimise controls */
+.ph-head[data-act] { cursor: pointer; }
+.ph-head .x .ico { transition: transform .2s ease; }
+.aeon-order .ph-head .x, .obj-card .ph-head .x { margin-left: 6px; }
+.aeon-order.folded .ao-text, .obj-card.folded .obj-body { display: none; }
+.aeon-order.folded .ph-head, .obj-card.folded .ph-head { border-bottom: 0; }
+.aeon-order.folded .ph-head .x .ico, .obj-card.folded .ph-head .x .ico { transform: rotate(-90deg); }
+.ev-card .ph-head .ev-left { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--warn); }
+.ev-card .ph-head .x { margin-left: 6px; }
+.hud-root .hud-event.min .ev-body { display: none; }
+.hud-root .hud-event.min .ev-card .ph-head { border-bottom: 0; animation: tutoPulse 1.4s ease-in-out infinite; border: 1px solid transparent; }
+.hud-root .hud-event.min .ph-head .x .ico { transform: rotate(180deg); }
+.hud-root .hud-event.min { width: auto; top: 54px; transform: none; }
+.hud-root .hud-subs .aeon { pointer-events: auto; cursor: pointer; }
+.toast { cursor: pointer; }
+
+/* mobile: bigger close targets, modal build list, event card and ÆON lines out of the way */
+body.mobile .x { width: 38px; height: 38px; }
+body.mobile .x .ico { width: 18px; height: 18px; }
+body.mobile .ph-head { min-height: 40px; padding-top: 2px; padding-bottom: 2px; }
+body.mobile .hud-root .hud-left { scrollbar-width: none; }
+body.mobile .hud-root .hud-left::-webkit-scrollbar { display: none; }
+body.mobile .hud-root .hud-pop {
+  left: 50% !important; top: 50% !important; transform: translate(-50%, -50%); width: min(430px, 92vw);
+  max-height: calc(100vh - 24px); z-index: 30; box-shadow: 0 0 0 9999px rgba(2, 5, 14, 0.5), 0 10px 30px rgba(0, 0, 0, 0.6);
+}
+body.mobile .hud-root .hud-event { left: 50%; right: auto; top: 54px; transform: translateX(-50%); width: min(430px, 64vw); max-height: calc(100vh - 62px); overflow: auto; z-index: 25; }
+body.mobile .hud-root .hud-event.min { width: auto; max-width: 64vw; }
+body.mobile .hud-root .hud-subs { top: 54px; bottom: auto; width: min(460px, 56vw); z-index: 8; }
+body.mobile .hud-subs .aeon-txt { font-size: 14px; }
+body.mobile .hud-root .kill-feed { top: 54px; right: 140px; width: 230px; font-size: 12px; }
+body.mobile .tuto-card { width: min(300px, 44vw); padding: 9px 11px; }
+body.mobile .tuto-t { font-size: 17px; margin-top: 4px; }
+body.mobile .tuto-x { font-size: 13.5px; line-height: 1.32; }
+body.mobile .tuto-foot { margin-top: 7px; }
+/* mobile build list: right-aligned modal (the coach card / the 3D stay visible on the left), no sideways scroll */
+body.mobile .hud-root .hud-pop { left: auto !important; right: max(8px, env(safe-area-inset-right)); transform: translateY(-50%); width: min(430px, 56vw); overflow-x: hidden; scrollbar-width: thin; }
+/* mobile fleet bar: one slim strip above the powers dock (count + ability + stop + deselect), no ship table */
+body.mobile .hud-root .hud-fleet { left: 50% !important; right: auto !important; bottom: 74px !important; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 290px); }
+body.mobile .hud-fleet > .hud-panel { padding: 5px 8px; gap: 8px; align-items: center; }
+body.mobile .hud-fleet .fl-chips, body.mobile .hud-fleet .fl-pow, body.mobile .hud-fleet [data-act="pilot"],
+body.mobile .hud-fleet .fl-btns [data-fleet="all"] { display: none; }
+body.mobile .hud-fleet .fl-title { min-width: 0; }
+body.mobile .hud-fleet .fl-title > span { font-size: 11px; }
+body.mobile .hud-fleet .fl-side { flex: none; min-width: 0; }
+body.mobile .hud-fleet .fl-btns { flex-wrap: nowrap; }
+body.mobile .hud-fleet .fl-btns .btn-ghost { height: 36px; font-size: 13px; padding: 0 10px; white-space: nowrap; }
+/* mobile: a minimised decision is a small chip (icon + seconds) next to the left column, clear of ÆON's order */
+body.mobile .hud-root .hud-event.min { left: 226px; transform: none; max-width: none; }
+body.mobile .hud-event.min .ph-head > span { max-width: 20px; overflow: hidden; white-space: nowrap; }
+body.mobile .hud-event.min .ph-head { gap: 6px; padding-left: 8px; padding-right: 4px; }
+body.mobile .hud-fleet kbd, body.mobile .hud-fleet .ab-key { display: none; }
