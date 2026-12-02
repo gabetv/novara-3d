@@ -72,7 +72,7 @@ export const CONTROLS_HELP = HELP_IDS.map((id) => ({
 }));
 
 const DEG = Math.PI / 180;
-const PITCH_MIN = 35 * DEG, PITCH_MAX = 80 * DEG, PITCH_DEF = 52 * DEG;
+const PITCH_MIN = 22 * DEG, PITCH_MAX = 80 * DEG, PITCH_DEF = 52 * DEG;
 const DIST_MIN = 45, DIST_MAX = 2000, DIST_DEF = 300;
 const RADIUS_MAX = 1250;
 const SMOOTH = 0.14;          // critically-damped spring smoothing time (s): ~0.6 s to settle
@@ -392,6 +392,7 @@ export function createControls(ctx, world, views) {
     if (f || r) pan(f, r, dt * 0.6);
   }
 
+  function sstep01(x) { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); }
   function startShipFollow(id) {
     cancelFly();
     followPlanet = null;
@@ -479,11 +480,15 @@ export function createControls(ctx, world, views) {
     }
     if (fly) clampGoal();
 
-    const cp = Math.cos(cur.pitch);
+    // "wow" pass: the closer the camera, the flatter the view (side-on battles, horizon behind the ships);
+    // the strategic top-down angle comes back as you zoom out
+    const near = 1 - sstep01((cur.dist - 110) / (700 - 110));
+    const pe = Math.max(PITCH_MIN, cur.pitch - near * 22 * DEG);
+    const cp = Math.cos(pe);
     const d = cur.dist * (1 + breath);
     camera.position.set(
       cur.tx + d * cp * Math.cos(cur.yaw),
-      d * Math.sin(cur.pitch),
+      d * Math.sin(pe),
       cur.tz + d * cp * Math.sin(cur.yaw),
     );
 
@@ -700,7 +705,7 @@ export function createControls(ctx, world, views) {
     const p = world.planets[hit.id];
     if (!p) return;
     if (dbl) {
-      flyTo(p.pos, p.radius * 9, goal.yaw, goal.pitch, 1.2);
+      flyTo(p.pos, p.radius * 6, goal.yaw, goal.pitch, 1.2);
       selectPlanet(p.id, shift);
       emitSel();
       return;
@@ -1207,6 +1212,12 @@ export function createControls(ctx, world, views) {
   return {
     update,
     focus,
+    /** follow a ship at `dist` (simple mode: watch the fleet fly to its target) */
+    followShip(id, dist, yaw) {
+      startShipFollow(id);
+      if (dist != null) goal.dist = clamp(dist, DIST_MIN, DIST_MAX);
+      if (typeof yaw === 'number') goal.yaw = cur.yaw + wrapPi(yaw - cur.yaw);
+    },
     flyTo,
     beginTargeting,
     cancelTargeting() { finishTargeting(); },   // programmatic: ends the mode without calling onCancel

@@ -221,8 +221,20 @@ export function createSimple(hud, H) {
     if (!ids.length) return false;
     issueOrder(W(), ids, { type: 'attackPlanet', planetId: p.id });
     hud.toast(t('simple.sent', { name: p.name }), 'good');
+    watchFleet(p);
     if (navigator.vibrate) { try { navigator.vibrate(15); } catch (_) { /* ignore */ } }
     return true;
+  }
+  /** action cam: ride along with the lead ship of the attack, low and close */
+  function watchFleet(p) {
+    const c = hud.controls;
+    if (!c || !c.followShip) { focus(p); return; }
+    let lead = null, bd = Infinity;
+    for (const s of myShips()) {
+      const d = (s.pos.x - p.pos.x) ** 2 + (s.pos.z - p.pos.z) ** 2;
+      if (d < bd) { bd = d; lead = s; }
+    }
+    if (lead) c.followShip(lead.id, 120, sunSide(p)); else focus(p);
   }
   function doDefend(p) {
     const ids = myShips().map((s) => s.id);
@@ -231,7 +243,9 @@ export function createSimple(hud, H) {
     hud.toast(t('simple.defending', { name: p.name }), 'good');
     return true;
   }
-  function focus(p, k = 9) { if (hud.controls && p) hud.controls.focus({ x: p.pos.x, y: p.pos.y, z: p.pos.z }, p.radius * k, false); }
+  /** camera yaw that puts the sun behind the camera, a little off-axis (lit 3/4 view, never into the glare) */
+  const sunSide = (p) => Math.atan2(p.pos.z, p.pos.x) + Math.PI - 0.5;
+  function focus(p, k = 5.5) { if (hud.controls && p) hud.controls.focus({ x: p.pos.x, y: p.pos.y, z: p.pos.z }, p.radius * k, false, sunSide(p)); }
   function closeSheet() { const w = W(); w.selection.planetId = null; bus.emit('selection', w.selection); }
 
   /* ---------- the planet sheet ---------- */
@@ -305,7 +319,7 @@ export function createSimple(hud, H) {
     for (const pid of hud.threat || []) {
       const p = w.planets[pid];
       if (!p || p.owner !== 0) continue;
-      if (ships.length) return { key: `def${pid}`, txt: t('simple.adv.threat', { name: p.name }), btn: t('simple.adv.defend'), warn: true, run: () => { doDefend(p); focus(p, 10); } };
+      if (ships.length) return { key: `def${pid}`, txt: t('simple.adv.threat', { name: p.name }), btn: t('simple.adv.defend'), warn: true, run: () => { doDefend(p); focus(p, 6); } };
       const dc = defChoice(p);
       if (dc && dc.ok) return { key: `tur${pid}`, txt: t('simple.adv.threat', { name: p.name }), btn: t('simple.adv.turret'), warn: true, run: () => doBuild(p, dc) };
     }
@@ -328,11 +342,11 @@ export function createSimple(hud, H) {
       if (att >= Math.ceil(ships.length / 2)) {
         const ap = ships.find(attacking);
         const P = w.planets[ap.order.planetId];
-        if (P) return { key: `go${P.id}`, txt: t('simple.adv.going', { name: P.name }), btn: t('simple.adv.see'), run: () => focus(P, 9), passive: true, also: true };
+        if (P) return { key: `go${P.id}`, txt: t('simple.adv.going', { name: P.name }), btn: t('simple.adv.see'), run: () => watchFleet(P), passive: true, also: true };
       }
       const c = chance(tgt);
       if (c === 'good' || (c === 'even' && ships.length >= 6)) {
-        return { key: `atk${tgt.id}`, txt: t('simple.adv.attack', { name: tgt.name, c: chanceTxt(c) }), btn: t('simple.adv.attackBtn'), run: () => { doAttack(tgt); focus(tgt, 10); } };
+        return { key: `atk${tgt.id}`, txt: t('simple.adv.attack', { name: tgt.name, c: chanceTxt(c) }), btn: t('simple.adv.attackBtn'), run: () => { doAttack(tgt); } };
       }
     }
     // 3. economy / fleet, whichever is affordable (alternate: economy while income is small)

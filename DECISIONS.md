@@ -71,3 +71,11 @@ Retour joueur : « compliqué à prendre en main » — trop d'infos, commandes 
   (première capture 6/24 en simulation). La première cible (`world.firstTargetId`) est maintenant un avant-poste
   indépendant sans défense, qui n'est la cible de départ d'aucune IA, et que l'IA laisse au joueur pendant 300 s
   (24/24 captures en simulation, 8 graines × 3 difficultés).
+
+## Passe « wow » caméra et couleurs (2026-12-02)
+Retour joueur : « on perd le wow, c'est dézoomé, certaines couleurs saturées masquent l'action ».
+- Caméra : plus on zoome, plus la vue s'aplatit (jusqu'à −22°, plancher 22°) : batailles de profil, plan stratégique en dézoomant.
+  Cadrages planète ×9 rayons → ×5,5–6. Mode simple : « Attaquer » et « Voir » font suivre le vaisseau de tête à 120 u,
+  caméra placée côté soleil (lumière dans le dos, plus de contre-jour qui blanchissait la cible).
+- Couleurs : orbites qui s'effacent en zoomant (opacité 0,12 près → 1 en vue système), géantes gazeuses moins contrastées
+  et moins saturées (36 %), repère d'objectif masqué pendant la caméra d'action, carte objectif plus fine sur téléphone.

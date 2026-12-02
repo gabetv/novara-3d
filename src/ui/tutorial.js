@@ -155,7 +155,7 @@ export function createTutorial(hud) {
     { id: 'swelcome', next: 'tuto.go' },
     {
       id: 'home', mob: true,
-      enter: () => { const h = home(); if (h && hud.controls) hud.controls.focus(h.pos, h.radius * 8, false); },
+      enter: () => { const h = home(); if (h && hud.controls) hud.controls.focus(h.pos, h.radius * 6, false); },
       target: () => ({ planet: home() }),
       done: sheetOpenOnHome,
     },
@@ -174,7 +174,7 @@ export function createTutorial(hud) {
       enter: () => {
         const w = W();
         if (w.selection.planetId != null) { w.selection.planetId = null; bus.emit('selection', w.selection); }   // close the home sheet
-        const c = captureTarget(); if (c && hud.controls) hud.controls.focus(c.pos, Math.max(140, c.radius * 11), false);
+        const c = captureTarget(); if (c && hud.controls) hud.controls.focus(c.pos, Math.max(110, c.radius * 7.5), false);
       },
       vars: () => ({ name: (captureTarget() || {}).name || '' }),
       target: () => ({ planet: captureTarget() }),
@@ -192,7 +192,7 @@ export function createTutorial(hud) {
     { id: 'res', target: () => ({ el: q('.res-bar') }) },
     {
       id: 'home', mob: true,
-      enter: () => { const h = home(); if (h && hud.controls) hud.controls.focus(h.pos, h.radius * 8, false); },
+      enter: () => { const h = home(); if (h && hud.controls) hud.controls.focus(h.pos, h.radius * 6, false); },
       target: () => ({ planet: home() }),
       done: () => { const p = hud.selPlanet(); return !!p && p.owner === 0; },
     },
@@ -230,7 +230,7 @@ export function createTutorial(hud) {
         const h = home(), c = captureTarget();
         if (!h || !c || !hud.controls) return;
         // the planet to capture in the middle of the screen, big enough to tap
-        hud.controls.focus(c.pos, Math.max(140, c.radius * 11), false);
+        hud.controls.focus(c.pos, Math.max(110, c.radius * 7.5), false);
       },
       vars: () => ({ name: (captureTarget() || {}).name || '' }),
       target: () => (hud.playerSel().length ? { planet: captureTarget() } : { el: visible(q('[data-fleet="all"]')) }),

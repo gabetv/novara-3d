@@ -507,13 +507,13 @@ void main(){
   float s = 0.5 + 0.5 * sin(band * 3.1416);
   float t = smoothstep(0.15, 0.85, s);
   vec3 col = mix(uD, uM, t);
-  col = mix(col, uL, smoothstep(0.8, 1.0, s) * 0.8);
+  col = mix(col, uL, smoothstep(0.8, 1.0, s) * 0.45);
   float turb = fb(q * 7.0 + vec3(uSeed * 2.0, uTime * 0.03, 0.0));
   col *= 0.9 + 0.2 * turb;
   vec3 n = normalize(vN);
   float nd = dot(n, normalize(uSun));
   float lit = 0.34 + 0.95 * smoothstep(-0.3, 0.85, nd);
-  col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 0.5) * 0.85;   // readability: less candy, no neon
+  col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 0.36) * 0.8;   // readability: less candy, no neon
   gl_FragColor = vec4(col * lit, 1.0);
 }`;
 /* city lights: additive dots, visible only where the surface faces away from the sun (smooth terminator) */
@@ -1028,6 +1028,8 @@ export function createPlanetViews(ctx, world) {
       const p = w.planets[i];
       if (p && orbitOwner[i] !== p.owner) { orbitOwner[i] = p.owner; paintOrbit(w, i, p.owner); }
     }
+    // orbit guides are for the strategic view: they fade out as the camera comes down to the action
+    orbit.material.opacity = 0.12 + 0.88 * sstep(160, 900, ctx.camera.position.y);
     const lk = 2.0 + 0.5 * Math.sin(time * 1.6); // HDR lava pulse (blooms)
     mats.lava.color.setRGB(lk, 0.48 * lk, 0.16 * lk);
     for (const v of views) updateView(v, w, dt, alpha);

@@ -1040,3 +1040,8 @@ body.mobile .sb-main small { font-size: 12.5px; }
   body.mobile .hud-root .hud-menu .menu-card { grid-template-areas:
       "logo dsec" "sub diff" "lsec ddesc" "lang story" "voice row" "simple row" "keys keys"; }
 }
+/* wow pass: on a phone the objective card is a slim strip (text + progress), the 3D keeps the screen */
+body.mobile .obj-card .obj-rew { display: none; }
+body.mobile .obj-card .obj-text { font-size: 12.5px; line-height: 1.3; }
+body.mobile .obj-card .obj-body { padding-top: 4px; padding-bottom: 2px; }
+body.mobile .hud-root .hud-left { width: 196px; }

@@ -1116,7 +1116,7 @@ class Hud {
     w.selection.planetId = id;
     w.selection.ships.clear();
     bus.emit('selection', w.selection);
-    if (this.controls) this.controls.focus({ x: p.pos.x, y: p.pos.y, z: p.pos.z }, p.radius * 9, false);
+    if (this.controls) this.controls.focus({ x: p.pos.x, y: p.pos.y, z: p.pos.z }, p.radius * 6, false);
     this.sig = {};
   }
 
@@ -2290,7 +2290,7 @@ class Hud {
     const w = this.world, os = w.objectives || [];
     const o = os.find((x) => x.state === 'active' && !x.bonus) || os.find((x) => x.state === 'active');
     if (!o) return null;
-    if (o.planetId != null && w.planets[o.planetId]) { const p = w.planets[o.planetId]; return { x: p.pos.x, y: p.pos.y + p.radius * 1.3, z: p.pos.z, label: p.name, dist: p.radius * 9 }; }
+    if (o.planetId != null && w.planets[o.planetId]) { const p = w.planets[o.planetId]; return { x: p.pos.x, y: p.pos.y + p.radius * 1.3, z: p.pos.z, label: p.name, dist: p.radius * 6 }; }
     const home = w.planets.find((p) => p.owner === 0 && p.home) || w.planets.find((p) => p.owner === 0);
     if (o.kind === 'destroy' || o.kind === 'hunt') {
       const ref = home ? home.pos : { x: 0, z: 0 };
@@ -2302,7 +2302,7 @@ class Hud {
       }
       if (best) return { x: best.pos.x, y: best.pos.y + 10, z: best.pos.z, label: t('hud.objpin.enemy'), dist: 320 };
     }
-    if (o.kind === 'build' && home) return { x: home.pos.x, y: home.pos.y + home.radius * 1.3, z: home.pos.z, label: home.name, dist: home.radius * 9 };
+    if (o.kind === 'build' && home) return { x: home.pos.x, y: home.pos.y + home.radius * 1.3, z: home.pos.z, label: home.name, dist: home.radius * 6 };
     return null;
   }
 
@@ -2318,7 +2318,8 @@ class Hud {
       this.root.appendChild(el);
     }
     const cam = window.NV3 && window.NV3.ctx && window.NV3.ctx.camera;
-    if (!tg || !cam || this.world.onboarding) { el.hidden = true; return; }
+    const cs = this.camState();
+    if (!tg || !cam || this.world.onboarding || (cs && cs.followShip != null)) { el.hidden = true; return; }
     el.hidden = false;
     el.title = t('hud.objpin.go');
     const lb = el.querySelector('b');
