@@ -52,6 +52,7 @@ function attackable(w, f, p) {
   const of = w.factions[p.owner];
   if (!of || !of.alive) return false;
   if (of.player && w.t < graceOf(w)) return false;
+  if (of.player && f.ai && f.ai.pact) return false;   // phase 4: truce or alliance with the player
   return true;
 }
 

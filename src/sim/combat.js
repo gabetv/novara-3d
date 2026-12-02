@@ -382,7 +382,7 @@ function captureStep(w, p, dt) {
   for (let f = 0; f < 16; f++) {
     if (counts[f] > 0) { distinct++; who = f; n = counts[f]; }
   }
-  if (distinct === 1 && who !== p.owner && p.defense.turretHp <= 0) {
+  if (distinct === 1 && who !== p.owner && isEnemy(who, p.owner) && p.defense.turretHp <= 0) {   // phase 4: no capture across a pact
     if (cap.by !== who) { cap.by = who; cap.p = 0; }
     cap.p += (dt / COMBAT.captureTime) * Math.min(4, 1 + 0.25 * (n - 1)) * traitCapture(p);
     if (cap.p >= 1) completeCapture(w, p, who);
@@ -410,7 +410,11 @@ function updateOutcome(w) {
   const need = dominationNeed(w.planets.length);
   if (factionPlanets[0] >= need) { w.outcome = { winner: 0, t: w.t, domination: true }; return; }
   for (const f of w.factions) {
-    if (f.id !== 0 && f.alive && factionPlanets[f.id] >= need) { w.outcome = { winner: f.id, t: w.t, domination: true }; return; }
+    if (f.id !== 0 && f.alive && factionPlanets[f.id] >= need) {
+      // phase 4: an ally's domination (with its planets and ours) is a shared victory
+      w.outcome = f.ai && f.ai.ally ? { winner: 0, t: w.t, domination: true, alliance: f.id } : { winner: f.id, t: w.t, domination: true };
+      return;
+    }
   }
   let aiAlive = false;
   for (const f of w.factions) if (f.id !== 0 && f.alive) { aiAlive = true; break; }

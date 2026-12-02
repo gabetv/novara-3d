@@ -23,6 +23,7 @@ export const FEATURES = {
   minimap: true,
   tutorial: true,
   happenings: true,      // raids, mothership, comets, solar storms (sim/happenings.js)
+  diplomacy: true,       // phase 4: truces, alliances, trade and tribute with the AI empires (sim/diplomacy.js)
   colony: true,          // new games start on the ground of Novara Prime (sim/surface.js, render/surface.js)
   swarm: true,           // the Swarm, self-replicating machines hostile to everybody (sim/swarm.js)
   debugHud: false,       // fps / ms overlay (press F3)

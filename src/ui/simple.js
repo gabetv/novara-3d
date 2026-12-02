@@ -630,7 +630,8 @@ export function createSimple(hud, H) {
     let tgt = obj ? w.planets[obj.planetId] : ft && ft.owner !== 0 ? ft : null;
     if (!tgt || (ships.length && chance(tgt) !== 'good')) {
       // the most takeable of the 4 nearest non-owned worlds (independents first); keeps the pace up
-      const near = w.planets.filter((p) => p.owner !== 0 && known(p))
+      const atPeace = (p) => p.owner > 0 && w.factions[p.owner] && w.factions[p.owner].ai && w.factions[p.owner].ai.pact;   // phase 4
+      const near = w.planets.filter((p) => p.owner !== 0 && known(p) && !atPeace(p))
         .map((p) => ({ p, d: Math.hypot(p.pos.x - home.pos.x, p.pos.z - home.pos.z) + (p.owner >= 0 ? 250 : 0) }))
         .sort((a, b) => a.d - b.d).slice(0, 4);
       const rank = { good: 0, even: 1, low: 2 };

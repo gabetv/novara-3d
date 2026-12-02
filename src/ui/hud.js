@@ -16,6 +16,7 @@ import { createTutorial } from './tutorial.js';
 import { createSimple } from './simple.js';
 import { createResearch } from './research.js';
 import { createSurfaceUI } from './surfaceui.js';
+import { createDiplomacy } from './diplomacy.js';
 import { fogOn, chartedShare, FOG_N } from '../sim/fog.js';
 import { TRAITS, traitName, traitDesc } from '../sim/traits.js';
 
@@ -526,6 +527,7 @@ const ICON = {
   warn: '<path d="M12 3.5 22 20.5H2z"/><path d="M12 10v5M12 17.8v.2"/>',
   pause: '<path d="M8 5v14M16 5v14"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  handshake: '<path d="M2.5 11.5 6 8l4 1.5 3-2 4.5 1 4 3"/><path d="M6 8v6l4 3.5c.8.6 1.8.6 2.5 0l5.5-4.5"/><path d="M10 14l2 1.5M12.5 12.5l2 1.5"/>',
   home: '<path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
   planet: '<circle cx="12" cy="12" r="6"/><path d="M2.5 14.5c3 2 16 -3 19 -7"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
@@ -679,6 +681,7 @@ class Hud {
     this.simple.paintAuto();
     this.research = createResearch(this, { icon, esc, costHtml, fmt });
     this.surf = createSurfaceUI(this, { icon, esc, costHtml, fmt }, this.api);
+    this.diplo = createDiplomacy(this, { icon, esc });
     if (this.k.simpleChk) {
       this.k.simpleChk.checked = this.simple.on;
       this.k.simpleChk.addEventListener('change', (e) => this.simple.set(!!e.target.checked));
@@ -706,6 +709,7 @@ class Hud {
           <div class="planet-count">${icon('flame')}<span data-i18n="hud.planets"></span> <b data-k="planets">0/0</b></div>
           <div class="top-btns">
             <button class="ghost research-btn" data-act="research" data-i18n-title="res.title">${icon('flask')}</button>
+            <button class="ghost dip-btn" data-act="diplomacy" data-i18n-title="dp.title">${icon('handshake')}</button>
             <button class="ghost auto-btn" data-sact="auto" data-i18n-title="simple.autoTitle"><span data-i18n="simple.auto"></span></button>
             <div class="snd" data-k="snd" hidden>
               <button class="ghost" data-act="mute" data-i18n-title="hud.sound">${icon('vol')}</button>
@@ -976,6 +980,7 @@ class Hud {
     if (this.tuto) this.tuto.update(dt);
     if (this.simple) this.simple.update(dt);
     if (this.research) this.research.update(dt);
+    if (this.diplo) this.diplo.update(dt);
     this.tickHappenings();
     this.animateRes(dt);
     this.tickMisc(dt);
@@ -1359,6 +1364,7 @@ class Hud {
       case 'ability': this.useAbility(); break;
       case 'tuto-next': if (this.tuto) this.tuto.next(); break;
       case 'research': if (this.research) this.research.toggle(); break;
+      case 'diplomacy': if (this.diplo) this.diplo.toggle(); break;
       case 'surface': { const p = this.selPlanet(); if (p && (p.owner === 0 || !fogOn(this.world) || p.known) && this.api.enterSurface) { this.closePop(); this.api.enterSurface(p.id); } break; }   // phase 2: any discovered world can be visited
       case 'install':
         if (this.installEv) {

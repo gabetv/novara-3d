@@ -16,6 +16,7 @@ import { assignTraits } from './traits.js';
 import { initSwarm, stepSwarm } from './swarm.js';
 import { stepColony } from './surface.js';
 import { initPoi, stepExpeditions } from './expeditions.js';
+import { initDiplomacy, stepDiplomacy } from './diplomacy.js';
 import { stepStory } from '../story/story.js';
 
 /* ---------- helpers (used by every sim module) ---------- */
@@ -179,6 +180,7 @@ export function createWorld({ seed = (Math.random() * 2 ** 31) >>> 0, difficulty
   initExplore(w);   // solid asteroids + relics (own rng stream)
   initHappenings(w);   // raids, mothership, comets, solar storms (own rng stream)
   initSwarm(w);        // the Swarm: a common enemy that wakes up after ~7 min (own rng stream)
+  initDiplomacy(w);    // phase 4: attitudes, truces and alliances with the AI empires
   initPoi(w);          // phase 3: sites to explore on the planets' surfaces
   initFog(w);          // fog of war: the game starts in a small charted pocket around Novara Prime
   return w;
@@ -206,6 +208,7 @@ export function step(w, dt) {
   // (ship.mods computed here apply from the next step: one 33 ms step of lag, invisible.)
   stepAbilities(w, dt);   // energy, buffs → ship.mods, delayed power effects, AI powers
   stepEvents(w, dt);      // objectives, choice events, veterancy
+  stepDiplomacy(w, dt);   // phase 4: attitudes, offers, allied help
   if (w.story) stepStory(w, dt);   // ÆON narrator, cycles, branching, endings (ENGAGE.md §8)
   removeDeadShips(w);
 }
