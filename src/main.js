@@ -1,5 +1,5 @@
 // NOVARA 3D — boot + main loop (lead).
-import { FEATURES, SIM } from './config.js';
+import { FEATURES, SIM, QUALITY } from './config.js';
 import { createWorld, step } from './sim/world.js';
 import { createScene } from './render/scene.js';
 import { createPlanetViews } from './render/planets.js';
@@ -13,6 +13,21 @@ import { createPilot } from './ui/pilot.js';
 import { initStory } from './story/story.js';
 import { createPerf, runBenchmark } from './perf.js';
 
+// mobile pass: phones / tablets (touch-first, or ?mobile=1 to force) get the compact HUD and a lighter renderer
+{
+  const qs = new URLSearchParams(location.search);
+  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  const small = Math.min(screen.width || 9999, screen.height || 9999) < 600;
+  const mobile = qs.get('mobile') === '1' || (qs.get('mobile') !== '0' && coarse && (small || !matchMedia('(hover: hover)').matches));
+  if (mobile) {
+    document.body.classList.add('mobile');
+    QUALITY.pixelRatioMax = Math.min(QUALITY.pixelRatioMax, 1.5);
+    FEATURES.shipShadows = false;   // one extra 2048² depth pass: too much for a phone GPU
+    FEATURES.spaceDust = false;
+    FEATURES.godRays = false;
+    FEATURES.lensFlare = false;
+  }
+}
 // URL switches for A/B performance checks: ?shadows=0 (no ship sun shadows), ?ao=0 (no baked ship AO)
 {
   const qs = new URLSearchParams(location.search);

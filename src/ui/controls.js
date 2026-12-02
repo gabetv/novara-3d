@@ -940,8 +940,112 @@ export function createControls(ctx, world, views) {
     drag = null;
   }
 
+  /* ---------- touch (mobile pass): tap = select (or order when ships are selected and the target is hostile),
+   * long press = order at that point, one finger = pan, two fingers = pinch zoom + twist rotate ---------- */
+  const touches = new Map();   // pointerId -> {x, y}
+  let tch = null;              // one-finger gesture state
+  let pinch = null;            // two-finger gesture state
+  const LONG_MS = 480, TAP_PX = 12;
+  const fakeEv = (x, y) => ({ clientX: x, clientY: y, target: dom, shiftKey: false, button: 0, preventDefault() {} });
+  function touchCentroid() {
+    let x = 0, y = 0;
+    for (const t of touches.values()) { x += t.x; y += t.y; }
+    return { x: x / touches.size, y: y / touches.size };
+  }
+  function pinchState() {
+    const [a, b] = [...touches.values()];
+    return { d: Math.max(20, Math.hypot(b.x - a.x, b.y - a.y)), ang: Math.atan2(b.y - a.y, b.x - a.x), c: touchCentroid() };
+  }
+  function onTouchDown(e) {
+    if (inPanel(e.target)) return;
+    if (targeting) { pickTarget(e.clientX, e.clientY); return; }
+    if (!enabled || cameraOverride) return;
+    e.preventDefault();
+    userInput();
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 1) {
+      tch = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, fired: false };
+      tch.timer = setTimeout(() => {
+        if (!tch || tch.moved) return;
+        tch.fired = true;
+        onTouchLong(tch.x, tch.y);
+      }, LONG_MS);
+    } else if (touches.size === 2) {
+      if (tch) { clearTimeout(tch.timer); tch.moved = true; }
+      const st = pinchState();
+      pinch = { d0: st.d, dist0: goal.dist, ang: st.ang, c: st.c };
+    }
+  }
+  function onTouchMove(e) {
+    const t = touches.get(e.pointerId);
+    if (!t) return;
+    t.x = e.clientX; t.y = e.clientY;
+    if (touches.size >= 2 && pinch) {
+      const st = pinchState();
+      cancelFly();
+      goal.dist = clamp(pinch.dist0 * (pinch.d0 / st.d), DIST_MIN, DIST_MAX);
+      let da = st.ang - pinch.ang;
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      goal.yaw -= da;
+      pinch.ang = st.ang;
+      panBy(pinch.c.x, pinch.c.y, st.c.x, st.c.y);
+      pinch.c = st.c;
+      clampGoal();
+      return;
+    }
+    if (!tch) return;
+    if (!tch.moved && Math.hypot(e.clientX - tch.x, e.clientY - tch.y) > TAP_PX) { tch.moved = true; clearTimeout(tch.timer); }
+    if (tch.moved && !tch.fired) {
+      cancelFly();
+      panBy(tch.lx, tch.ly, e.clientX, e.clientY);
+      clampGoal();
+    }
+    tch.lx = e.clientX; tch.ly = e.clientY;
+  }
+  function onTouchUp(e) {
+    if (!touches.has(e.pointerId)) return;
+    touches.delete(e.pointerId);
+    if (touches.size < 2) pinch = null;
+    if (touches.size === 0 && tch) {
+      clearTimeout(tch.timer);
+      const g = tch;
+      tch = null;
+      if (!g.moved && !g.fired && enabled) onTouchTap(g.x, g.y);
+    }
+    if (touches.size === 1 && !tch) {   // second finger lifted: keep panning with the remaining one, no tap
+      const r = [...touches.values()][0];
+      tch = { x: r.x, y: r.y, lx: r.x, ly: r.y, moved: true, fired: false, timer: 0 };
+    }
+  }
+  /** Drag the ground under the finger from screen point (ax, ay) to (bx, by). */
+  function panBy(ax, ay, bx, by) {
+    const A = groundAt(ax, ay), B = groundAt(bx, by);
+    if (!A || !B) return;
+    goal.tx -= B.x - A.x; goal.tz -= B.z - A.z;
+    followPlanet = null; followId = null;
+  }
+  function onTouchTap(x, y) {
+    const ids = mineSelectedIds();
+    if (ids.length) {
+      const hit = pickAt(x, y);
+      // with ships selected, a tap on something hostile is an order (no right click on a phone)
+      if (hit && ((hit.kind === 'ship' && hit.ship.owner !== 0) || (hit.kind === 'planet' && world.planets[hit.id] && world.planets[hit.id].owner !== 0))) {
+        rightClick(fakeEv(x, y));
+        if (navigator.vibrate) { try { navigator.vibrate(12); } catch (_) { /* ignore */ } }
+        return;
+      }
+    }
+    leftClick(fakeEv(x, y), false);
+  }
+  function onTouchLong(x, y) {
+    // long press = the right click: move to the point, defend my planet, or set the rally point of the selected planet
+    rightClick(fakeEv(x, y));
+    if (navigator.vibrate) { try { navigator.vibrate(25); } catch (_) { /* ignore */ } }
+  }
+
   function onPointerDown(e) {
     if (disposed) return;
+    if (e.pointerType === 'touch') { onTouchDown(e); return; }
     if (targeting) {
       if (inPanel(e.target)) return;
       if (e.button === 0) pickTarget(e.clientX, e.clientY);
@@ -961,6 +1065,7 @@ export function createControls(ctx, world, views) {
   }
 
   function onPointerMove(e) {
+    if (e.pointerType === 'touch') { if (!disposed) onTouchMove(e); return; }
     mx = e.clientX; my = e.clientY; pointerIn = true;
     idle = 0;
     pointerOverPanel = inPanel(e.target);
@@ -984,6 +1089,7 @@ export function createControls(ctx, world, views) {
   }
 
   function onPointerUp(e) {
+    if (e.pointerType === 'touch') { onTouchUp(e); return; }
     if (!drag || disposed) return;
     const d = drag;
     drag = null;
@@ -1088,7 +1194,8 @@ export function createControls(ctx, world, views) {
   on(dom, 'auxclick', onAuxClick);
   on(window, 'pointermove', onPointerMove);
   on(window, 'pointerup', onPointerUp);
-  on(window, 'pointercancel', cancelDrag);
+  on(window, 'pointercancel', (e) => { if (e.pointerType === 'touch') onTouchUp(e); else cancelDrag(); });
+  dom.style.touchAction = 'none';   // the game handles pan / pinch itself
   on(window, 'keydown', onKeyDown);
   on(window, 'keyup', onKeyUp);
   on(window, 'blur', onBlur);

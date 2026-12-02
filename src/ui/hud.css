@@ -725,3 +725,62 @@ body.piloting #hud .hud-game:not(.hud-top):not(.hud-subs) { display: none !impor
 .prod-btn { padding: 5px 7px; gap: 2px; }
 .pb-top { font-size: 13.5px; }
 .pb-cost, .pb-meta { font-size: 12px; }
+
+/* ======================= mobile pass (body.mobile: touch-first devices, ?mobile=1) =======================
+ * Landscape phone ~844x390 is the target; portrait works with a hint to turn the screen. Bigger touch targets,
+ * no hover-only information, the planet panel becomes a bottom sheet. */
+.menu-tkeys, .rotate-hint { display: none; }
+body.mobile .menu-tkeys { display: flex; }
+body.mobile .menu-keys:not(.menu-tkeys) { display: none; }
+body.mobile .hud-root .hud-menu .menu-card { box-sizing: border-box; left: 2vw; width: min(520px, 96vw); max-height: 94vh; overflow: auto; padding: 14px 16px; }
+@media (orientation: landscape) { body.mobile .hud-root .hud-menu .menu-card { top: 2vh; transform: none; } }
+body.mobile .menu-logo { font-size: 40px; }
+body.mobile .menu-lead { font-size: 13px; }
+body.mobile .hud-root .hud-top { top: 4px; left: 4px; right: 4px; height: 44px; }
+body.mobile .top-bar { gap: 8px; padding: 0 8px; }
+body.mobile .brand, body.mobile .res-name, body.mobile .res-inc, body.mobile .planet-count, body.mobile .clock-box,
+body.mobile [data-k="sndRange"] { display: none; }
+body.mobile .res-bar { gap: 10px; }
+body.mobile .speed button, body.mobile .top-btns button { min-width: 38px; min-height: 34px; }
+body.mobile .hud-root .hud-left { top: 54px; left: 4px; width: 210px; max-height: calc(100vh - 54px - 96px); overflow-y: auto; }
+body.mobile .hud-left .hud-panel { font-size: 12.5px; }
+body.mobile .step-list li { padding: 3px 0; }
+body.mobile .hud-root .hud-right { top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 56vh; z-index: 7; }
+body.mobile .hud-right > .hud-panel { border-radius: 12px 12px 0 0; max-height: 56vh; }
+body.mobile .slots { grid-template-columns: repeat(6, 1fr); }
+body.mobile .prod { grid-template-columns: repeat(4, 1fr); }
+body.mobile .hud-root .hud-minimap { width: 132px; right: 4px; bottom: 4px; }
+body.mobile .hud-minimap canvas { width: 112px; height: 112px; }
+body.mobile .hud-minimap .ph-head { display: none; }
+body.mobile .hud-root .hud-power { left: 4px; bottom: 4px; transform: scale(0.86); transform-origin: left bottom; }
+body.mobile .pw-tip { display: none; }
+body.mobile .hud-root .hud-fleet { left: 4px; right: 142px; bottom: 84px; }
+body.mobile .hud-root .hud-toasts { width: 92vw; }
+body.mobile .obj-pin { font-size: 14px; padding: 6px 11px; }
+@media (orientation: portrait) {
+  body.mobile .rotate-hint { display: block; position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 20;
+    padding: 8px 12px; border-radius: 6px; background: rgba(8, 14, 28, 0.9); border: 1px solid rgba(94, 242, 232, 0.5);
+    color: #d6e4fb; font-size: 13px; text-align: center; width: max-content; max-width: 90vw; pointer-events: none;
+    animation: hintOut 7s ease forwards; }
+  body.mobile .hud-root .hud-left { width: 46vw; }
+  body.mobile .speed button:nth-child(n+4) { display: none; }
+  body.mobile .hud-root .hud-fleet { bottom: 150px; right: 4px; }
+}
+@keyframes hintOut { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+/* mobile pass, fixes after the first phone test: keep the left column and the minimap (the <=800px rule hid them),
+   give the resources room (icon-only menu button, no volume button in portrait) */
+body.mobile .hud-root .hud-left { display: flex; }
+body.mobile .hud-root .hud-minimap { display: block; }
+body.mobile .res-bar { flex: 1 1 auto; min-width: max-content; }
+body.mobile [data-act="menu"] span { display: none; }
+@media (orientation: portrait) {
+  body.mobile .snd { display: none; }
+  body.mobile .top-bar { gap: 6px; padding: 0 6px; }
+  body.mobile .res-bar { gap: 6px; }
+  body.mobile .hud-root .hud-minimap { bottom: 96px; }
+}
+@media (orientation: portrait) {
+  body.mobile .speed button, body.mobile .top-btns button { min-width: 31px; padding-left: 4px; padding-right: 4px; }
+  body.mobile .speed { gap: 3px; }
+  body.mobile .top-btns { gap: 3px; }
+}
