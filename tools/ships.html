@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NOVARA 3D — showroom vaisseaux</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #050814; }
+    #viewport { position: fixed; inset: 0; }
+    #viewport canvas { display: block; }
+    #lbl { position: fixed; left: 10px; bottom: 8px; color: #8fb; font: 12px monospace; opacity: .7; }
+  </style>
+  <script type="importmap">
+  { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  } }
+  </script>
+</head>
+<body>
+  <div id="viewport"></div>
+  <div id="lbl"></div>
+  <script type="module" src="ships-showroom.js"></script>
+</body>
+</html>

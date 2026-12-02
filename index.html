@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NOVARA 3D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@500;600;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="src/ui/hud.css">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #050814; color: #e6f0ff; font-family: 'Rajdhani', 'Segoe UI', sans-serif; }
+    #viewport { position: fixed; inset: 0; }
+    #viewport canvas { display: block; }
+    #hud { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+    #debug { position: fixed; left: 8px; bottom: 8px; z-index: 9; font: 12px monospace; color: #5ef2e8; display: none; pointer-events: none; }
+  </style>
+  <script type="importmap">
+  { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  } }
+  </script>
+</head>
+<body>
+  <div id="viewport"></div>
+  <div id="hud"></div>
+  <div id="debug"></div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+﻿# NOVARA 3D — STATUS
+Avancement : 94 % (v2 jouable : effet whaou + implication + mode histoire + FR/EN + vaisseaux refaits + éclairage + bâtiments refaits)
+
+## Fait
+- v1 (10 agents) : RTS temps réel 3D complet, tests sim verts.
+- Passe WHAOU (7 agents) : ciel, planètes, caméra cinématique, son procédural, HUD cinématique.
+- Passe IMPLICATION (9 agents) : pouvoirs F2–F6, capacités R, pilotage F, objectifs, 11 événements à choix, vétérance.
+- MODE HISTOIRE « Cycles d'ÆON » : 112 répliques, ordres, 9 fins dont 5 secrètes, cycles mémorisés.
+- PERF : overlay F3, qualité adaptative, benchmark `?bench=1`.
+- TRADUCTION FR/EN (5 agents, contrat I18N.md) : tout le texte (HUD, sim, événements, ÆON, pilotage, perf) ; sélecteur Français/English dans le menu, changement à chaud ; voix d'ÆON dans la langue choisie (voix « naturelles » préférées). Vérifié dans le navigateur en anglais.
+- VAISSEAUX REFAITS (lead, src/render/shipModels.js + shader de coque v2) : 16 modèles = 4 classes × 4 styles de faction (= les variantes demandées). Coques en loft chanfreiné, blindage en relief, greebles qui suivent la coque, hangars, cloches moteur, verrières. Acier « gunmetal » mat, plaques hiérarchisées, salissures/traînées, peinture usée. Showroom : http://localhost:8650/tools/ships.html (rendus dans tools/shots/).
+  - Critiques (5 tours, plafond atteint) : 3 → 4 → 4,5 → 5 → 5/10, verdict NON à chaque tour.
+  - PASSE ÉCLAIRAGE : ombres du soleil (vaisseaux entre eux, planètes sur leurs bâtiments), lumière clé relevée de 35° (ponts éclairés vus du dessus), AO cuite dans les recoins ; verrières en verre réfléchissant ; ailes/bras pleins, moteurs plus gros, peinture unie, hublots en rangées de ponts. Coût mesuré : ~0,3 ms/image (400 vaisseaux, mesure relative, fenêtre cachée).
+  - Critiques tours 6-7 : 5 → 5,5/10, NON. Plafond dépassé, boucle arrêtée. Défauts restants (tour 7) : petits vaisseaux encore « jouets » (géométrie simple, pas de détail d'échelle) ; coques mates « plâtre » sans variation spéculaire ; occlusion faible au pied des tourelles ; moteurs = petits cônes ; épines Nyx en cônes plats.
+- BÂTIMENTS REFAITS (demande utilisateur) : extracteur de minerai, synthétiseur de cristal, plateforme de deutérium, tourelle (bunker + tête) construits avec le kit des vaisseaux et le même matériau acier (ombres, AO, côté nuit non éclairé, peinture du propriétaire). Assis au point bas du terrain.
+  - Critiques bâtiments : 3 → 4/10, NON (plafond de 2 tours atteint). Défauts restants : formes encore simples (pylônes en disques, tourelle en boîtes, silo « seau »), métal mat sans usure, aucun détail d'échelle humaine (portes, garde-corps, passerelles), le sol ne reçoit pas leur ombre, illisibles à distance de jeu.
+- PASSE LISIBILITÉ (retour joueur : effets illisibles, fond pas beau, interface compliquée) : fond refait (espace sombre, bande galactique douce, 2 nébuleuses discrètes, étoiles fines) ; lens flare sans fantômes ; orbites, anneaux, dôme et chantier calmés ; bloom et saturation baissés ; explosions plus petites ; vaisseaux espacés selon leur taille visible ; cercle d'équipe sous chaque vaisseau (cyan = moi, couleur de faction = ennemi) + liseré de couleur d'équipe sur les coques. Interface : liste « Planètes » (mes planètes), check-list « Premiers pas » (vérifiée de bout en bout), pouvoirs en dock d'icônes, barre de flotte seulement si sélection.
+  - Critiques lisibilité : global 5 → 6/10, NON (plafond 2 tours). Restent : planète natale chargée (anneaux + lumières), astéroïdes « plastique », géantes gazeuses néon, gros rayon cyan surexposé, toasts de promotion collés au journal de combat, début de partie encore chargé (Objectif + Premiers pas + Planètes + dock), icônes de pouvoirs sans libellé, titre du panneau planète tronqué.
+- PASSE PLANÈTE NATALE + DÉBUT : un seul cercle autour de la planète sélectionnée, dôme en liseré (hexagones seulement à l'impact), plus de taches lumineuses, astéroïdes en roche sombre, géantes et rayon lourd calmés ; un seul guide à la fois (Premiers pas puis Objectif), libellés sous les pouvoirs, étape en cours signalée par une pulsation. Critique : 7/10, NON. Restent : objectif sans indication de lieu, marquage d'équipe faible de loin, panneau planète chargé, ceinture d'astéroïdes envahissante.
+- PASSE OBJECTIF LISIBLE : 1er objectif = capturer le monde indépendant le plus proche ; étiquette dorée sur la cible de l'objectif (flèche au bord de l'écran, clic = caméra), anneau doré sur la carte tactique ; cercles d'équipe visibles dézoomé ; panneau planète compact ; ceinture d'astéroïdes hors des orbites. Vérifié en jeu (sauf le clic physique sur l'étiquette, vérifié par script). Non critiqué.
+- Tests : economy, units, combat, ai, abilities, events, story, battle, audio smoke — tous verts.
+
+## Reste
+- [ ] Défauts vaisseaux restants (tour 7) et bâtiments (tour 2) — géométrie des petits vaisseaux, détail d'échelle, métal plus spéculaire.
+- [ ] Le sol des planètes ne reçoit pas les ombres des bâtiments (matériau planète inchangé).
+- [ ] Chantier orbital (anneau) et dôme non retravaillés.
+- [ ] Benchmark réel FPS sur la machine de l'utilisateur (`?bench=1`, fenêtre visible) — non mesuré.
+- [ ] Non vérifié en vrai : son et voix (FR et EN), pilotage souris/clavier réels, fins jouées de bout en bout.
+
+Lancer : double-clic `Jouer.bat` (Node.js requis) → http://localhost:8650 · benchmark : http://localhost:8650/?bench=1 · showroom : http://localhost:8650/tools/ships.html?shot=hero|lineup|fleet|cruiser|interceptor|fighter&f=0..3
+Tests : `node tests/<economy|units|combat|ai|abilities|events|story|battle>.test.mjs`, `node tests/audio-smoke.mjs`

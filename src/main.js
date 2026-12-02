@@ -1,0 +1,136 @@
+// NOVARA 3D — boot + main loop (lead).
+import { FEATURES, SIM } from './config.js';
+import { createWorld, step } from './sim/world.js';
+import { createScene } from './render/scene.js';
+import { createPlanetViews } from './render/planets.js';
+import { createShipViews } from './render/ships.js';
+import { createFx } from './render/fx.js';
+import { createControls } from './ui/controls.js';
+import { createHud } from './ui/hud.js';
+import { bus } from './core/util.js';
+import { createAudio } from './audio.js';
+import { createPilot } from './ui/pilot.js';
+import { initStory } from './story/story.js';
+import { createPerf, runBenchmark } from './perf.js';
+
+// URL switches for A/B performance checks: ?shadows=0 (no ship sun shadows), ?ao=0 (no baked ship AO)
+{
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('shadows') === '0') FEATURES.shipShadows = false;
+  if (qs.get('ao') === '0') FEATURES.shipAO = false;
+}
+
+const container = document.getElementById('viewport');
+const hudRoot = document.getElementById('hud');
+
+const ctx = createScene(container);          // { renderer, scene, camera, composer, render(dt), resize(), dom }
+let world = null, views = null, controls = null, pilot = null, acc = 0, mode = 'menu';
+let timeScale = 1, slowmoLeft = 0;                 // 'fx:slowmo' (big kills)
+const audio = (() => { try { return createAudio(); } catch (e) { console.error('[audio]', e); return null; } })();
+const unlockAudio = () => { if (audio && audio.unlock) audio.unlock(); };
+window.addEventListener('pointerdown', unlockAudio);
+window.addEventListener('keydown', unlockAudio);
+bus.on('fx:slowmo', ({ scale = 0.35, duration = 0.6 } = {}) => { timeScale = scale; slowmoLeft = duration; });
+
+function buildViews() {
+  if (views) { views.planets.dispose(); views.ships.dispose(); views.fx.dispose(); }
+  if (controls) controls.dispose();
+  views = {
+    planets: createPlanetViews(ctx, world),
+    ships: createShipViews(ctx, world),
+    fx: createFx(ctx, world),
+  };
+  controls = createControls(ctx, world, views);
+  if (pilot) pilot.dispose();
+  pilot = createPilot(ctx, world, views, controls);
+  hud.setWorld(world, controls);
+}
+
+const api = {
+  /** start a real match */
+  start({ difficulty = 'normal', seed, story = false } = {}) {
+    world = createWorld({ difficulty, seed });
+    if (story) { try { initStory(world); } catch (e) { console.error('[story]', e); } }
+    acc = 0; mode = 'play';
+    buildViews();
+    const home = world.planets[world.factions[0].homeId];
+    // camera on the sun side of the home planet, slightly off-axis so the terminator shows
+    const yaw = Math.atan2(home.pos.z, home.pos.x) + Math.PI - 0.55;
+    if (controls.flyTo) {
+      // intro: wide shot of the whole system, then a 3.5 s dive onto the home planet
+      controls.focus({ x: 0, y: 0, z: 0 }, 1500, true, yaw - 1.2);
+      controls.flyTo(home.pos, home.radius * 4.6, yaw, 0.82, 3.5);
+    } else controls.focus(home.pos, home.radius * 4.6, true, yaw);
+    bus.emit('game:start', world);
+  },
+  menu() {
+    world = createWorld({ difficulty: 'normal', seed: 7 });
+    world.speed = 1; mode = 'menu';
+    buildViews();
+    controls.setEnabled(false);
+    controls.focus({ x: 0, y: 0, z: 0 }, 1250, true);
+    hud.showMenu();
+  },
+  get world() { return world; },
+  get mode() { return mode; },
+  get audio() { return audio; },
+  get pilot() { return pilot; },
+  setSpeed(s) { if (world) world.speed = s; },
+};
+
+const hud = createHud(hudRoot, api);
+window.NV3 = { api, ctx, get world() { return world; }, get controls() { return controls; }, get views() { return views; }, step, FEATURES };
+
+/* ---------- loop ---------- */
+let last = performance.now(), fpsT = 0, fpsN = 0, fps = 0, simMs = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  advance(dt);
+  perf.frameEnd(dt, world);
+}
+/** Dev/test hook: advance the game by `seconds` of wall time in 1/30 s frames, then render (works in hidden tabs). */
+window.NV3.advance = (seconds = 1, frameDt = 1 / 30) => {
+  const n = Math.max(1, Math.round(seconds / frameDt));
+  for (let i = 0; i < n; i++) advance(frameDt, i < n - 1);
+  return world ? { t: +world.t.toFixed(1), ships: world.ships.length } : null;
+};
+function advance(dt, skipRender) {
+  if (world) {
+    const t0 = performance.now();
+    if (slowmoLeft > 0) { slowmoLeft -= dt; if (slowmoLeft <= 0) timeScale = 1; }
+    if (!world.outcome && world.speed > 0) {
+      acc += dt * world.speed * timeScale;
+      let n = 0;
+      while (acc >= SIM.dt && n < SIM.maxStepsPerFrame) { step(world, SIM.dt); acc -= SIM.dt; n++; }
+      if (n === SIM.maxStepsPerFrame) acc = 0;
+    }
+    world.alpha = Math.min(1, acc / SIM.dt);
+    simMs = performance.now() - t0;
+    if (pilot) pilot.update(dt);
+    controls.update(dt);
+    views.planets.update(world, dt);
+    views.ships.update(world, dt);
+    views.fx.consume(world.events);
+    hud.consume(world.events);
+    if (audio) { try { audio.consume(world.events, world); audio.update(dt, ctx.camera, world); } catch (e) { console.error('[audio]', e); } }
+    world.events.length = 0;
+    views.fx.update(dt);
+    hud.update(dt);
+    if (world.outcome && mode === 'play' && !world._outcomeShown) { world._outcomeShown = true; hud.showOutcome(world.outcome); }
+  }
+  if (skipRender) return;
+  const r0 = performance.now();
+  ctx.render(dt);
+  perf.markSim(simMs);
+  perf.markRender(performance.now() - r0);
+}
+// F3 = performance overlay (perf.js); adaptive quality runs from real rAF frame times only.
+const perf = createPerf(ctx);
+window.NV3.perf = perf;
+window.addEventListener('resize', () => ctx.resize());
+
+api.menu();
+requestAnimationFrame(frame);
+if (new URLSearchParams(location.search).has('bench')) setTimeout(() => runBenchmark(api, perf), 1200);

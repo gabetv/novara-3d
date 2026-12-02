@@ -1,0 +1,106 @@
+// NOVARA 3D — game data (lead). IDs are fixed: every module relies on them.
+
+export const FACTIONS = [
+  { id: 0, name: 'Union de Novara', leader: 'Commandant', color: '#5ef2e8', player: true },
+  { id: 1, name: "Syndicat d'Orion", leader: 'Archonte Vex', color: '#ff4d6d', player: false },
+  { id: 2, name: 'Hégémonie Vael', leader: 'Reine Ishara', color: '#ffa53d', player: false },
+  { id: 3, name: 'Collectif Nyx', leader: 'Intelligence Nyx', color: '#a879ff', player: false },
+];
+export const NEUTRAL = { id: -1, name: 'Monde indépendant', color: '#8a94a8' };
+
+// Planet types. palette = [light, mid, dark] (from the concept art), bonus multiplies income.
+export const PLANET_TYPES = {
+  volcanic: { label: 'Volcanique', palette: ['#ffb36b', '#d2402a', '#3a0d0a'], bonus: { metal: 1.3 }, slots: [4, 6] },
+  desert:   { label: 'Désertique', palette: ['#ffe2a8', '#d9893d', '#4a2a10'], bonus: { crystal: 1.3 }, slots: [4, 6] },
+  terran:   { label: 'Tempérée',   palette: ['#9fe8a0', '#2f8f6f', '#1d4fa0'], bonus: {}, slots: [5, 7] },
+  ocean:    { label: 'Océanique',  palette: ['#a8f0ff', '#2563c9', '#0a1640'], bonus: { deut: 1.5 }, slots: [3, 5] },
+  ice:      { label: 'Glaciaire',  palette: ['#ffffff', '#9cc8e8', '#2b4a6a'], bonus: { deut: 1.3 }, slots: [3, 5] },
+  gas:      { label: 'Géante gazeuse', palette: ['#e6c8ff', '#8a4fd1', '#241040'], bonus: { deut: 2.0 }, slots: [2, 3], ringed: true },
+};
+
+// Buildings occupy one slot each. cost(level) = baseCost * factor^(level-1); time(level) = baseTime * 1.45^(level-1) (s).
+export const BUILDINGS = {
+  metalMine:    { name: 'Mine de métal', icon: 'metal', baseCost: { metal: 60, crystal: 20, deut: 0 }, factor: 1.65, baseTime: 8,
+                  income: { metal: 2.2 }, desc: 'Extrait le métal de la croûte planétaire.' },
+  crystalMine:  { name: 'Synthétiseur de cristal', icon: 'crystal', baseCost: { metal: 70, crystal: 35, deut: 0 }, factor: 1.7, baseTime: 10,
+                  income: { crystal: 1.3 }, desc: 'Fait croître des cristaux sous dôme.' },
+  deutRig:      { name: 'Plateforme de deutérium', icon: 'deut', baseCost: { metal: 140, crystal: 60, deut: 0 }, factor: 1.7, baseTime: 12,
+                  income: { deut: 0.7 }, desc: 'Filtre le deutérium des océans et des gaz.' },
+  shipyard:     { name: 'Chantier orbital', icon: 'ship', baseCost: { metal: 220, crystal: 120, deut: 0 }, factor: 1.9, baseTime: 18, max: 1,
+                  desc: 'Construit les vaisseaux. Chaque niveau débloque une classe et accélère la production de 25 %.' },
+  turret:       { name: 'Tourelle à plasma', icon: 'defense', baseCost: { metal: 160, crystal: 80, deut: 0 }, factor: 1.6, baseTime: 12,
+                  turret: { hp: 450, dps: 14, range: 120 }, desc: 'Défend l\'orbite. Doit être détruite avant toute capture.' },
+  shieldDome:   { name: 'Dôme bouclier', icon: 'shield', baseCost: { metal: 300, crystal: 300, deut: 60 }, factor: 1.8, baseTime: 22, max: 1,
+                  dome: { hp: 1600, regen: 18 }, desc: 'Absorbe les tirs visant la planète et se régénère.' },
+};
+export const BUILDING_IDS = Object.keys(BUILDINGS);
+
+// Ships. weapon: damage per shot, cooldown (s), range. vs: damage multipliers against ship types / 'planet'.
+export const SHIPS = {
+  fighter: {
+    name: 'Chasseur', cost: { metal: 45, crystal: 15, deut: 0 }, time: 6, shipyard: 1,
+    hull: 70, shield: 15, speed: 36, turn: 3.2, size: 1.6,
+    weapon: { kind: 'laser', damage: 7, cooldown: 0.55, range: 68 }, vs: { destroyer: 0.5, planet: 0.6 },
+    desc: 'Rapide et bon marché. Excelle en essaim.',
+  },
+  interceptor: {
+    name: 'Intercepteur', cost: { metal: 90, crystal: 45, deut: 0 }, time: 9, shipyard: 2,
+    hull: 120, shield: 35, speed: 42, turn: 3.6, size: 2.0,
+    weapon: { kind: 'laser', damage: 9, cooldown: 0.45, range: 78 }, vs: { fighter: 2.2, planet: 0.4 },
+    desc: 'Chasseur de chasseurs. Fond sur les essaims.',
+  },
+  cruiser: {
+    name: 'Croiseur', cost: { metal: 260, crystal: 130, deut: 30 }, time: 18, shipyard: 3,
+    hull: 650, shield: 160, speed: 22, turn: 1.4, size: 4.2,
+    weapon: { kind: 'heavy', damage: 42, cooldown: 1.4, range: 105 }, vs: { interceptor: 1.8, fighter: 0.7 },
+    desc: 'Polyvalent et robuste. Colonne vertébrale de la flotte.',
+  },
+  destroyer: {
+    name: 'Destroyer lourd', cost: { metal: 720, crystal: 420, deut: 160 }, time: 36, shipyard: 4,
+    hull: 2400, shield: 650, speed: 14, turn: 0.7, size: 8.5,
+    weapon: { kind: 'beam', damage: 150, cooldown: 2.2, range: 140 }, vs: { cruiser: 1.7, planet: 2.0, fighter: 0.35 },
+    desc: 'Vaisseau amiral. Brise les lignes et les défenses planétaires.',
+  },
+};
+export const SHIP_IDS = Object.keys(SHIPS);
+
+export const PLANET_NAMES = [
+  'Volcanis', 'Terra Prime', 'Icebound', 'Desertum', 'Nebula X', 'Ember Minor', 'Aurelia', 'Xanadu IV',
+  'Kessar', 'Thalassa', 'Orionis', 'Vael Secundus', 'Nyxara', 'Pyros', 'Glacius', 'Halcyon', 'Morrow', 'Seraph',
+];
+
+/* ---------- FR/EN (lead): name/label/desc/leader become getters that follow the current language ---------- */
+import { tr } from './core/i18n.js';
+function loc(obj, field, en) {
+  const v = { fr: obj[field], en };
+  Object.defineProperty(obj, field, { get: () => tr(v), enumerable: true, configurable: true });
+}
+/** Re-attach a localized getter on a copy (world.js copies FACTIONS with spread, which freezes getters). */
+export function localizeFaction(copy) {
+  const src = FACTIONS[copy.id];
+  if (!src) return copy;
+  for (const f of ['name', 'leader']) {
+    const d = Object.getOwnPropertyDescriptor(src, f);
+    if (d && d.get) Object.defineProperty(copy, f, { get: d.get, enumerable: true, configurable: true });
+  }
+  return copy;
+}
+[['Novara Union', 'Commander'], ['Orion Syndicate', 'Archon Vex'], ['Vael Hegemony', 'Queen Ishara'], ['Nyx Collective', 'Nyx Intelligence']]
+  .forEach(([n, l], i) => { loc(FACTIONS[i], 'name', n); loc(FACTIONS[i], 'leader', l); });
+loc(NEUTRAL, 'name', 'Independent world');
+Object.entries({ volcanic: 'Volcanic', desert: 'Desert', terran: 'Temperate', ocean: 'Oceanic', ice: 'Glacial', gas: 'Gas giant' })
+  .forEach(([k, en]) => loc(PLANET_TYPES[k], 'label', en));
+Object.entries({
+  metalMine: ['Metal mine', 'Extracts metal from the planetary crust.'],
+  crystalMine: ['Crystal synthesizer', 'Grows crystals under a dome.'],
+  deutRig: ['Deuterium rig', 'Filters deuterium from oceans and gases.'],
+  shipyard: ['Orbital shipyard', 'Builds ships. Each level unlocks a class and speeds up production by 25%.'],
+  turret: ['Plasma turret', 'Defends the orbit. Must be destroyed before any capture.'],
+  shieldDome: ['Shield dome', 'Absorbs shots aimed at the planet and regenerates.'],
+}).forEach(([k, [n, d]]) => { loc(BUILDINGS[k], 'name', n); loc(BUILDINGS[k], 'desc', d); });
+Object.entries({
+  fighter: ['Fighter', 'Fast and cheap. Excels in swarms.'],
+  interceptor: ['Interceptor', 'Fighter hunter. Tears through swarms.'],
+  cruiser: ['Cruiser', 'Versatile and sturdy. The backbone of the fleet.'],
+  destroyer: ['Heavy destroyer', 'Flagship. Breaks battle lines and planetary defenses.'],
+}).forEach(([k, [n, d]]) => { loc(SHIPS[k], 'name', n); loc(SHIPS[k], 'desc', d); });
