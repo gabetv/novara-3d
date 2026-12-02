@@ -196,3 +196,21 @@ les astéroïdes n'ont pas de collision ».
   chaque menace. Maintenant chaque planète menacée reçoit seulement les vaisseaux nécessaires (les plus proches,
   jusqu'à 1,6× la puissance ennemie autour), et le reste attaque. Mesure sans aucun clic (Auto + Flotte auto) : graine 7
   victoire en 9,2 min ; graine 99 bloquée à 3 planètes en 18 min (à suivre).
+
+## Événements, recherche, finitions (2026-12-02)
+- `src/sim/happenings.js` (interrupteur `FEATURES.happenings`) : toutes les 2,5–3,5 min après 4 min — raid (une IA
+  sort de l'hyperespace en bord de système, vise une planète du joueur ou, une fois sur deux, d'un autre empire ;
+  3 + t/150 vaisseaux, max 10), vaisseau-mère (après 8 min : cuirassé ×3 coque, dessiné ×1,5, escorte, vagues de
+  chasseurs à 66 % et 33 %, prime à la destruction, barre de boss), comète (traverse le système, brûle les vaisseaux,
+  laisse 3 caches), tempête solaire (20 s sans boucliers ni régénération, puis +40 énergie). Bannières, flash
+  d'arrivée, ralenti à la mort du vaisseau-mère, voile orange pendant la tempête, marqueurs sur la carte.
+- `src/sim/tech.js` + `src/ui/research.js` : 6 technologies × 3 niveaux (armement, blindage, boucliers, propulsion,
+  commandement, industrie), une recherche à la fois ; le blindage et les boucliers améliorent aussi la flotte en vol ;
+  la propulsion allonge visiblement les panaches. Bouton fiole dans la barre (avec progression). L'IA recherche aussi.
+  Gestion Auto : interrupteur « Recherche », prioritaire dès que la recherche la moins chère est payable.
+- Finitions : océans à facettes (couleur par face, plus de « bille de verre ») ; flotte auto qui bloquait à ~9 vaisseaux
+  (épargne illimitée pour le chantier → bornée à 40 s et seulement si à moitié financée) ; décisions repliées par
+  défaut sur téléphone ; bannières sur une ligne sur téléphone.
+- Mesure sans aucun clic (Auto + Flotte auto) : graine 7 victoire 19,4 min, 123 victoire 15,5 min ; 99 défaite avant
+  que les raids visent aussi les IA (re-mesuré ci-dessous).
+  Après correctif (raids sur tous les empires) : graine 99 ne perd plus (4 planètes, 54 vaisseaux à 20 min), graine 42 victoire 4,5 min.

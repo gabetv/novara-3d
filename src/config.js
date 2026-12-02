@@ -21,7 +21,8 @@ export const FEATURES = {
   ai: true,              // AI empires act
   fogOfWar: false,       // not in v1
   minimap: true,
-  tutorial: true,        // guided tutorial (ui/tutorial.js) instead of the "first steps" checklist
+  tutorial: true,
+  happenings: true,      // raids, mothership, comets, solar storms (sim/happenings.js)        // guided tutorial (ui/tutorial.js) instead of the "first steps" checklist
   debugHud: false,       // fps / ms overlay (press F3)
   adaptiveQuality: true, // perf.js lowers/raises the pixel ratio to keep ~60 FPS
 };

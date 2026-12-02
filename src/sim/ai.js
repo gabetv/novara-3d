@@ -411,6 +411,7 @@ function thinkFaction(w, f, ai) {
   for (const s of w.ships) {
     if (s.dead) continue;
     if (s.owner === f.id) {
+      if (s.noAI) continue;   // raid / mothership ships follow their own orders (happenings.js)
       own.push(s);
       if (ownCnt[s.type] !== undefined) ownCnt[s.type]++;
     } else if (enemy[s.type] !== undefined) {

@@ -209,7 +209,7 @@ function updateShip(w, s, dt) {
 
   // Shield regeneration after a quiet period.
   const lh = s.lastHitT == null ? -1e9 : s.lastHitT;
-  if (s.shield < s.shieldMax && w.t - lh >= COMBAT.shieldRegenDelay) {
+  if (s.shield < s.shieldMax && w.t - lh >= COMBAT.shieldRegenDelay && !(w.hap && w.hap.stormUntil > w.t)) {   // solar storm: no regen
     s.shield = Math.min(s.shieldMax, s.shield + s.shieldMax * COMBAT.shieldRegenRate * dt);
   }
 

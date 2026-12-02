@@ -559,6 +559,23 @@ function orbitColour(w, owner, out) {
   return out.set(factionHex(w, owner)).multiplyScalar(0.1);
 }
 
+/** Faceted sea for one planet: icosphere, per-facet colour between deep and shallow water from low-frequency noise. */
+function oceanGeometry(pl) {
+  const g = new THREE.IcosahedronGeometry(1, 4).toNonIndexed();
+  const P = g.attributes.position, n = P.count, col = new Float32Array(n * 3);
+  const seed = (pl.s % 997) * 0.37;
+  const c = new THREE.Color();
+  for (let i = 0; i < n; i += 3) {
+    const x = (P.getX(i) + P.getX(i + 1) + P.getX(i + 2)) / 3, y = (P.getY(i) + P.getY(i + 1) + P.getY(i + 2)) / 3, z = (P.getZ(i) + P.getZ(i + 1) + P.getZ(i + 2)) / 3;
+    const nz = 0.5 + 0.25 * Math.sin(x * 3.1 + seed) * Math.cos(z * 2.7 - seed * 0.6) + 0.25 * Math.sin(y * 4.3 + x * 1.7 + seed * 1.3);
+    const j = ((Math.sin((i + 1) * 12.9898 + seed) * 43758.5453) % 1 + 1) % 1;   // per-facet jitter
+    c.copy(WATER_DEEP).lerp(WATER_SHALLOW, Math.min(1, Math.max(0, nz * 0.55 + j * 0.12 - 0.05)));
+    for (let k = 0; k < 3; k++) { col[(i + k) * 3] = c.r; col[(i + k) * 3 + 1] = c.g; col[(i + k) * 3 + 2] = c.b; }
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+
 /* slot placement: deterministic lat/long spread over the upper hemisphere */
 function slotDir(i, n, id, out) {
   const lon = (i / Math.max(1, n)) * Math.PI * 2 + id * 0.7;
@@ -584,7 +601,8 @@ export function createPlanetViews(ctx, world) {
 
   const mats = {
     body: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85, metalness: 0, color: new THREE.Color(0.8, 0.8, 0.8), emissive: new THREE.Color('#070d1c'), emissiveIntensity: 1 }),   // graphics pass: albedo x0.8 (ice / snow no longer blow out), darker night side
-    ocean: new THREE.MeshStandardMaterial({ color: new THREE.Color(OCEAN_HEX), roughness: 0.62, metalness: 0, emissive: new THREE.Color('#06142f') }),
+    // graphics pass (critic: "bille de verre"): faceted sea, each facet its own depth tone, no mirror highlight
+    ocean: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, flatShading: true, roughness: 0.58, metalness: 0.05, emissive: new THREE.Color('#04102a') }),
     cloud: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.22, depthWrite: false, flatShading: true }),
     bldSolid: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.55, metalness: 0.25 }),
     bldGlow: new THREE.MeshBasicMaterial({ vertexColors: true }),
@@ -765,7 +783,7 @@ export function createPlanetViews(ctx, world) {
     const sd = pl.sea > 0 ? (pl.sea - 0.5) * pl.amp : 0;
     let ocean = null;
     if (pl.sea > 0 && FEATURES.planetOceans) {
-      ocean = new THREE.Mesh(geos.ocean, p.type === 'volcanic' ? mats.lava : mats.ocean);
+      ocean = new THREE.Mesh(p.type === 'volcanic' ? geos.ocean : oceanGeometry(pl), p.type === 'volcanic' ? mats.lava : mats.ocean);
       ocean.scale.setScalar(R * (1 + sd + 0.006));
       ocean.name = 'ocean' + p.id;
       spin.add(ocean);

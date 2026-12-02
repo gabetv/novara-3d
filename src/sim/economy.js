@@ -2,6 +2,7 @@
 import { ECON, COMBAT } from '../config.js';
 import { PLANET_TYPES, BUILDINGS, SHIPS, SHIP_IDS, BUILDING_IDS } from '../data.js';
 import { getPlanet, getFaction, notify, addEvent } from './world.js';
+import { techMult } from './tech.js';
 import { spawnShip, issueOrder } from './units.js';
 import { addStrings, t as tx } from '../core/i18n.js';
 
@@ -155,7 +156,7 @@ export function planetIncome(w, p) {
     for (const r of RES) if (inc[r]) out[r] += inc[r] * k * (bonus[r] || 1);
   }
   for (const r of RES) out[r] += ECON.baseIncome[r] || 0;
-  const mult = f.player ? 1 : (w.diff ? w.diff.aiIncome : 1);
+  const mult = (f.player ? 1 : (w.diff ? w.diff.aiIncome : 1)) * techMult(w, p.owner, 'income');
   for (const r of RES) out[r] *= mult;
   return out;
 }

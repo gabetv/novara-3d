@@ -2,6 +2,7 @@
 import { FEATURES, MAP, COMBAT } from '../config.js';
 import { SHIPS } from '../data.js';
 import { newId, addShip, addEvent } from './world.js';
+import { techMult } from './tech.js';
 
 const TAU = Math.PI * 2;
 const GOLDEN = 2.399963229728653;    // golden angle (rad)
@@ -38,7 +39,8 @@ export function spawnShip(w, type, owner, pos) {
     id, type, owner,
     pos: { x, y, z }, ppos: { x, y, z }, vel: { x: 0, y: 0, z: 0 },
     yaw: Math.atan2(z, x),
-    hull: T.hull, hullMax: T.hull, shield: T.shield, shieldMax: T.shield, lastHitT: -999,
+    hull: T.hull * techMult(w, owner, 'hull'), hullMax: T.hull * techMult(w, owner, 'hull'),
+    shield: T.shield * techMult(w, owner, 'shield'), shieldMax: T.shield * techMult(w, owner, 'shield'), lastHitT: -999,
     order: { type: 'idle' }, targetId: null, targetPlanetId: null,
     cd: ((id * GOLDEN) % 1) * T.weapon.cooldown,
     form: { x: 0, y: 0, z: 0 }, dead: false, bornT: w.t,

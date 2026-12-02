@@ -4,6 +4,7 @@
 import { SHIPS } from '../data.js';
 import { damageShip, damagePlanet } from './combat.js';
 import { spawnShip } from './units.js';
+import { techMult } from './tech.js';
 import { addStrings, t as tx } from '../core/i18n.js';
 
 addStrings({
@@ -643,7 +644,7 @@ function stepEffects(w, dt) {
 }
 
 /* ---------- buffs → mods ---------- */
-function recomputeMods(t, s) {
+function recomputeMods(w, t, s) {
   if (!s.mods) s.mods = { speed: 1, fireRate: 1, damage: 1, damageTaken: 1 };
   let sp = 1, fr = 1, dm = 1, dk = 1;
   const B = s.buffs;
@@ -662,9 +663,9 @@ function recomputeMods(t, s) {
   }
   const rk = Math.max(0, Math.min(3, s.rank | 0));
   const m = s.mods;
-  m.speed = sp;
+  m.speed = sp * techMult(w, s.owner, 'speed');
   m.fireRate = fr;
-  m.damage = dm * RANK_DMG[rk];
+  m.damage = dm * RANK_DMG[rk] * techMult(w, s.owner, 'damage');
   m.damageTaken = dk * RANK_TAKEN[rk];
 }
 
@@ -798,7 +799,7 @@ function aiPowers(w, f) {
 export function stepAbilities(w, dt) {
   for (let f = 0; f < w.factions.length; f++) {
     const cmd = cmdOf(w, f);
-    cmd.energy = Math.min(cmd.max, cmd.energy + cmd.regen * dt);
+    cmd.energy = Math.min(cmd.max, cmd.energy + cmd.regen * techMult(w, f, 'energy') * dt);
   }
 
   // kills since the last step: w.events is only cleared by main.js, so remember the last seen event
@@ -815,7 +816,7 @@ export function stepAbilities(w, dt) {
   w._abilIdx = ev.length;
   w._abilRef = ev.length ? ev[ev.length - 1] : null;
 
-  for (const s of w.ships) recomputeMods(w.t, s);
+  for (const s of w.ships) recomputeMods(w, w.t, s);
   stepEffects(w, dt);
   frigateRepair(w, dt);
 

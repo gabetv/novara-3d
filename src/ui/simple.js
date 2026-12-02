@@ -8,6 +8,7 @@ import { t, addStrings } from '../core/i18n.js';
 import { bus } from '../core/util.js';
 import { orderBuild, orderShip, slotActions, availableShips, shipyardLevel, canAfford } from '../sim/economy.js';
 import { ECON } from '../config.js';
+import { TECH_IDS, TECH_MAX, techCost, orderResearch } from '../sim/tech.js';
 import { issueOrder } from '../sim/units.js';
 import { BUILDINGS, SHIPS } from '../data.js';
 
@@ -16,7 +17,7 @@ const AUTO_KEY = 'novara.auto';
 const readAuto = () => { try { return localStorage.getItem(AUTO_KEY) !== '0'; } catch (_) { return true; } };
 const writeAuto = (on) => { try { localStorage.setItem(AUTO_KEY, on ? '1' : '0'); } catch (_) { /* ignore */ } };
 const CFG_KEY = 'novara.autoCfg';
-const CFG_DEF = { eco: true, def: true, ships: true, type: 'auto', fleet: false };
+const CFG_DEF = { eco: true, def: true, ships: true, research: true, type: 'auto', fleet: false };
 const readCfg = () => { try { return { ...CFG_DEF, ...(JSON.parse(localStorage.getItem(CFG_KEY) || '{}') || {}) }; } catch (_) { return { ...CFG_DEF }; } };
 const writeCfg = (c) => { try { localStorage.setItem(CFG_KEY, JSON.stringify(c)); } catch (_) { /* ignore */ } };
 export const readSimple = () => { try { return localStorage.getItem(KEY) !== '0'; } catch (_) { return true; } };
@@ -88,6 +89,8 @@ addStrings({
     'auto.shipsD': 'chantiers toujours occupés, chantier amélioré avec le temps',
     'auto.type': 'Vaisseaux à produire',
     'auto.type.auto': 'Le meilleur',
+    'auto.research': 'Recherche',
+    'auto.researchD': 'lance les technologies quand les ressources le permettent',
     'auto.fleet': 'Flotte automatique',
     'auto.fleetD': 'attaque seule quand les chances sont bonnes, défend vos planètes',
     'auto.close': 'Fermer',
@@ -159,6 +162,8 @@ addStrings({
     'auto.shipsD': 'shipyards kept busy, shipyard upgraded over time',
     'auto.type': 'Ships to build',
     'auto.type.auto': 'The best',
+    'auto.research': 'Research',
+    'auto.researchD': 'starts technologies when resources allow',
     'auto.fleet': 'Automatic fleet',
     'auto.fleetD': 'attacks on its own when the odds are good, defends your planets',
     'auto.close': 'Close',
@@ -192,10 +197,11 @@ export function createSimple(hud, H) {
           <div class="am-sub${c.ships ? '' : ' off'}"><span class="am-lbl">${esc(t('auto.type'))}</span>
             <div class="am-seg">${types.map((id) => `<button data-sact="cfg-type" data-arg="${id}" class="${c.type === id ? 'on' : ''}">${esc(id === 'auto' ? t('auto.type.auto') : SHIPS[id].name)}</button>`).join('')}</div>
           </div>
+          ${sw('research', t('auto.research'), t('auto.researchD'))}
           ${sw('fleet', t('auto.fleet'), t('auto.fleetD'))}
         </div>
       </div>`;
-    const on = { master: S.auto, eco: c.eco, def: c.def, ships: c.ships, fleet: c.fleet };
+    const on = { master: S.auto, eco: c.eco, def: c.def, ships: c.ships, research: c.research, fleet: c.fleet };
     for (const r of menu.querySelectorAll('.am-row')) {
       const v = !!on[r.dataset.arg];
       r.classList.toggle('on', v);
@@ -506,6 +512,18 @@ export function createSimple(hud, H) {
   /* ---------- automatic management (pace pass): planets build and the shipyards produce by themselves ---------- */
   function autoTick() {
     const w = W();
+    // research first (as soon as the cheapest next level is affordable): the AIs research too
+    const f = w.factions[0];
+    if (S.cfg.research && !f.research && w.t > 90) {
+      let best = null, bc = Infinity;
+      for (const id of TECH_IDS) {
+        const L = (f.tech && f.tech[id]) || 0;
+        if (L >= TECH_MAX) continue;
+        const c = techCost(id, L + 1), sum = c.metal + c.crystal + c.deut;
+        if (sum < bc) { bc = sum; best = { id, c }; }
+      }
+      if (best && f.res.metal >= best.c.metal && f.res.crystal >= best.c.crystal && f.res.deut >= best.c.deut) orderResearch(w, 0, best.id);
+    }
     for (const p of owned()) {
       // one building job at a time per planet: economy first, defence when threatened or far behind
       if (!p.queue.some((q) => q.kind === 'build') && p.queue.length < ECON.maxQueue) {
@@ -523,7 +541,13 @@ export function createSimple(hud, H) {
         const yu = C.ships && shipyardLevel(p) > 0 && shipyardLevel(p) < wantYard ? bestUpgrade(p, ['shipyard']) : null;
         const c = [y, yu, a, b].find((x) => x && x.ok);
         if (c) orderBuild(w, p.id, c.slot, c.b);
-        p._saveForYard = !!(yu && !yu.ok && myShips().length >= 8);   // save up for the shipyard upgrade
+        // save up for the shipyard upgrade only when it is within reach (half funded) and never for long: saving
+        // forever froze ship production at ~9 ships on some maps (eco builds kept the stock below the price)
+        const R0 = res(), half = yu && yu.cost && R0.metal >= yu.cost.metal * 0.5 && R0.crystal >= yu.cost.crystal * 0.5 && R0.deut >= yu.cost.deut * 0.5;
+        const want = !!(yu && !yu.ok && half && myShips().length >= 12);
+        if (want && !p._saveSince) p._saveSince = w.t;
+        if (!want) p._saveSince = 0;
+        p._saveForYard = want && w.t - p._saveSince < 40;
       }
       // keep the shipyard busy (deeper queue when resources pile up)
       const qMax = res().metal > 600 ? ECON.maxQueue : 3;

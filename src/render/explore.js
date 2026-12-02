@@ -68,9 +68,47 @@ export function createExploreViews(ctx, world) {
     return { g, core, ring, pillar, ringMat, pillarMat, type: rel.type, ph: rel.id * 0.77 };
   }
 
+  /* -- comet: bright icy head, glowing halo, long tail pointing away from the sun -- */
+  const comet = new THREE.Group();
+  const head = new THREE.Mesh(new THREE.IcosahedronGeometry(7, 1), new THREE.MeshStandardMaterial({ color: 0xdfefff, emissive: 0x6fb6ff, emissiveIntensity: 1.4, roughness: 0.4, flatShading: true }));
+  // soft radial halo (sprite) instead of a hard sphere
+  const hc = document.createElement('canvas'); hc.width = hc.height = 128;
+  const hg = hc.getContext('2d'), grd = hg.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.18, 'rgba(190,225,255,0.7)'); grd.addColorStop(0.5, 'rgba(120,180,255,0.18)'); grd.addColorStop(1, 'rgba(80,140,255,0)');
+  hg.fillStyle = grd; hg.fillRect(0, 0, 128, 128);
+  const haloMat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(hc), color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+  const halo = new THREE.Sprite(haloMat);
+  halo.scale.setScalar(72);
+  // tail: additive cone whose opacity fades from the head to the end and towards its silhouette
+  const tailMat = new THREE.ShaderMaterial({
+    uniforms: { uCol: { value: new THREE.Color(0.55, 0.8, 1.0) }, uA: { value: 0.34 } },
+    vertexShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv = uv; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform vec3 uCol; uniform float uA; varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ float along = pow(vUv.y, 1.8); float rim = pow(abs(dot(vN, vV)), 1.5); gl_FragColor = vec4(uCol * uA * along * rim, 1.0); }',
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+  });
+  const tailGeo = new THREE.ConeGeometry(1, 1, 18, 1, true);
+  tailGeo.translate(0, -0.5, 0);
+  const tail = new THREE.Mesh(tailGeo, tailMat);
+  comet.add(head, halo, tail);
+  comet.visible = false;
+  group.add(comet);
+  const _up = new THREE.Vector3(0, 1, 0), _dir = new THREE.Vector3();
+
   let time = 0;
   function update(w, dt) {
     time += dt;
+    const C = w.hap && w.hap.comet;
+    comet.visible = !!C;
+    if (C) {
+      comet.position.set(C.pos.x, 4, C.pos.z);
+      head.rotation.y += dt * 0.6; head.rotation.x += dt * 0.3;
+      halo.scale.setScalar(C.r * 2.2 * (1 + 0.06 * Math.sin(time * 5)));
+      // tail: away from the sun (origin), length 160
+      _dir.set(C.pos.x, 0, C.pos.z).normalize();
+      tail.quaternion.setFromUnitVectors(_up, _dir.negate());
+      tail.scale.set(C.r * 0.9, 170, C.r * 0.9);
+      tailMat.uniforms.uA.value = 0.3 + 0.08 * Math.sin(time * 7);
+    }
     if (rocks && w.rocks) {
       for (let i = 0; i < w.rocks.length; i++) {
         const k = w.rocks[i];

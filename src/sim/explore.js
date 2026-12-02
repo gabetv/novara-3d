@@ -71,6 +71,12 @@ export function initExplore(w) {
   for (let i = 0; i < RELICS_START; i++) addRelic(w, TYPES[i % TYPES.length]);
 }
 
+/** A relic at a given place (comets leave caches in their wake). */
+export function addRelicAt(w, type, pos) {
+  if (!w.relics) return;
+  w.relics.push({ id: w._relicId++, type, pos: { x: pos.x, y: pos.y || 0, z: pos.z }, t0: w.t });
+}
+
 function addRelic(w, type) {
   const pos = placeRelic(w, w._exR);
   if (!pos) return;

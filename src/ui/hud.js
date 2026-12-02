@@ -14,6 +14,7 @@ import { resolveChoice } from '../sim/events.js';
 import { loadProfile, endingsCatalog, resolveStoryChoice } from '../story/story.js';
 import { createTutorial } from './tutorial.js';
 import { createSimple } from './simple.js';
+import { createResearch } from './research.js';
 
 /* ---------- strings (FR is the reference; EN must keep the same placeholders) ---------- */
 const FR_STRINGS = {
@@ -162,6 +163,7 @@ const FR_STRINGS = {
   'hud.tkeys2': '<kbd>Glisser</kbd> caméra · <kbd>Pincer</kbd> zoom · <kbd>2 doigts</kbd> rotation',
   'hud.rotate': 'Astuce : tournez l’écran à l’horizontale pour mieux jouer',
   'hud.rotTitle': 'Tournez votre téléphone',
+  'hud.researchBtn': 'Recherche',
   'hud.pilotBtnShort': 'Piloter',
   'hud.install': 'Installer l’appli',
   'hud.installIos': 'Pour jouer en plein écran : bouton Partager, puis « Sur l’écran d’accueil »',
@@ -508,6 +510,7 @@ const ICON = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.5M12 17.5v.2"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   chev: '<path d="M6 9.5 12 15.5 18 9.5"/>',
+  flask: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3"/><path d="M7.5 15h9"/>',
   stasis: '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/><circle cx="12" cy="12" r="3.2"/>',
   reinf: '<path d="M5 17 9 7l4 10M11 17l4-10 4 10"/><path d="M3 20h18"/>',
   sabotage: '<path d="M12 3 3 20h18L12 3Z"/><path d="M12 9.5v5"/><path d="M12 17.2v.3"/>',
@@ -652,6 +655,7 @@ class Hud {
     this.details = null;   // simple mode: planet id whose full panel was asked for ("Details")
     this.simple = createSimple(this, { icon, esc, costHtml, fmt, ownerName });
     this.simple.paintAuto();
+    this.research = createResearch(this, { icon, esc, costHtml, fmt });
     if (this.k.simpleChk) {
       this.k.simpleChk.checked = this.simple.on;
       this.k.simpleChk.addEventListener('change', (e) => this.simple.set(!!e.target.checked));
@@ -678,6 +682,7 @@ class Hud {
           </div>
           <div class="planet-count">${icon('flame')}<span data-i18n="hud.planets"></span> <b data-k="planets">0/0</b></div>
           <div class="top-btns">
+            <button class="ghost research-btn" data-act="research" data-i18n-title="res.title">${icon('flask')}</button>
             <button class="ghost auto-btn" data-sact="auto" data-i18n-title="simple.autoTitle"><span data-i18n="simple.auto"></span></button>
             <div class="snd" data-k="snd" hidden>
               <button class="ghost" data-act="mute" data-i18n-title="hud.sound">${icon('vol')}</button>
@@ -924,6 +929,9 @@ class Hud {
     this.clearEvent(); this.clearKills(); this.clearSubs();
     if (this.tuto) this.tuto.reset();
     if (this.simple) this.simple.reset();
+    if (this.research) this.research.reset();
+    document.body.classList.remove('storm');
+    if (this.bossEl) this.bossEl.hidden = true;
     this.details = null;
     // R key: the controls module may call this; the HUD's own R handler dedupes against it (abilityKey).
     if (c) c.onAbilityKey = () => this.abilityKey();
@@ -942,6 +950,8 @@ class Hud {
     if (!this.world || this.screen !== 'play') return;
     if (this.tuto) this.tuto.update(dt);
     if (this.simple) this.simple.update(dt);
+    if (this.research) this.research.update(dt);
+    this.tickHappenings();
     this.animateRes(dt);
     this.tickMisc(dt);
     this.tickObjPin();
@@ -993,6 +1003,8 @@ class Hud {
         if (ev.phase === 'new') this.toast(t('hud.toast.newObj', { text: ev.text }), 'info', 5);
       } else if (ev.type === 'narrator') {
         this.say(ev);
+      } else if (ev.type === 'happening') {
+        this.onHappening(ev);
       }
     }
   }
@@ -1011,6 +1023,34 @@ class Hud {
     window.addEventListener('appinstalled', () => { row.hidden = true; this.toast(t('hud.installed'), 'good', 5); });
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     if (ios && location.protocol === 'https:') { row.hidden = false; btn.hidden = true; hint.setAttribute('data-i18n', 'hud.installIos'); hint.textContent = t('hud.installIos'); }
+  }
+
+  /** happenings (raids, mothership, comet, storm): big banners, a boss bar, the storm tint */
+  onHappening(ev) {
+    if (ev.phase === 'wave') return;
+    if (ev.phase === 'end' && ev.kind !== 'mothership') return;
+    if (!ev.title) return;
+    const col = ev.kind === 'comet' ? '#ffd666' : ev.kind === 'storm' ? '#ffa53d' : ev.phase === 'end' ? C_CYAN : C_BAD;
+    this.enqueue({ title: ev.title, sub: ev.sub || '', color: col, hold: 2.6 });
+    if (navigator.vibrate && ev.phase === 'start' && (ev.kind === 'raid' || ev.kind === 'mothership')) { try { navigator.vibrate([30, 60, 30]); } catch (_) { /* ignore */ } }
+  }
+  tickHappenings() {
+    const w = this.world;
+    if (!w || !w.hap) return;
+    document.body.classList.toggle('storm', w.hap.stormUntil > w.t);
+    const B = w.hap.boss;
+    if (!this.bossEl) {
+      this.bossEl = document.createElement('div');
+      this.bossEl.className = 'boss-bar hud-game';
+      this.bossEl.innerHTML = '<span class="bb-n"></span><div class="bb-bar"><i></i></div>';
+      this.root.appendChild(this.bossEl);
+    }
+    const s = B ? w.shipsById.get(B.id) : null;
+    this.bossEl.hidden = !s;
+    if (s) {
+      setText(this.bossEl.querySelector('.bb-n'), B.name);
+      this.bossEl.querySelector('i').style.width = Math.max(0, Math.round(100 * s.hull / s.hullMax)) + '%';
+    }
   }
 
   /** wow pass: a capture is a moment — slow beat, the camera swings low around the planet in your colour */
@@ -1283,6 +1323,7 @@ class Hud {
         break;
       case 'ability': this.useAbility(); break;
       case 'tuto-next': if (this.tuto) this.tuto.next(); break;
+      case 'research': if (this.research) this.research.toggle(); break;
       case 'install':
         if (this.installEv) {
           const ev = this.installEv; this.installEv = null;
@@ -1607,7 +1648,8 @@ class Hud {
       </div>
     </div>`;
     el.hidden = false;
-    el.classList.remove('min');
+    // phones: a new decision arrives folded (pulsing chip with its countdown); one tap opens it
+    el.classList.toggle('min', document.body.classList.contains('mobile'));
     this.evEl = {
       left: el.querySelector('.ev-left'),
       bar: el.querySelector('.ev-timer i'), foot: el.querySelector('.ev-foot'),
@@ -2474,6 +2516,17 @@ class Hud {
       c.fillRect(C + s.pos.x * S - 0.7, C + s.pos.z * S - 0.7, 1.5, 1.5);
     }
 
+    // happenings: the comet (white with a short tail) and the mothership (red ring)
+    if (w.hap && w.hap.comet) {
+      const cm = w.hap.comet, x = C + cm.pos.x * S, y = C + cm.pos.z * S;
+      c.strokeStyle = 'rgba(220,240,255,0.8)'; c.lineWidth = 1.5;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x - cm.vel.x * S * 1.2, y - cm.vel.z * S * 1.2); c.stroke();
+      c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x, y, 2.6, 0, Math.PI * 2); c.fill();
+    }
+    if (w.hap && w.hap.boss) {
+      const b = w.shipsById.get(w.hap.boss.id);
+      if (b) { c.strokeStyle = '#ff4d6d'; c.lineWidth = 2; c.beginPath(); c.arc(C + b.pos.x * S, C + b.pos.z * S, 5, 0, Math.PI * 2); c.stroke(); }
+    }
     // exploration: relics as small pulsing diamonds (gold cache, cyan beacon, orange derelict)
     const pulse = 0.6 + 0.4 * Math.sin(performance.now() / 300);
     for (const r of w.relics || []) {

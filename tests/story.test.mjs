@@ -1,5 +1,7 @@
 // Tests for src/story/story.js (mode histoire de ÆON). Run: node tests/story.test.mjs
+import { FEATURES } from '../src/config.js';
 import assert from 'node:assert/strict';
+FEATURES.happenings = false;   // these tests check the story rules, not the random system happenings
 
 // localStorage en mémoire (node n'en a pas) : le profil persiste entre les tests comme dans un navigateur.
 const store = new Map();

@@ -1191,6 +1191,13 @@ export function createFx(ctx, world) {
       const e = events[i];
       switch (e.type) {
         case 'fire': fire(e); break;
+        case 'happening': {    // raid / mothership: hyperspace arrival flash at the edge of the system; boss death burst
+          const q = e.pos;
+          if (!q) break;
+          if (e.phase === 'start' && (e.kind === 'raid' || e.kind === 'mothership')) { warpArrive(q); ring(q.x, q.y, q.z, 1.4, 10, 120, 1.0, 0.35, 0.4, 1.3, true); }
+          if (e.phase === 'end' && e.kind === 'mothership') { flash(flashPool, q.x, q.y, q.z, 1.2, 20, 160, 1.0, 0.7, 0.4, 1.5); ring(q.x, q.y, q.z, 1.8, 20, 220, 1.0, 0.6, 0.3, 1.4, true); bus.emit('fx:slowmo', { scale: 0.35, duration: 1.0 }); }
+          break;
+        }
         case 'relic': {        // exploration: the artefact bursts into light when collected
           const q = e.pos;
           if (!q) break;

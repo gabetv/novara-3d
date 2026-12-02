@@ -3,6 +3,7 @@
 // engine flame cones (additive, stretched with speed), trails as additive Points, selection rings, damage bar.
 // Model frame: local +X = forward, +Y = up. Instance rotation.y = -yaw (forward = (cos yaw, 0, sin yaw)).
 import * as THREE from 'three';
+import { techMult } from '../sim/tech.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { FEATURES, RENDER } from '../config.js';
@@ -881,7 +882,7 @@ export function createShipViews(ctx, world) {
       // spawn scale-in
       const age = t - (s.bornT ?? -1e9);
       const k01 = age <= 0 ? 0 : age >= SPAWN_T ? 1 : 1 - Math.pow(1 - age / SPAWN_T, 3);
-      const sc = Math.max(0.001, k01) * RENDER.shipScale * vs;
+      const sc = Math.max(0.001, k01) * RENDER.shipScale * vs * (s.scale || 1);   // s.scale: mothership x1.5
 
       // hull + glow instance matrix
       const bob = Math.sin(t * 1.6 + s.id * 0.91) * (0.12 + size * 0.02);
@@ -944,7 +945,7 @@ export function createShipViews(ctx, world) {
           // volumetric plume: length ~ speed (idle short, full = PLUME_FULL x hull length), x1.6 when boosting
           const boostK = boost ? 1.6 : 1;
           const pw = er * (2.2 + 0.9 * f) * (boost ? 1.25 : 1);
-          const pl = PLUME_LEN[ti] * sc * (0.26 + (PLUME_FULL_TI[ti] - 0.26) * f) * boostK * (0.95 + 0.05 * flick);
+          const pl = PLUME_LEN[ti] * sc * (0.26 + (PLUME_FULL_TI[ti] - 0.26) * f) * boostK * (0.95 + 0.05 * flick) * (1 + 2.5 * (techMult(w, s.owner, 'speed') - 1));   // propulsion research: longer plumes
           _fs.set(pl, pw, pw);
           _fm.compose(_ev, _q, _fs);
           plumes.push(_fm, _cPl.copy(fc.base).multiplyScalar(boostK * gm));

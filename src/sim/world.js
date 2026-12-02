@@ -9,6 +9,8 @@ import { stepAI } from './ai.js';
 import { stepAbilities } from './abilities.js';
 import { stepEvents } from './events.js';
 import { initExplore, stepExplore } from './explore.js';
+import { stepTech } from './tech.js';
+import { initHappenings, stepHappenings } from './happenings.js';
 import { stepStory } from '../story/story.js';
 
 /* ---------- helpers (used by every sim module) ---------- */
@@ -169,6 +171,7 @@ export function createWorld({ seed = (Math.random() * 2 ** 31) >>> 0, difficulty
   });
   w.stats.shipsBuilt = 0;
   initExplore(w);   // solid asteroids + relics (own rng stream)
+  initHappenings(w);   // raids, mothership, comets, solar storms (own rng stream)
   return w;
 }
 
@@ -179,9 +182,11 @@ export function step(w, dt) {
   w.t += dt;
   for (const p of w.planets) planetPosAt(p, w.t, p.pos);
   stepEconomy(w, dt);
+  stepTech(w, dt);        // research
   if (FEATURES.ai) stepAI(w, dt);
   stepUnits(w, dt);
   stepExplore(w, dt);     // asteroid collisions, relic pickups
+  stepHappenings(w, dt);  // raids, mothership, comet, solar storm
   stepCombat(w, dt);
   // After combat so this step's 'kill' events are read before main.js clears w.events at the end of the frame.
   // (ship.mods computed here apply from the next step: one 33 ms step of lag, invisible.)
