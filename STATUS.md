@@ -2,6 +2,7 @@
 Avancement : 94 % (v2 jouable : effet whaou + implication + mode histoire + FR/EN + vaisseaux refaits + éclairage + bâtiments refaits)
 
 ## Fait
+- LA NUÉE (2026-12-02) : ennemi commun auto-réplicant (nid, essaimeurs, tisseurs), réplication des épaves, assimilation des bâtiments. Voir DECISIONS.md. Pas vérifié sur téléphone réel.
 - EXPLORATION (2026-12-02) : brouillard de guerre, carte réduite au départ qui s'agrandit en explorant, signaux « ? », 7 particularités de planètes visibles en 3D, éclaireur automatique. Voir DECISIONS.md. Pas encore vérifié sur téléphone réel.
 - v1 (10 agents) : RTS temps réel 3D complet, tests sim verts.
 - Passe WHAOU (7 agents) : ciel, planètes, caméra cinématique, son procédural, HUD cinématique.

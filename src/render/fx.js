@@ -1197,6 +1197,8 @@ export function createFx(ctx, world) {
           const q = e.pos;
           if (!q) break;
           if (e.phase === 'start' && (e.kind === 'raid' || e.kind === 'mothership')) { warpArrive(q); ring(q.x, q.y, q.z, 1.4, 10, 120, 1.0, 0.35, 0.4, 1.3, true); }
+          if (e.kind === 'swarm' && e.phase === 'start') { ring(q.x, q.y, q.z, 2.2, 30, 320, 0.6, 1.4, 0.25, 1.4, true); ring(q.x, q.y, q.z, 1.4, 20, 160, 0.8, 1.6, 0.4, 1.2, true); }
+          if (e.kind === 'swarm' && e.phase === 'end') { flash(flashPool, q.x, q.y, q.z, 1.4, 30, 200, 0.7, 1.4, 0.3, 1.6); ring(q.x, q.y, q.z, 2.0, 30, 280, 0.7, 1.4, 0.3, 1.4, true); bus.emit('fx:slowmo', { scale: 0.35, duration: 1.0 }); if (FEATURES.fxShake) bus.emit('camera:shake', { strength: 0.8, duration: 0.8 }); }
           if (e.phase === 'end' && e.kind === 'mothership') { flash(flashPool, q.x, q.y, q.z, 1.2, 20, 160, 1.0, 0.7, 0.4, 1.5); ring(q.x, q.y, q.z, 1.8, 20, 220, 1.0, 0.6, 0.3, 1.4, true); bus.emit('fx:slowmo', { scale: 0.35, duration: 1.0 }); }
           break;
         }
@@ -1209,6 +1211,27 @@ export function createFx(ctx, world) {
           for (let k = 0; k < 50; k++) {
             randDir();
             emitPart(q.x, q.y, q.z, _rnd.x * rr(10, 30), Math.abs(_rnd.y) * rr(10, 30), _rnd.z * rr(10, 30), rr(0.8, 1.6), rr(0.8, 1.6), 3, c[0], c[1], c[2]);
+          }
+          break;
+        }
+        case 'replicate': {   // the Swarm rebuilds a wreck: green sparks converge, then a small flash
+          const q = e.pos;
+          if (!q) break;
+          for (let k = 0; k < 26; k++) {
+            randDir();
+            const d = rr(8, 16);
+            emitPart(q.x + _rnd.x * d, q.y + _rnd.y * d * 0.5, q.z + _rnd.z * d, -_rnd.x * d * 1.6, -_rnd.y * d * 0.8, -_rnd.z * d * 1.6, 0.6, rr(0.6, 1.1), 3, 0.6, 1.5, 0.3);
+          }
+          flash(flashPool, q.x, q.y, q.z, 0.35, 2, 14, 0.6, 1.5, 0.3, 1.2);
+          break;
+        }
+        case 'assimilate': {  // the Swarm devours a building: green motes stream up from the surface
+          const q = e.pos;
+          if (!q) break;
+          ring(q.x, q.y, q.z, 1.2, 20, 70, 0.5, 1.4, 0.25, 1.1, true);
+          for (let k = 0; k < 40; k++) {
+            randDir();
+            emitPart(q.x + _rnd.x * 22, q.y + _rnd.y * 22, q.z + _rnd.z * 22, _rnd.x * 10, rr(14, 30), _rnd.z * 10, rr(0.8, 1.4), rr(0.7, 1.3), 3, 0.55, 1.5, 0.3);
           }
           break;
         }

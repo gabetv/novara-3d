@@ -43,6 +43,7 @@ node tests/battle.test.mjs
 node tests/explore.test.mjs
 node tests/happenings.test.mjs
 node tests/fog.test.mjs
+node tests/swarm.test.mjs
 node tests/audio-smoke.mjs
 ```
 

@@ -7,7 +7,7 @@ import { techMult } from '../sim/tech.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { FEATURES, RENDER } from '../config.js';
-import { SHIPS, SHIP_IDS, FACTIONS, NEUTRAL } from '../data.js';
+import { SHIPS, SHIP_IDS, FACTIONS, NEUTRAL, SWARM } from '../data.js';
 import { buildModel, STYLE_IDS } from './shipModels.js';
 
 const PI = Math.PI;
@@ -32,7 +32,11 @@ const styleOf = (owner) => (owner >= 0 && owner < NSTYLE ? owner : 0);
 const MODEL_LIST = [];
 function modelAt(mi) {
   let md = MODEL_LIST[mi];
-  if (!md) { md = MODEL_LIST[mi] = buildModel(SHIP_IDS[Math.floor(mi / NSTYLE)], mi % NSTYLE); }
+  if (!md) {
+    const type = SHIP_IDS[Math.floor(mi / NSTYLE)];
+    // the Swarm's machines look the same for every style: build once, share
+    md = MODEL_LIST[mi] = SHIPS[type].swarm && mi % NSTYLE ? modelAt(mi - (mi % NSTYLE)) : buildModel(type, mi % NSTYLE);
+  }
   return md;
 }
 const modelIndex = (type, owner) => TI[type] * NSTYLE + styleOf(owner);
@@ -68,9 +72,9 @@ const FC = new Map();   // owner -> { base, mul, paint }
 function factionCols(owner) {
   let f = FC.get(owner);
   if (!f) {
-    const hex = owner >= 0 && FACTIONS[owner] ? FACTIONS[owner].color : NEUTRAL.color;
+    const hex = owner === SWARM.id ? SWARM.color : owner >= 0 && FACTIONS[owner] ? FACTIONS[owner].color : NEUTRAL.color;
     const base = new THREE.Color(hex);
-    const ph = owner >= 0 && owner < PAINT_HEX.length ? PAINT_HEX[owner] : NEUTRAL_PAINT;
+    const ph = owner === SWARM.id ? SWARM.paint : owner >= 0 && owner < PAINT_HEX.length ? PAINT_HEX[owner] : NEUTRAL_PAINT;
     f = {
       base,
       mul: base.clone().multiplyScalar(GLOW_MUL),
@@ -101,7 +105,7 @@ const CHEV_GEO = new THREE.ShapeGeometry(new THREE.Shape([
 const RING_BILL_GEO = new THREE.RingGeometry(0.9, 1, 48);
 const NAV_COL = [new THREE.Color(1, 0.12, 0.1), new THREE.Color(0.2, 1, 0.35), new THREE.Color(1, 1, 1)];  // port, starboard, top
 // plume length at full speed, in ship lengths (fighters: 2.5 x their length; capitals: 1 x)
-const PLUME_FULL = { fighter: 2.5, interceptor: 2.2, bomber: 1.6, cruiser: 1.0, frigate: 1.1, destroyer: 1.0, dreadnought: 0.8 };
+const PLUME_FULL = { swarmer: 2.2, weaver: 1.2, nest: 0, fighter: 2.5, interceptor: 2.2, bomber: 1.6, cruiser: 1.0, frigate: 1.1, destroyer: 1.0, dreadnought: 0.8 };
 
 function makeGlowTexture() {
   const c = document.createElement('canvas');
@@ -280,7 +284,7 @@ const SHU_ALL = {
 
 /** Faction accent paint used by hulls (owner -1 = neutral grey). */
 export function paintColor(owner, out = new THREE.Color()) {
-  const ph = owner >= 0 && owner < PAINT_HEX.length ? PAINT_HEX[owner] : NEUTRAL_PAINT;
+  const ph = owner === SWARM.id ? SWARM.paint : owner >= 0 && owner < PAINT_HEX.length ? PAINT_HEX[owner] : NEUTRAL_PAINT;
   return out.set(ph).multiplyScalar(PAINT_GAIN);
 }
 
@@ -313,7 +317,9 @@ function makeHullMaterial(ctx, ao = null, SHU = null, ground = false) {
     uShL: SHU ? SHU.uShL : { value: new THREE.Vector3(-1, 0, 0) },
     uKeyCol: SHU ? SHU.uKeyCol : { value: new THREE.Color(1, 1, 1) },
     uKeyCS: SHU ? SHU.uKeyCS : { value: new THREE.Vector2(1, 0) },
+    uSteelK: { value: 1 },
   };
+  mat.userData.U = U;
   if (ground) mat.defines = { NV_GROUND: '' };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
@@ -376,6 +382,7 @@ float nvHash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.54
 vec2 nvPlanar(){ vec3 a = abs(vLN); return (a.x > a.y && a.x > a.z) ? vLP.zy : ((a.y > a.z) ? vLP.xz : vLP.xy); }
 float nvNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(nvHash(i), nvHash(i + vec2(1.0, 0.0)), f.x), mix(nvHash(i + vec2(0.0, 1.0)), nvHash(i + vec2(1.0, 1.0)), f.x), f.y); }
+uniform float uSteelK;
 vec3 diffuseColorTeam = vec3(1.0);
 float nvSeam = 1.0; float nvPanel = 0.5; float nvDet = 1.0; float nvAcc = 0.0; float nvWear = 0.5; vec2 nvCell = vec2(0.0);`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -385,7 +392,7 @@ diffuseColorTeam = diffuseColor.rgb;
   float pm = max(max(paint.r, paint.g), paint.b);
   vec3 tint = paint / max(pm, 1e-3);
   // critic r1 #1 (toy materials): darker gunmetal, irregular plate sizes, tonal patches, grime and streaks, worn paint
-  vec3 steel = mix(vec3(0.34, 0.355, 0.38), vec3(0.36) * tint, 0.14);
+  vec3 steel = mix(vec3(0.34, 0.355, 0.38), vec3(0.36) * tint, 0.14) * uSteelK;   // uSteelK < 1: the Swarm's black chitin
   nvAcc = step(0.97, vNvs.x);
   vec2 uv = nvPlanar() * vNvs.w;                                  // w = plating density per class
   float grp = nvNoise(uv * vec2(0.16, 0.3) + 31.0);               // large plate groups: other alloy / refits
@@ -597,8 +604,19 @@ export function createShipViews(ctx, world) {
   }
 
   // materials: one hull material per model (own baked AO texture, shared program and shadow uniforms)
-  const AO = Array.from({ length: NMODEL }, (_, mi) => (FEATURES.shipAO ? bakeAO(modelAt(mi).hull) : null));
-  const hullMats = AO.map((ao) => makeHullMaterial(ctx, ao, SHU));
+  const aoCache = new Map();   // shared models (the Swarm) bake their AO once
+  const AO = Array.from({ length: NMODEL }, (_, mi) => {
+    if (!FEATURES.shipAO) return null;
+    const h = modelAt(mi).hull;
+    if (!aoCache.has(h)) aoCache.set(h, bakeAO(h));
+    return aoCache.get(h);
+  });
+  const hullMats = AO.map((ao, mi) => {
+    const m = makeHullMaterial(ctx, ao, SHU);
+    // the Swarm (critic: "gris-vert clair, pas de la chitine noire"): near-black, glossy, strong reflections
+    if (SHIPS[SHIP_IDS[Math.floor(mi / NSTYLE)]].swarm) { m.userData.U.uSteelK.value = 0.32; m.roughness = 0.3; m.metalness = 0.3; m.envMapIntensity = 0.7; }   // dark diffuse + sharp highlights (high metalness only mirrored the bright sky)
+    return m;
+  });
   const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: true });
   const ringMat = new THREE.MeshBasicMaterial({
     color: new THREE.Color(CYAN).multiplyScalar(0.7), transparent: true, opacity: 0.55,

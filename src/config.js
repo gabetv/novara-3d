@@ -23,6 +23,7 @@ export const FEATURES = {
   minimap: true,
   tutorial: true,
   happenings: true,      // raids, mothership, comets, solar storms (sim/happenings.js)
+  swarm: true,           // the Swarm, self-replicating machines hostile to everybody (sim/swarm.js)
   debugHud: false,       // fps / ms overlay (press F3)
   adaptiveQuality: true, // perf.js lowers/raises the pixel ratio to keep ~60 FPS
 };

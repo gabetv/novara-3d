@@ -80,6 +80,7 @@ addStrings({
     'simple.adv.explore': 'Exploration : {what} repérée près de {name}',
     'simple.adv.scout': 'Envoyer',
     'simple.adv.scouting': 'Un éclaireur part chercher : {what}',
+    'simple.adv.nest': 'Le nid de la Nuée fabrique des machines : détruisez-le avec la flotte ({n} vaisseaux)', 'simple.adv.nestBtn': 'Attaquer le nid', 'auto.fleetNest': 'Flotte automatique : assaut sur le nid de la Nuée',
     'simple.adv.fog': 'Un signal inconnu près de {name} : explore-le, la carte s’agrandira', 'simple.adv.fogBtn': 'Explorer', 'auto.scout': 'Éclaireur automatique vers un signal inconnu',
     'simple.relic.cache': 'une cache de ressources', 'simple.relic.derelict': 'une épave à réparer', 'simple.relic.beacon': 'une balise de commandement',
     'auto.title': 'Gestion automatique',
@@ -154,6 +155,7 @@ addStrings({
     'simple.adv.explore': 'Exploration: {what} spotted near {name}',
     'simple.adv.scout': 'Send',
     'simple.adv.scouting': 'A scout heads out for {what}',
+    'simple.adv.nest': 'The Swarm nest is building machines: destroy it with the fleet ({n} ships)', 'simple.adv.nestBtn': 'Attack the nest', 'auto.fleetNest': 'Automatic fleet: assault on the Swarm nest',
     'simple.adv.fog': 'An unknown signal near {name}: explore it, the map will grow', 'simple.adv.fogBtn': 'Explore', 'auto.scout': 'Automatic scout sent to an unknown signal',
     'simple.relic.cache': 'a resource cache', 'simple.relic.derelict': 'a derelict to repair', 'simple.relic.beacon': 'a command beacon',
     'auto.title': 'Automatic management',
@@ -420,7 +422,7 @@ export function createSimple(hud, H) {
   function defenders(p, exclude) {
     const w = W(), R2 = (p.radius + 170) ** 2;
     let ePow = 0;
-    for (const s of w.ships) if (!s.dead && s.owner > 0 && (s.pos.x - p.pos.x) ** 2 + (s.pos.z - p.pos.z) ** 2 < R2) ePow += powOf(s);
+    for (const s of w.ships) if (!s.dead && (s.owner > 0 || s.owner === -2) && (s.pos.x - p.pos.x) ** 2 + (s.pos.z - p.pos.z) ** 2 < R2) ePow += powOf(s);
     if (ePow <= 0) return [];
     const mine = myShips().filter((s) => !(exclude && exclude.has(s.id)))
       .sort((a, b) => ((a.pos.x - p.pos.x) ** 2 + (a.pos.z - p.pos.z) ** 2) - ((b.pos.x - p.pos.x) ** 2 + (b.pos.z - p.pos.z) ** 2));
@@ -563,6 +565,16 @@ export function createSimple(hud, H) {
     hud.sig.right = null;
   }
 
+  /** the whole (given) fleet goes for the Swarm nest; the camera rides along */
+  function attackNest(nest, ships, quiet) {
+    const ids = (ships || myShips()).map((s) => s.id);
+    if (!ids.length) return;
+    issueOrder(W(), ids, { type: 'attack', shipId: nest.id });
+    if (quiet) return;
+    hud.toast(t('simple.adv.nestBtn'), 'good');
+    if (hud.controls && hud.controls.followShip) hud.controls.followShip(ids[0], 140, Math.atan2(nest.pos.z, nest.pos.x) + Math.PI - 1.1);
+  }
+
   /* ---------- exploration pass: unknown signals ---------- */
   function nearestUnknown(from) {
     const w = W();
@@ -592,6 +604,12 @@ export function createSimple(hud, H) {
       if (ships.length) return { key: `def${pid}`, txt: t('simple.adv.threat', { name: p.name }), btn: t('simple.adv.defend'), warn: true, run: () => { doDefend(p); focus(p, 6); } };
       const dc = defChoice(p);
       if (dc && dc.ok) return { key: `tur${pid}`, txt: t('simple.adv.threat', { name: p.name }), btn: t('simple.adv.turret'), warn: true, run: () => doBuild(p, dc) };
+    }
+    // 1b. the Swarm nest, once the fleet is big enough (it keeps building machines while it lives)
+    const nest = w.swarm && w.swarm.state === 'active' ? w.shipsById.get(w.swarm.nestId) : null;
+    if (nest && !nest.dead && !nest.hid && ships.length >= 18) {
+      const on = ships.filter((s2) => s2.order && s2.order.type === 'attack' && s2.order.shipId === nest.id).length;
+      if (on < ships.length / 2) return { key: 'nest', txt: t('simple.adv.nest', { n: ships.length }), btn: t('simple.adv.nestBtn'), warn: true, run: () => attackNest(nest, ships) };
     }
     // 2. the fleet can take something (objective planet first, else the nearest non-owned planet)
     const home = w.planets[w.factions[0].homeId] || mine[0];
@@ -742,7 +760,11 @@ export function createSimple(hud, H) {
           if (sc) { busy.add(sc.id); hud.toast(t('auto.scout'), 'info', 2.5); }
         }
         const a = suggest({ skipThreat: true, exclude: busy });
-        if (a && (a.key || '').startsWith('atk')) {
+        if (a && a.key === 'nest') {
+          const rest = myShips().filter((s2) => !busy.has(s2.id));
+          const nest = w.shipsById.get(w.swarm.nestId);
+          if (nest && rest.length >= 12) { attackNest(nest, rest, true); hud.toast(t('auto.fleetNest') + ' (' + rest.length + ')', 'warn', 3); S.fleetT = 20; }
+        } else if (a && (a.key || '').startsWith('atk')) {
           const P = w.planets[Number(a.key.replace(/\D+/g, ''))];
           const rest = myShips().filter((s2) => !busy.has(s2.id) && !(s2.order && s2.order.scoutPid != null && w.planets[s2.order.scoutPid] && !w.planets[s2.order.scoutPid].known)).map((s2) => s2.id);
           if (P && rest.length >= 3) {

@@ -7,6 +7,8 @@ export const FACTIONS = [
   { id: 3, name: 'Collectif Nyx', leader: 'Intelligence Nyx', color: '#a879ff', player: false },
 ];
 export const NEUTRAL = { id: -1, name: 'Monde indépendant', color: '#8a94a8' };
+// The Swarm (2026-12-02): self-replicating machines, the common enemy of every empire (sim/swarm.js). Owner id -2.
+export const SWARM = { id: -2, name: 'La Nuée', color: '#9dff4a', paint: '#20261c' };
 
 // Planet types. palette = [light, mid, dark] (from the concept art), bonus multiplies income.
 export const PLANET_TYPES = {
@@ -75,6 +77,25 @@ export const SHIPS = {
     weapon: { kind: 'beam', damage: 150, cooldown: 2.2, range: 140 }, vs: { cruiser: 1.7, planet: 2.0, fighter: 0.35 },
     desc: 'Vaisseau amiral. Brise les lignes et les défenses planétaires.',
   },
+  // ---- the Swarm (owner -2, never built in a shipyard: shipyard 99) ----
+  swarmer: {
+    name: 'Essaimeur', cost: { metal: 0, crystal: 0, deut: 0 }, time: 1, shipyard: 99, swarm: true,
+    hull: 55, shield: 0, speed: 40, turn: 3.6, size: 1.5,
+    weapon: { kind: 'laser', damage: 6, cooldown: 0.5, range: 58 }, vs: { planet: 0.8 },
+    desc: 'Drone de la Nuée. Chaque vaisseau qu’il détruit devient un nouveau drone.',
+  },
+  weaver: {
+    name: 'Tisseur', cost: { metal: 0, crystal: 0, deut: 0 }, time: 1, shipyard: 99, swarm: true,
+    hull: 380, shield: 60, speed: 24, turn: 1.8, size: 3.4,
+    weapon: { kind: 'heavy', damage: 22, cooldown: 1.1, range: 82 }, vs: { planet: 1.8, fighter: 0.6 },
+    desc: 'Machine de la Nuée qui dévore les bâtiments pour se répliquer.',
+  },
+  nest: {
+    name: 'Nid de la Nuée', cost: { metal: 0, crystal: 0, deut: 0 }, time: 1, shipyard: 99, swarm: true,
+    hull: 24000, shield: 3000, speed: 0.01, turn: 0.05, size: 16,   // balance: died within a minute to passing fleets
+    weapon: { kind: 'beam', damage: 55, cooldown: 1.5, range: 150 }, vs: { fighter: 0.8, interceptor: 0.8 },
+    desc: 'Le cœur de la Nuée : il fabrique les drones. Détruisez-le et les machines s’éteignent.',
+  },
   dreadnought: {
     name: 'Cuirassé', cost: { metal: 1500, crystal: 650, deut: 380 }, time: 50, shipyard: 5,
     hull: 7000, shield: 1800, speed: 10, turn: 0.45, size: 13,
@@ -84,6 +105,8 @@ export const SHIPS = {
   },
 };
 export const SHIP_IDS = Object.keys(SHIPS);
+/** ships a shipyard can build (the Swarm's machines are not) */
+export const BUILD_IDS = SHIP_IDS.filter((id) => !SHIPS[id].swarm);
 
 export const PLANET_NAMES = [
   'Volcanis', 'Terra Prime', 'Icebound', 'Desertum', 'Nebula X', 'Ember Minor', 'Aurelia', 'Xanadu IV',
@@ -109,6 +132,7 @@ export function localizeFaction(copy) {
 [['Novara Union', 'Commander'], ['Orion Syndicate', 'Archon Vex'], ['Vael Hegemony', 'Queen Ishara'], ['Nyx Collective', 'Nyx Intelligence']]
   .forEach(([n, l], i) => { loc(FACTIONS[i], 'name', n); loc(FACTIONS[i], 'leader', l); });
 loc(NEUTRAL, 'name', 'Independent world');
+loc(SWARM, 'name', 'The Swarm');
 Object.entries({ volcanic: 'Volcanic', desert: 'Desert', terran: 'Temperate', ocean: 'Oceanic', ice: 'Glacial', gas: 'Gas giant' })
   .forEach(([k, en]) => loc(PLANET_TYPES[k], 'label', en));
 Object.entries({
@@ -124,4 +148,7 @@ Object.entries({
   interceptor: ['Interceptor', 'Fighter hunter. Tears through swarms.'],
   cruiser: ['Cruiser', 'Versatile and sturdy. The backbone of the fleet.'],
   destroyer: ['Heavy destroyer', 'Flagship. Breaks battle lines and planetary defenses.'],
+  swarmer: ['Swarmer', 'Swarm drone. Every ship it destroys becomes a new drone.'],
+  weaver: ['Weaver', 'Swarm machine that devours buildings to replicate.'],
+  nest: ['Swarm nest', 'The heart of the Swarm: it builds the drones. Destroy it and the machines shut down.'],
 }).forEach(([k, [n, d]]) => { loc(SHIPS[k], 'name', n); loc(SHIPS[k], 'desc', d); });

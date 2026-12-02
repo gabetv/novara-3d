@@ -243,3 +243,25 @@ les astéroïdes n'ont pas de collision ».
   aucun repère hors écran) → voile plus dense et plus clair que l'espace vide, « ? » agrandis, flèche « ? » au bord de
   l'écran vers le signal inconnu le plus proche, zone explorée plus visible sur la carte tactique. Ce dernier état n'a
   pas été revu par un critique.
+
+## 2026-12-02 — La Nuée, ennemi commun auto-réplicant (demande : « un ennemi commun réplicateur »)
+- Création originale (pas les réplicateurs de Stargate) : machines en plaques noires « chitineuses » à cœur vert acide.
+  `src/sim/swarm.js` (interrupteur `FEATURES.swarm`, coupé aussi par `FEATURES.happenings = false`). Propriétaire
+  -2 : hostile à tout le monde, ne capture jamais de planète, ne compte pas dans la victoire.
+- Réveil entre 6 min 40 et 8 min 20 : un nid (coque 24 000, bouclier 3 000) dans la ceinture, le plus loin possible des
+  mondes natals, avec 10 machines ; la zone est révélée dans le brouillard.
+- Réplication : chaque vaisseau détruit par la Nuée renaît en drone (tisseur si c'était un gros vaisseau).
+  Assimilation : 3 machines en orbite d'un monde sans tourelle dévorent un niveau de bâtiment toutes les ~6 s, chaque
+  bouchée donne 2 drones. Production du nid : toutes les 8 s → 3 s, plafond 20 → 50 machines.
+- Nid détruit : les machines s'éteignent en ~14 s ; prime au tueur (+1000 métal, +700 cristal, et pour le joueur un
+  niveau de technologie gratuit). Ralenti, flash, secousse.
+- 3D : essaimeur (graine facettée à trois lames), tisseur (anneau brisé de plaques, quatre pinces), nid (couronne de
+  prismes hexagonaux autour d'un cœur), coques noires brillantes (uniforme uSteelK), colonne de lumière verte qui
+  s'estompe, effets « réplication » (étincelles qui convergent) et « assimilation » (particules qui montent).
+  Anneau de pièces en orbite coupé après vérification visuelle (confettis verts).
+- Interface : bannière verte au réveil et à la destruction, barre du nid avec le nombre de machines, hexagone vert sur la
+  carte tactique, conseiller « attaquer le nid » (18 vaisseaux et plus), flotte auto à l'assaut du nid (12 et plus).
+- Critique (1 tour) : NON — nid et tisseur trop clairs (gris-vert, pas noir), colonne en aplat, essaimeurs proches des
+  chasseurs. Corrigé : coques sombres et brillantes, colonne en dégradé. Non revu après correction.
+- Mesure sans clic (Auto + Flotte auto) : 7 victoire 16,3 min, 42 victoire 13,2 min, 123 victoire 11,7 min, 99 victoire
+  18,4 min ; la Nuée vit de 4 à 8 min, jusqu'à 287 machines construites et 37 bâtiments dévorés (graine 99).

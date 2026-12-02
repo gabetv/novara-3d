@@ -6,7 +6,7 @@ import { issueOrder } from '../sim/units.js';
 import { shipPower } from '../sim/combat.js';
 import { bus, fmt } from '../core/util.js';
 import { t, getLang, setLang, addStrings, LANGS } from '../core/i18n.js';
-import { BUILDINGS, SHIPS, SHIP_IDS, PLANET_TYPES, NEUTRAL } from '../data.js';
+import { BUILDINGS, SHIPS, SHIP_IDS, BUILD_IDS, PLANET_TYPES, NEUTRAL, SWARM } from '../data.js';
 import { FEATURES, MAP, ECON, dominationNeed } from '../config.js';
 import * as controlsMod from './controls.js';
 import { POWERS, SHIP_ABILITIES, usePower, useShipAbility, powerState, abilityState } from '../sim/abilities.js';
@@ -561,8 +561,8 @@ const num = (n) => fmt.num(n);
 const afford = (res, cost) => RES.every((k) => (res[k] || 0) >= ((cost && cost[k]) || 0));
 const bIcon = (b) => BICON[(BUILDINGS[b] || {}).icon] || 'turret';
 const mapScale = () => (MAP_SIZE / 2) / (MAP.orbitMax * 1.1);
-const ownerColor = (w, o) => (o >= 0 && w.factions[o] ? w.factions[o].color : NEUTRAL.color);
-const ownerName = (w, o) => (o >= 0 && w.factions[o] ? w.factions[o].name : NEUTRAL.name);
+const ownerColor = (w, o) => (o === SWARM.id ? SWARM.color : o >= 0 && w.factions[o] ? w.factions[o].color : NEUTRAL.color);
+const ownerName = (w, o) => (o === SWARM.id ? SWARM.name : o >= 0 && w.factions[o] ? w.factions[o].name : NEUTRAL.name);
 const d2 = (a, b) => { const dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z; return dx * dx + dy * dy + dz * dz; };
 const safe = (fn, fb = null) => { try { const r = fn(); return r == null ? fb : r; } catch (e) { console.error('[hud]', e); return fb; } };
 const rankName = (r) => (Number.isInteger(r) && r >= 0 && r < RANK_COUNT ? t(`hud.rank.${r}`) : '');
@@ -1047,9 +1047,10 @@ class Hud {
   /** happenings (raids, mothership, comet, storm): big banners, a boss bar, the storm tint */
   onHappening(ev) {
     if (ev.phase === 'wave') return;
-    if (ev.phase === 'end' && ev.kind !== 'mothership') return;
+    if (ev.phase === 'end' && ev.kind !== 'mothership' && ev.kind !== 'swarm') return;
     if (!ev.title) return;
-    const col = ev.kind === 'comet' ? '#ffd666' : ev.kind === 'storm' ? '#ffa53d' : ev.phase === 'end' ? C_CYAN : C_BAD;
+    const col = ev.kind === 'comet' ? '#ffd666' : ev.kind === 'storm' ? '#ffa53d' : ev.phase === 'end' ? C_CYAN : ev.kind === 'swarm' ? SWARM.color : C_BAD;
+    if (ev.kind === 'swarm' && ev.phase === 'start' && navigator.vibrate) { try { navigator.vibrate([20, 40, 20, 40, 20]); } catch (_) { /* ignore */ } }
     this.enqueue({ title: ev.title, sub: ev.sub || '', color: col, hold: 2.6 });
     if (navigator.vibrate && ev.phase === 'start' && (ev.kind === 'raid' || ev.kind === 'mothership')) { try { navigator.vibrate([30, 60, 30]); } catch (_) { /* ignore */ } }
   }
@@ -1064,10 +1065,16 @@ class Hud {
       this.bossEl.innerHTML = '<span class="bb-n"></span><div class="bb-bar"><i></i></div>';
       this.root.appendChild(this.bossEl);
     }
-    const s = B ? w.shipsById.get(B.id) : null;
+    let s = B ? w.shipsById.get(B.id) : null, name = B ? B.name : '';
+    // the Swarm nest gets the bar when no mothership is around (name + machines alive)
+    if (!s && w.swarm && w.swarm.state === 'active') {
+      const n = w.shipsById.get(w.swarm.nestId);
+      if (n && !n.dead) { s = n; let c = 0; for (const x of w.ships) if (!x.dead && x.owner === SWARM.id && x.type !== 'nest') c++; name = `${t('sw.boss')} · ${t('sw.count', { n: c })}`; }
+    }
     this.bossEl.hidden = !s;
+    this.bossEl.classList.toggle('swarm', !!s && s.type === 'nest');
     if (s) {
-      setText(this.bossEl.querySelector('.bb-n'), B.name);
+      setText(this.bossEl.querySelector('.bb-n'), name);
       this.bossEl.querySelector('i').style.width = Math.max(0, Math.round(100 * s.hull / s.hullMax)) + '%';
     }
   }
@@ -1930,7 +1937,7 @@ class Hud {
     for (const p of w.planets) {
       if (p.owner !== 0) continue;
       for (const s of w.ships) {
-        if (s.dead || s.owner <= 0) continue;
+        if (s.dead || s.owner === 0 || s.owner === -1) continue;   // AIs and the Swarm (-2)
         if (d2(s.pos, p.pos) < R2) return true;
       }
     }
@@ -1946,7 +1953,7 @@ class Hud {
     for (const s of w.ships) {
       if (s.dead) continue;
       if (s.owner === 0) ps.push(s);
-      else if (s.owner > 0) es.push(s);
+      else if (s.owner > 0 || s.owner === SWARM.id) es.push(s);
     }
     if (this.enemyCd <= 0 && this.enemyNearPlanet(ENEMY_R)) {
       this.enqueue({ title: t('hud.cine.enemy'), color: C_WARN, hold: 2.2 });
@@ -2320,7 +2327,7 @@ class Hud {
     let prod = '';
     if (own && sy > 0) {
       prod = `<div class="sec"><span>${esc(t('hud.sec.prod'))}</span><b>${esc(t('hud.shipyardLvl', { n: sy }))}</b></div>
-        <div class="prod">${SHIP_IDS.map((id) => {
+        <div class="prod">${BUILD_IDS.map((id) => {
           const S = SHIPS[id], ok = avail.includes(id);
           return `<button class="prod-btn${ok ? '' : ' locked'}" data-ship="${id}"${ok ? '' : ' disabled'} title="${esc(S.desc)}">
             <span class="pb-top">${icon('ship')}<b>${esc(S.name)}</b></span>
@@ -2655,6 +2662,13 @@ class Hud {
     if (w.hap && w.hap.boss) {
       const b = w.shipsById.get(w.hap.boss.id);
       if (b && !b.hid) { c.strokeStyle = '#ff4d6d'; c.lineWidth = 2; c.beginPath(); c.arc(C + b.pos.x * S, C + b.pos.z * S, 5, 0, Math.PI * 2); c.stroke(); }
+    }
+    // the Swarm nest: a green hexagon
+    if (w.swarm && w.swarm.state === 'active' && w.swarm.nestPos && !(fogOn(w) && !w.fog.exp[Math.floor((w.swarm.nestPos.z + 1400) / (2800 / FOG_N)) * FOG_N + Math.floor((w.swarm.nestPos.x + 1400) / (2800 / FOG_N))])) {
+      const x = C + w.swarm.nestPos.x * S, y = C + w.swarm.nestPos.z * S;
+      c.strokeStyle = SWARM.color; c.lineWidth = 2; c.beginPath();
+      for (let k = 0; k <= 6; k++) { const a = (k / 6) * Math.PI * 2; c[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * 6, y + Math.sin(a) * 6); }
+      c.stroke();
     }
     // exploration: relics as small pulsing diamonds (gold cache, cyan beacon, orange derelict)
     const pulse = 0.6 + 0.4 * Math.sin(performance.now() / 300);

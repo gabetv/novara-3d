@@ -7,6 +7,7 @@ import { createShipViews } from './render/ships.js';
 import { createFx } from './render/fx.js';
 import { createExploreViews } from './render/explore.js';
 import { createFogViews } from './render/fog.js';
+import { createSwarmViews } from './render/swarm.js';
 import { createControls } from './ui/controls.js';
 import { createHud } from './ui/hud.js';
 import { bus } from './core/util.js';
@@ -69,7 +70,7 @@ window.addEventListener('keydown', unlockAudio);
 bus.on('fx:slowmo', ({ scale = 0.35, duration = 0.6 } = {}) => { timeScale = scale; slowmoLeft = duration; });
 
 function buildViews() {
-  if (views) { views.planets.dispose(); views.ships.dispose(); views.fx.dispose(); if (views.explore) views.explore.dispose(); if (views.fog) views.fog.dispose(); }
+  if (views) { views.planets.dispose(); views.ships.dispose(); views.fx.dispose(); if (views.explore) views.explore.dispose(); if (views.fog) views.fog.dispose(); if (views.swarm) views.swarm.dispose(); }
   if (controls) controls.dispose();
   views = {
     planets: createPlanetViews(ctx, world),
@@ -77,6 +78,7 @@ function buildViews() {
     fx: createFx(ctx, world),
     explore: createExploreViews(ctx, world),
     fog: createFogViews(ctx, world),
+    swarm: createSwarmViews(ctx, world),
   };
   controls = createControls(ctx, world, views);
   if (pilot) pilot.dispose();
@@ -154,6 +156,7 @@ function advance(dt, skipRender) {
     views.ships.update(world, dt);
     views.explore.update(world, dt);
     views.fog.update(world, dt);
+    views.swarm.update(world, dt);
     views.fx.consume(world.events);
     hud.consume(world.events);
     if (audio) { try { audio.consume(world.events, world); audio.update(dt, ctx.camera, world); } catch (e) { console.error('[audio]', e); } }

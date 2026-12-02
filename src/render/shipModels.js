@@ -12,7 +12,7 @@ export const STYLE_IDS = ['novara', 'orion', 'vael', 'nyx'];
 
 let seed = 7;
 let PSCALE = 1;   // plating density of the model being built (set per class in buildModel)
-const PSCALE_OF = { fighter: 1.9, interceptor: 1.8, bomber: 1.6, cruiser: 1.3, frigate: 1.2, destroyer: 1.0, dreadnought: 0.8 };
+const PSCALE_OF = { swarmer: 1.9, weaver: 1.5, nest: 0.6, fighter: 1.9, interceptor: 1.8, bomber: 1.6, cruiser: 1.3, frigate: 1.2, destroyer: 1.0, dreadnought: 0.8 };
 function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
 const rr = (a, b) => a + (b - a) * rnd();
 
@@ -777,7 +777,63 @@ function dreadnought(M, st) {
   nav(M, -14, 1, -9, 0); nav(M, -14, 1, 9, 1); nav(M, -15, 20.2, 0, 2);
 }
 
-const BUILD = { fighter, interceptor, bomber, cruiser, frigate, destroyer, dreadnought };
+/* ======================= THE SWARM (2026-12-02, original design) =======================
+ * Self-replicating machines: black "chitin" plates around a glowing acid-green core, no cockpit, no hull lines of the
+ * empires. Same for every style (owner -2 has its own paint and glow colour in render/ships.js). */
+/** swarmer (~4 long): a faceted seed-shaped core, three curved blades swept back like a thrown star, a glowing eye */
+function swarmer(M) {
+  L(M, [[-1.6, 0.25, 0.25, -0.25, 0.12], [-0.4, 0.62, 0.6, -0.6, 0.3], [0.7, 0.5, 0.48, -0.48, 0.24], [1.7, 0.08, 0.08, -0.08, 0.04]], BLACK * 1.6);
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * PI * 2 + 0.5, dy = Math.cos(a), dz = Math.sin(a);
+    wing(M, [-0.2, dy * 0.45, dz * 0.45], [-1.5, dy * 1.55, dz * 1.55], 1.2, 0.35, 0.09, ACC);
+    wing(M, [-1.5, dy * 1.55, dz * 1.55], [-2.3, dy * 1.2, dz * 1.2], 0.35, 0.08, 0.07, DARK);
+    gb(M, 0.9, 0.05, 0.05, -0.9, dy * 1.0, dz * 1.0, 0.9);                           // glowing seam along each blade
+  }
+  gL(M, [[0.6, 0.22, 0.22, -0.22, 0.1], [1.2, 0.18, 0.18, -0.18, 0.08]], 1.3);       // the eye
+  gdisc(M, 0.24, -1.63, 0, 0, 1); M.eng.push(-1.7, 0, 0, 0.26);
+}
+/** weaver (~9 long): a broken ring of plates around a bright core sphere, four assembler claws reaching forward */
+function weaver(M) {
+  const n = 8;
+  for (let k = 0; k < n; k++) {
+    if (k === 2) continue;                                                            // the gap: it never looks finished
+    const a = (k / n) * PI * 2, y = Math.cos(a) * 2.2, z = Math.sin(a) * 2.2;
+    M.hull.push(fin(bake(new THREE.BoxGeometry(1.6, 0.5, 1.75), -0.4, y, z, a, 0, 0), k % 3 ? BLACK * 1.6 : ACC));
+    gb(M, 0.3, 0.12, 1.2, 0.45, y * 0.93, z * 0.93, 0.9);
+  }
+  M.glow.push(gfin(new THREE.IcosahedronGeometry(1.05, 1), 1.4));                    // core
+  for (const [dy, dz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    beam(M, [0.2, dy * 0.6, dz * 0.6], [2.4, dy * 1.5, dz * 1.5], 0.16, DARK);
+    beam(M, [2.4, dy * 1.5, dz * 1.5], [3.9, dy * 0.6, dz * 0.6], 0.12, DARK);
+    cb(M, 0.6, 0.3, 0.3, 4.1, dy * 0.45, dz * 0.45, ACC, { c: 0.08 });
+    gb(M, 0.18, 0.18, 0.18, 4.4, dy * 0.4, dz * 0.4, 1.2);
+  }
+  cyl(M, 0.7, 1.0, 1.4, 12, -2.0, 0, 0, 'x', DARK);
+  gdisc(M, 0.7, -2.72, 0, 0, 1); M.eng.push(-2.8, 0, 0, 0.75);
+}
+/** nest (~34 across): a crown of black hexagonal prisms of every height grown around a huge pulsing core */
+function nest(M) {
+  M.glow.push(gfin(new THREE.IcosahedronGeometry(4.6, 1), 0.75));   // the core glows through the gaps, it does not blind
+  for (let k = 0; k < 26; k++) {
+    const a = k * 2.399963, el = (rnd() - 0.5) * 2.4, r = rr(4.2, 6.5);
+    const dir = new THREE.Vector3(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el));
+    const h = rr(5, 14), rad = rr(0.9, 2.1);
+    const g = new THREE.CylinderGeometry(rad * 0.75, rad, h, 6);
+    g.translate(0, h / 2, 0);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir));
+    g.translate(dir.x * r * 0.6, dir.y * r * 0.6, dir.z * r * 0.6);
+    M.hull.push(fin(g, k % 5 === 0 ? ACC : BLACK * (1.4 + rnd() * 0.6), { ao: 0.4 }));
+    if (k % 2 === 0) {   // a glowing cap on half of them
+      const tip = dir.clone().multiplyScalar(r * 0.6 + h + 0.15);
+      const gc = new THREE.CylinderGeometry(rad * 0.6, rad * 0.6, 0.3, 6);
+      gc.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir));
+      gc.translate(tip.x, tip.y, tip.z);
+      M.glow.push(gfin(gc, 1.2));
+    }
+  }
+}
+
+const BUILD = { fighter, interceptor, bomber, cruiser, frigate, destroyer, dreadnought, swarmer, weaver, nest };
 const SMALL = { fighter: true, interceptor: true, bomber: true };
 
 /** Build one model: { hull, glow, eng, nav, len }. style = 0..3 (faction index). */

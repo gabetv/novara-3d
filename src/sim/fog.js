@@ -96,6 +96,12 @@ function discover(w, p, quiet) {
   else notify(w, tx('fog.found', { p: p.name }), 'info', 0, 'discover');
 }
 
+/** Chart a disc (the Swarm nest is revealed when it wakes up). */
+export function revealAt(w, x, z, r) {
+  if (!fogOn(w)) return;
+  mark(w.fog, x, z, r);
+}
+
 /** World creation: the starting pocket (home, its neighbourhood and the beginner's first target). */
 export function initFog(w) {
   const F = w.fog = { exp: new Uint8Array(FOG_N * FOG_N), vis: new Uint8Array(FOG_N * FOG_N), t: 0, ver: 1, found: 0, met: {}, view: { x: 0, z: 0, r: 600 } };
@@ -124,7 +130,7 @@ function sense(w) {
     if (s.dead) continue;
     if (s.owner === 0) { s.hid = false; continue; }
     const k = idx(s.pos.x, s.pos.z);
-    s.hid = k < 0 || !F.vis[k];
+    s.hid = k < 0 || !(F.vis[k] || (s.type === 'nest' && F.exp[k]));   // a charted Swarm nest stays in view
   }
   // the zone the camera may roam: charted cells, known worlds, own ships (bounding box, then a circle)
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;

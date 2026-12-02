@@ -1229,3 +1229,7 @@ body.mobile .pp-trait small { font-size: 10px; }
 .fog-pin .op-arr { border-left-color: #8fe6ff; }
 body.tuto-on .fog-pin, body.piloting .fog-pin { display: none !important; }
 .fog-pin { box-shadow: 0 0 14px rgba(120, 220, 255, 0.4); }
+
+/* the Swarm nest bar */
+.boss-bar.swarm .bb-n { color: #c8ff9a; }
+.boss-bar.swarm .bb-bar i { background: linear-gradient(90deg, #6fe82a, #c8ff6a); box-shadow: 0 0 10px rgba(157, 255, 74, 0.6); }
