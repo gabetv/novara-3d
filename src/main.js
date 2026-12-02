@@ -8,6 +8,8 @@ import { createFx } from './render/fx.js';
 import { createExploreViews } from './render/explore.js';
 import { createFogViews } from './render/fog.js';
 import { createSwarmViews } from './render/swarm.js';
+import { createSurfaceView } from './render/surface.js';
+import { initColony, launchColony, autoColony } from './sim/surface.js';
 import { createControls } from './ui/controls.js';
 import { createHud } from './ui/hud.js';
 import { bus } from './core/util.js';
@@ -62,6 +64,8 @@ const hudRoot = document.getElementById('hud');
 
 const ctx = createScene(container);          // { renderer, scene, camera, composer, render(dt), resize(), dom }
 let world = null, views = null, controls = null, pilot = null, acc = 0, mode = 'menu';
+let surfaceOn = false;           // ground view (colony phase or a visit from orbit)
+const surfaceView = createSurfaceView(ctx.renderer);
 let timeScale = 1, slowmoLeft = 0;                 // 'fx:slowmo' (big kills)
 const audio = (() => { try { return createAudio(); } catch (e) { console.error('[audio]', e); return null; } })();
 const unlockAudio = () => { if (audio && audio.unlock) audio.unlock(); };
@@ -88,11 +92,22 @@ function buildViews() {
 
 const api = {
   /** start a real match */
-  start({ difficulty = 'normal', seed, story = false } = {}) {
+  start({ difficulty = 'normal', seed, story = false, colony } = {}) {
     world = createWorld({ difficulty, seed });
     if (story) { try { initStory(world); } catch (e) { console.error('[story]', e); } }
     acc = 0; mode = 'play';
     buildViews();
+    const home = world.planets[world.factions[0].homeId];
+    // colony pass: a new game starts on the ground of Novara Prime; the space war begins at lift-off
+    if (FEATURES.colony && colony !== false) {
+      initColony(world);
+      api.enterSurface(home.id);
+      return;
+    }
+    api.spaceIntro();
+  },
+  /** camera dive from the charted pocket onto the home world (start of the space war) */
+  spaceIntro() {
     const home = world.planets[world.factions[0].homeId];
     // camera on the sun side of the home planet, slightly off-axis so the terminator shows
     const yaw = Math.atan2(home.pos.z, home.pos.x) + Math.PI - 1.05;   // graphics pass: side-lit, terminator in view
@@ -105,7 +120,45 @@ const api = {
     } else controls.focus(home.pos, home.radius * 4.6, true, yaw);
     bus.emit('game:start', world);
   },
+  /** go down to a planet's surface (colony phase, or a visit from orbit) */
+  enterSurface(pid) {
+    const p = world && world.planets[pid];
+    if (!p) return;
+    surfaceView.open(world, p);
+    surfaceOn = true;
+    controls.setEnabled(false);
+    if (hud.surfaceReset) hud.surfaceReset();
+  },
+  exitSurface() {
+    if (!surfaceOn) return;
+    const pid = surfaceView.planetId;
+    surfaceView.close();
+    surfaceOn = false;
+    controls.setEnabled(true);
+    document.body.classList.remove('surface');
+    const p = world && world.planets[pid];
+    if (p && world.phase !== 'colony') controls.focus(p.pos, p.radius * 4.6, false, Math.atan2(p.pos.z, p.pos.x) + Math.PI - 1.1);
+  },
+  /** lift-off: rocket cinematic on the ground, then the colony becomes the home economy and the space war starts */
+  launch() {
+    if (!world || world.phase !== 'colony' || !world.colony.done || surfaceView.launching) return;
+    surfaceView.startLaunch(() => {
+      launchColony(world);
+      api.exitSurface();
+      api.spaceIntro();
+      hud.onLaunch();
+    });
+  },
+  skipColony() {
+    if (!world || world.phase !== 'colony') return;
+    autoColony(world);
+    api.launch();
+  },
+  get surfaceView() { return surfaceView; },
+  get surfaceOn() { return surfaceOn; },
+  get canvas() { return ctx.dom; },
   menu() {
+    if (surfaceOn) { surfaceView.close(); surfaceOn = false; document.body.classList.remove('surface'); }
     world = createWorld({ difficulty: 'normal', seed: 7 });
     world.speed = 1; mode = 'menu';
     buildViews();
@@ -150,13 +203,16 @@ function advance(dt, skipRender) {
     }
     world.alpha = Math.min(1, acc / SIM.dt);
     simMs = performance.now() - t0;
-    if (pilot) pilot.update(dt);
-    controls.update(dt);
-    views.planets.update(world, dt);
-    views.ships.update(world, dt);
-    views.explore.update(world, dt);
-    views.fog.update(world, dt);
-    views.swarm.update(world, dt);
+    if (surfaceOn) surfaceView.update(world, dt);
+    else {
+      if (pilot) pilot.update(dt);
+      controls.update(dt);
+      views.planets.update(world, dt);
+      views.ships.update(world, dt);
+      views.explore.update(world, dt);
+      views.fog.update(world, dt);
+      views.swarm.update(world, dt);
+    }
     views.fx.consume(world.events);
     hud.consume(world.events);
     if (audio) { try { audio.consume(world.events, world); audio.update(dt, ctx.camera, world); } catch (e) { console.error('[audio]', e); } }
@@ -167,14 +223,14 @@ function advance(dt, skipRender) {
   }
   if (skipRender) return;
   const r0 = performance.now();
-  ctx.render(dt);
+  if (surfaceOn) ctx.renderOther(surfaceView.scene, surfaceView.camera, dt); else ctx.render(dt);
   perf.markSim(simMs);
   perf.markRender(performance.now() - r0);
 }
 // F3 = performance overlay (perf.js); adaptive quality runs from real rAF frame times only.
 const perf = createPerf(ctx);
 window.NV3.perf = perf;
-window.addEventListener('resize', () => ctx.resize());
+window.addEventListener('resize', () => { ctx.resize(); surfaceView.resize(); });
 
 api.menu();
 requestAnimationFrame(frame);

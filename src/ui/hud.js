@@ -15,6 +15,7 @@ import { loadProfile, endingsCatalog, resolveStoryChoice } from '../story/story.
 import { createTutorial } from './tutorial.js';
 import { createSimple } from './simple.js';
 import { createResearch } from './research.js';
+import { createSurfaceUI } from './surfaceui.js';
 import { fogOn, chartedShare, FOG_N } from '../sim/fog.js';
 import { TRAITS, traitName, traitDesc } from '../sim/traits.js';
 
@@ -478,12 +479,14 @@ addStrings({
     'hud.fog.go': 'Explorer', 'hud.fog.going': 'Éclaireur en route…', 'hud.fog.noShip': 'Aucun vaisseau disponible : construis-en un d’abord',
     'hud.fog.sent': 'Éclaireur envoyé vers le signal inconnu', 'hud.fog.charted': 'Exploré {n} %', 'hud.fog.row': 'Signal inconnu',
     'hud.ban.found': 'PLANÈTE DÉCOUVERTE : {name}', 'hud.trait': 'Particularité',
+    'hud.ban.space': 'EN ORBITE', 'hud.ban.spaceSub': 'La colonie a pris son envol : conquérez le système', 'hud.surf': 'Descendre sur la planète',
   },
   en: {
     'hud.fog.title': 'Unknown signal', 'hud.fog.txt': 'A world nobody has explored yet. Send a ship: you will find out what it hides, and the map will grow.',
     'hud.fog.go': 'Explore', 'hud.fog.going': 'Scout on its way…', 'hud.fog.noShip': 'No ship available: build one first',
     'hud.fog.sent': 'Scout sent to the unknown signal', 'hud.fog.charted': 'Charted {n}%', 'hud.fog.row': 'Unknown signal',
     'hud.ban.found': 'PLANET DISCOVERED: {name}', 'hud.trait': 'Trait',
+    'hud.ban.space': 'IN ORBIT', 'hud.ban.spaceSub': 'The colony has taken flight: conquer the system', 'hud.surf': 'Go down to the planet',
   },
 });
 
@@ -523,6 +526,8 @@ const ICON = {
   warn: '<path d="M12 3.5 22 20.5H2z"/><path d="M12 10v5M12 17.8v.2"/>',
   pause: '<path d="M8 5v14M16 5v14"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  home: '<path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
+  planet: '<circle cx="12" cy="12" r="6"/><path d="M2.5 14.5c3 2 16 -3 19 -7"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.5M12 17.5v.2"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
@@ -673,6 +678,7 @@ class Hud {
     this.simple = createSimple(this, { icon, esc, costHtml, fmt, ownerName });
     this.simple.paintAuto();
     this.research = createResearch(this, { icon, esc, costHtml, fmt });
+    this.surf = createSurfaceUI(this, { icon, esc, costHtml, fmt }, this.api);
     if (this.k.simpleChk) {
       this.k.simpleChk.checked = this.simple.on;
       this.k.simpleChk.addEventListener('change', (e) => this.simple.set(!!e.target.checked));
@@ -964,7 +970,9 @@ class Hud {
     this.tickKills(dt);
     this.tickCine(dt);
     this.tickSubs(dt);
-    if (!this.world || this.screen !== 'play') return;
+    if (!this.world || this.screen !== 'play') { if (this.surf) this.surf.update(); return; }
+    if (this.surf) this.surf.update();
+    if (this.world.phase === 'colony') { this.animateRes(dt); this.tHeavy -= dt; if (this.tHeavy <= 0) { this.tHeavy = 0.12; this.refreshTop(); } return; }   // ground phase: only the resources
     if (this.tuto) this.tuto.update(dt);
     if (this.simple) this.simple.update(dt);
     if (this.research) this.research.update(dt);
@@ -1175,7 +1183,7 @@ class Hud {
     this.unlockAudio();
     this.api.start(story ? { difficulty, story: true } : { difficulty });
     this.setScreen('play');
-    if (this.tuto) this.tuto.queue();
+    if (this.tuto && !(this.world && this.world.phase === 'colony')) this.tuto.queue();   // colony phase: the space tutorial waits for lift-off
     this.root.classList.add('play-intro');
     this.introT = 1.8;
     const w = this.world;
@@ -1351,6 +1359,7 @@ class Hud {
       case 'ability': this.useAbility(); break;
       case 'tuto-next': if (this.tuto) this.tuto.next(); break;
       case 'research': if (this.research) this.research.toggle(); break;
+      case 'surface': { const p = this.selPlanet(); if (p && p.owner === 0 && this.api.enterSurface) { this.closePop(); this.api.enterSurface(p.id); } break; }
       case 'install':
         if (this.installEv) {
           const ev = this.installEv; this.installEv = null;
@@ -2237,6 +2246,13 @@ class Hud {
     else this.renderNoPlanet();
   }
 
+  /** colony pass: lift-off done, the space war starts (tutorial, banner) */
+  onLaunch() {
+    if (this.tuto) this.tuto.queue(4.5);
+    this.enqueue({ title: t('hud.ban.space'), sub: t('hud.ban.spaceSub'), color: C_CYAN, hold: 2.6 });
+  }
+  surfaceReset() { if (this.surf) this.surf.reset(); }
+
   /** exploration pass: an undiscovered world only shows as a signal, with one button to send a scout */
   renderUnknown(p) {
     const w = this.world;
@@ -2363,7 +2379,7 @@ class Hud {
           <div class="pp-owner"><i class="dot" style="background:${ownerColor(w, p.owner)}"></i>${esc(ownerName(w, p.owner))}</div>
         </div>
         <button class="x" data-act="close-planet" title="${esc(t('hud.close'))}">${icon('close')}</button>
-      </header>${traitHtml(p)}
+      </header>${traitHtml(p)}${own ? `<button class="btn-sm pp-surf" data-act="surface">${icon('planet')} ${esc(t('hud.surf'))}</button>` : ''}
       <div class="pp-inc"><span class="lbl">${esc(t('hud.revenue'))}</span><b class="inc" data-inc></b></div>
       <div class="bars">
         <div class="bar-row"><span class="lbl">${icon('dome')}${esc(t('hud.dome'))}</span><div class="bar"><i data-dome></i></div><b class="val" data-domet></b></div>
@@ -2737,5 +2753,7 @@ export function createHud(root, api) {
     consume: (events) => h.consume(events),
     showMenu: () => h.showMenu(),
     showOutcome: (o) => h.showOutcome(o),
+    onLaunch: () => h.onLaunch(),
+    surfaceReset: () => h.surfaceReset(),
   };
 }

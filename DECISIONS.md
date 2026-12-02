@@ -265,3 +265,29 @@ les astéroïdes n'ont pas de collision ».
   chasseurs. Corrigé : coques sombres et brillantes, colonne en dégradé. Non revu après correction.
 - Mesure sans clic (Auto + Flotte auto) : 7 victoire 16,3 min, 42 victoire 13,2 min, 123 victoire 11,7 min, 99 victoire
   18,4 min ; la Nuée vit de 4 à 8 min, jusqu'à 287 machines construites et 37 bâtiments dévorés (graine 99).
+
+## 2026-12-02 — La colonie au sol : la guerre spatiale devient une partie du jeu (demande : « mettre en avant des planètes zoomées en 3D avec la construction avant d'arriver dans l'espace », « prends le temps de faire des beaux modèles 3D »)
+- `src/sim/surface.js` (interrupteur `FEATURES.colony`) : chaque planète a une surface, une île hexagonale de 37 cases
+  (filons de métal, champs de cristal, mers, montagnes selon le type de planète). Une nouvelle partie commence au sol de
+  Novara Prime (`w.phase = 'colony'`) : la guerre spatiale est figée (pas de temps, pas d'IA). Bâtiments : habitat
+  (+6 colons), foreuse, extracteur de cristal, centrale solaire (énergie de 4 bâtiments), pompe à deutérium (près d'une
+  mer), laboratoire, astroport. Colons et énergie limitent la construction ; démolition à moitié prix (l'île est petite).
+  Objectifs guidés (6 étapes). Durée mesurée : ~3 min 50 avec un plan raisonnable.
+- Décollage : la fusée part (cinématique), puis la colonie devient l'économie de départ du monde natal (mines selon les
+  foreuses et extracteurs, plateforme de deutérium si une pompe existe, chantier sur l'astroport), une technologie gratuite
+  (laboratoire), et la moitié des ressources épargnées (plafonnée : 400 métal, 200 cristal, 60 deutérium). « Passer la
+  colonie » construit une colonie standard et décolle.
+- En phase spatiale : bouton « Descendre sur la planète » pour toute planète possédée ; ses emplacements économiques sont
+  posés sur des cases (`tile.slot`) et se construisent / améliorent depuis la surface (économie normale).
+- Rendu `src/render/surface.js` : scène three.js séparée, rendue par la même chaîne de post-traitement
+  (`ctx.renderOther`, ombres PCF douces, bloom réduit le jour). Île en hexagones à facettes, mer animée (ou sable, glace,
+  lave, mer de nuages), ciel en dégradé avec étoiles, lune annelée ; arbres, pics de glace, rochers, filons, cristaux ;
+  drones et rovers qui circulent, nuages avec ombres ; hologramme filaire pendant la construction, poussière à la fin.
+  Modèles `src/render/surfaceModels.js` (originaux, matériaux PBR) : module d'atterrissage, habitats à dômes de verre,
+  foreuse à chevalement, extracteur de cristal, centrale solaire orientable, pompe à balancier, laboratoire, astroport avec
+  portique et fusée, tourelle, générateur de bouclier.
+- Critiques (2 tours) : NON puis NON. Corrigé après le tour 1 : caméra plus basse (~36°) et plus proche, soleil chaud
+  rasant + contre-jour froid, verre réfléchissant avec intérieurs éclairés, relief au centre. Après le tour 2 : dessus de
+  cases à facettes nuancées, couleurs violet/rouille adoucies, bâtiments +12 %. Défauts restants signalés : surfaces de
+  bâtiments encore lisses (pas de panneaux ni d'usure), mer unie sans rivage ni écume, cases vides peu habitées.
+- Mesure (passer la colonie, puis Auto + Flotte auto) : graine 99 victoire 7,1 min, graine 7 victoire 13 min.

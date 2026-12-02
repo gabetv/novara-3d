@@ -14,6 +14,7 @@ import { initHappenings, stepHappenings } from './happenings.js';
 import { initFog, stepFog, stepTraitRewards } from './fog.js';
 import { assignTraits } from './traits.js';
 import { initSwarm, stepSwarm } from './swarm.js';
+import { stepColony } from './surface.js';
 import { stepStory } from '../story/story.js';
 
 /* ---------- helpers (used by every sim module) ---------- */
@@ -185,6 +186,7 @@ export function createWorld({ seed = (Math.random() * 2 ** 31) >>> 0, difficulty
 export function step(w, dt) {
   // a combat-decided outcome (victory/defeat) still goes through the story so it can turn it into an ending
   if (w.outcome) { if (w.story && !w._storySawOutcome) { w._storySawOutcome = true; stepStory(w, 0); } return; }
+  if (w.phase === 'colony') { stepColony(w, dt); return; }   // ground phase: the space war waits (sim/surface.js)
   w.t += dt;
   for (const p of w.planets) planetPosAt(p, w.t, p.pos);
   stepEconomy(w, dt);

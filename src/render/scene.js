@@ -769,7 +769,8 @@ export function createScene(container) {
   const composer = new EffectComposer(renderer, rt);
   composer.setPixelRatio(pr0);
   composer.setSize(w, h);
-  composer.addPass(new RenderPass(scene, camera));
+  const mainPass = new RenderPass(scene, camera);
+  composer.addPass(mainPass);
   let bloom = null;
   if (FEATURES.bloom) {
     bloom = new UnrealBloomPass(new THREE.Vector2(w, h), QUALITY.bloomStrength, QUALITY.bloomRadius, QUALITY.bloomThreshold);
@@ -831,7 +832,23 @@ export function createScene(container) {
       sun.mesh.rotation.y += d * 0.035;
       sun.mesh.rotation.x += d * 0.008;
       updateFlare();
+      renderer.shadowMap.enabled = false;
       composer.render(d);
+    },
+    /** surface pass (2026-12-02): render another scene (planet ground) through the same post-processing chain */
+    renderOther(sc, cam, dt) {
+      const d = Math.min(0.25, Math.max(0, dt || 0));
+      ctx.time += d;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      mainPass.scene = sc; mainPass.camera = cam;
+      const exp = renderer.toneMappingExposure;
+      renderer.toneMappingExposure = 0.95;
+      if (bloom) { bloom.strength = 0.32; bloom.threshold = 0.92; }   // daylight: glow only on lamps, flames and crystals
+      composer.render(d);
+      if (bloom) { bloom.strength = QUALITY.bloomStrength; bloom.threshold = QUALITY.bloomThreshold; }
+      renderer.toneMappingExposure = exp;
+      mainPass.scene = scene; mainPass.camera = camera;
     },
     resize() {
       const nw = window.innerWidth;

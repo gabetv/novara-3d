@@ -492,7 +492,7 @@ export function createSimple(hud, H) {
       else if (going) body += `<div class="ss-info good">${esc(t('simple.underway'))}</div>`;
       else body += `<div class="sb-row"><button class="sbig attack ch-${c}" data-sact="attack">${icon('ship')}<b>${esc(t('simple.attack', { n }))}</b></button></div>`;
     }
-    const det = own ? `<button class="ss-det" data-sact="details">${esc(t('simple.details'))}</button>` : '';
+    const det = own ? `<div class="ss-foot"><button class="ss-det" data-act="surface">${esc(t('hud.surf'))}</button><button class="ss-det" data-sact="details">${esc(t('simple.details'))}</button></div>` : '';
     return `<section class="hud-panel simple-sheet">${head}<div class="ss-body">${body}</div>${det}</section>`;
   }
 
@@ -715,7 +715,7 @@ export function createSimple(hud, H) {
   }
 
   function update(dt) {
-    if (!S.on || !W() || hud.screen !== 'play') { adv.hidden = true; lblBox.hidden = true; return; }
+    if (!S.on || !W() || hud.screen !== 'play' || W().phase === 'colony') { adv.hidden = true; lblBox.hidden = true; return; }
     lblBox.hidden = false;
     updateLabels();
     const w = W();
