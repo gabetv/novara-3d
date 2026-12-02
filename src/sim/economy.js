@@ -182,23 +182,38 @@ function completeItem(w, p, it) {
   if (f && f.player) w.stats.shipsBuilt++;
 }
 
+/**
+ * Balance pass: buildings and ships no longer wait for each other. Buildings go one at a time (in order);
+ * the shipyard works on several ships at once (ECON.shipLanes + shipyard level), each lane carrying over its
+ * leftover time to the next ship.
+ */
 function progressQueue(w, p, dt) {
   const mult0 = speedMult(p);
-  let budget = dt;          // wall-clock seconds available this step
   let shipDone = false;
-  while (budget > 0 && p.queue.length) {
-    const it = p.queue[0];
-    const m = it.kind === 'ship' ? mult0 : 1;
-    const need = it.t / m;  // wall-clock seconds needed to finish
-    if (need > budget) {
-      it.t -= budget * m;
-      budget = 0;
-    } else {
-      budget -= Math.max(0, need);
-      it.t = 0;
-      p.queue.shift();
-      if (it.kind === 'ship') shipDone = true;
-      completeItem(w, p, it);
+  // building line
+  let budget = dt;
+  while (budget > 0) {
+    const i = p.queue.findIndex((q) => q.kind === 'build');
+    if (i < 0) break;
+    const it = p.queue[i];
+    if (it.t > budget) { it.t -= budget; budget = 0; }
+    else { budget -= Math.max(0, it.t); it.t = 0; p.queue.splice(i, 1); completeItem(w, p, it); }
+  }
+  // ship lanes
+  // parallel lanes are the player's (the AIs keep one ship at a time: their pace is tuned in ai.js)
+  const pf = getFaction(w, p.owner);
+  const lanes = pf && pf.player ? Math.max(1, (ECON.shipLanes || 0) + (shipyardLevel(p) || 0)) : 1;
+  for (let lane = 0; lane < lanes; lane++) {
+    let b = dt;
+    while (b > 0) {
+      // the lane-th ship still in the queue
+      let k = -1, n = 0;
+      for (let j = 0; j < p.queue.length; j++) if (p.queue[j].kind === 'ship') { if (n === lane) { k = j; break; } n++; }
+      if (k < 0) break;
+      const it = p.queue[k];
+      const need = it.t / mult0;
+      if (need > b) { it.t -= b * mult0; b = 0; }
+      else { b -= Math.max(0, need); it.t = 0; p.queue.splice(k, 1); shipDone = true; completeItem(w, p, it); }
     }
   }
   if (shipDone && p.queue.length === 0) {

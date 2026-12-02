@@ -15,6 +15,10 @@ const KEY = 'novara.simple';
 const AUTO_KEY = 'novara.auto';
 const readAuto = () => { try { return localStorage.getItem(AUTO_KEY) !== '0'; } catch (_) { return true; } };
 const writeAuto = (on) => { try { localStorage.setItem(AUTO_KEY, on ? '1' : '0'); } catch (_) { /* ignore */ } };
+const CFG_KEY = 'novara.autoCfg';
+const CFG_DEF = { eco: true, def: true, ships: true, type: 'auto', fleet: false };
+const readCfg = () => { try { return { ...CFG_DEF, ...(JSON.parse(localStorage.getItem(CFG_KEY) || '{}') || {}) }; } catch (_) { return { ...CFG_DEF }; } };
+const writeCfg = (c) => { try { localStorage.setItem(CFG_KEY, JSON.stringify(c)); } catch (_) { /* ignore */ } };
 export const readSimple = () => { try { return localStorage.getItem(KEY) !== '0'; } catch (_) { return true; } };
 export const writeSimple = (on) => { try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (_) { /* ignore */ } };
 
@@ -70,6 +74,21 @@ addStrings({
     'simple.adv.prep': 'Flotte en préparation ({n}). Cible : {name}, chances {c}',
     'simple.chs.good': 'bonnes', 'simple.chs.even': 'serrées', 'simple.chs.low': 'faibles',
     'simple.adv.target': 'Voir',
+    'auto.title': 'Gestion automatique',
+    'auto.master': 'Activée',
+    'auto.eco': 'Économie',
+    'auto.ecoD': 'mines de la ressource qui manque le plus',
+    'auto.def': 'Défense',
+    'auto.defD': 'tourelles et dôme, en priorité sur les planètes attaquées',
+    'auto.ships': 'Production de vaisseaux',
+    'auto.shipsD': 'chantiers toujours occupés, chantier amélioré avec le temps',
+    'auto.type': 'Vaisseaux à produire',
+    'auto.type.auto': 'Le meilleur',
+    'auto.fleet': 'Flotte automatique',
+    'auto.fleetD': 'attaque seule quand les chances sont bonnes, défend vos planètes',
+    'auto.close': 'Fermer',
+    'auto.fleetGo': 'Flotte automatique : attaque de {name}',
+    'auto.fleetDef': 'Flotte automatique : défense de {name}',
   },
   en: {
     'simple.menu': 'Simple mode (recommended)',
@@ -122,13 +141,69 @@ addStrings({
     'simple.adv.prep': 'Fleet getting ready ({n}). Target: {name}, chances {c}',
     'simple.chs.good': 'good', 'simple.chs.even': 'close', 'simple.chs.low': 'low',
     'simple.adv.target': 'Show',
+    'auto.title': 'Automatic management',
+    'auto.master': 'On',
+    'auto.eco': 'Economy',
+    'auto.ecoD': 'mines for the scarcest resource',
+    'auto.def': 'Defence',
+    'auto.defD': 'turrets and dome, attacked planets first',
+    'auto.ships': 'Ship production',
+    'auto.shipsD': 'shipyards kept busy, shipyard upgraded over time',
+    'auto.type': 'Ships to build',
+    'auto.type.auto': 'The best',
+    'auto.fleet': 'Automatic fleet',
+    'auto.fleetD': 'attacks on its own when the odds are good, defends your planets',
+    'auto.close': 'Close',
+    'auto.fleetGo': 'Automatic fleet: attacking {name}',
+    'auto.fleetDef': 'Automatic fleet: defending {name}',
   },
 });
 
 export function createSimple(hud, H) {
   const { icon, esc, costHtml, fmt, ownerName } = H;
-  const S = { on: readSimple(), auto: readAuto(), advT: 0, autoT: 0, adv: null, advSig: '', unlocked: false, holdT: 0 };
+  const S = { on: readSimple(), auto: readAuto(), cfg: readCfg(), advT: 0, autoT: 0, fleetT: 0, adv: null, advSig: '', unlocked: false, holdT: 0 };
   document.body.classList.toggle('simple', S.on);
+
+  /* ---------- the Auto sub-menu (top bar "Auto" opens it) ---------- */
+  const menu = document.createElement('div');
+  menu.className = 'auto-menu hud-panel hud-game';
+  menu.hidden = true;
+  hud.root.appendChild(menu);
+  const sw = (key, title, desc) => `<button class="am-row" data-sact="cfg" data-arg="${key}" role="switch">
+      <span class="am-txt"><b>${esc(title)}</b>${desc ? `<small>${esc(desc)}</small>` : ''}</span><i class="am-sw"></i></button>`;
+  function paintMenu() {
+    const c = S.cfg;
+    const types = ['auto', ...Object.keys(SHIPS)];
+    menu.innerHTML = `<header class="ph-head"><span>${esc(t('auto.title'))}</span><button class="x" data-sact="auto-close" title="${esc(t('auto.close'))}">${icon('close')}</button></header>
+      <div class="am-body">
+        ${sw('master', t('auto.master'), '')}
+        <div class="am-group${S.auto ? '' : ' off'}">
+          ${sw('eco', t('auto.eco'), t('auto.ecoD'))}
+          ${sw('def', t('auto.def'), t('auto.defD'))}
+          ${sw('ships', t('auto.ships'), t('auto.shipsD'))}
+          <div class="am-sub${c.ships ? '' : ' off'}"><span class="am-lbl">${esc(t('auto.type'))}</span>
+            <div class="am-seg">${types.map((id) => `<button data-sact="cfg-type" data-arg="${id}" class="${c.type === id ? 'on' : ''}">${esc(id === 'auto' ? t('auto.type.auto') : SHIPS[id].name)}</button>`).join('')}</div>
+          </div>
+          ${sw('fleet', t('auto.fleet'), t('auto.fleetD'))}
+        </div>
+      </div>`;
+    const on = { master: S.auto, eco: c.eco, def: c.def, ships: c.ships, fleet: c.fleet };
+    for (const r of menu.querySelectorAll('.am-row')) {
+      const v = !!on[r.dataset.arg];
+      r.classList.toggle('on', v);
+      r.setAttribute('aria-checked', v ? 'true' : 'false');
+    }
+  }
+  function openMenu(open) {
+    menu.hidden = !open;
+    if (open) paintMenu();
+  }
+  document.addEventListener('pointerdown', (e) => {
+    if (menu.hidden) return;
+    const tg = e.target;
+    if (tg instanceof Element && (menu.contains(tg) || tg.closest('[data-sact="auto"]'))) return;
+    openMenu(false);
+  });
   const paintAuto = () => {
     for (const b of hud.root.querySelectorAll('[data-sact="auto"]')) { b.classList.toggle('on', S.auto); b.setAttribute('aria-pressed', S.auto ? 'true' : 'false'); }
   };
@@ -169,11 +244,11 @@ export function createSimple(hud, H) {
   }
   function ecoChoice(p) {
     const fs = freeSlot(p);
-    // the empire's scarcest resource (target income ratio metal 4 : crystal 2 : deuterium 1; deuterium gates
+    // the empire's scarcest resource (target income ratio metal 5 : crystal 2 : deuterium 1; deuterium gates
     // cruisers and destroyers), with stock taken into account
     const inc = W().factions[0].income || {}, R = res();
     const score = (r, wgt) => ((inc[r] || 0) + (R[r] || 0) / 300) / wgt;
-    const sm = score('metal', 4), sc = score('crystal', 2), sd = score('deut', 1);
+    const sm = score('metal', 5), sc = score('crystal', 2), sd = score('deut', 1);
     const want = sd < sm && sd < sc ? 'deutRig' : sc < sm ? 'crystalMine' : 'metalMine';
     if (fs >= 0) return buildIn(p, fs, want);
     return bestUpgrade(p, [want]) || bestUpgrade(p, ['metalMine', 'crystalMine', 'deutRig']);
@@ -193,10 +268,12 @@ export function createSimple(hud, H) {
     const av = availableShips(p) || [];
     if (!av.length) return null;
     const f = W().factions[0];
-    const full = p.queue.length >= 5;
+    const full = p.queue.length >= ECON.maxQueue;
     let pick = null;
-    for (const id of av) if (canAfford(f, SHIPS[id].cost)) pick = id;   // most advanced affordable
-    const id = pick || av[0];
+    const pref = S.cfg.type && S.cfg.type !== 'auto' ? S.cfg.type : null;
+    if (pref && av.includes(pref)) { if (canAfford(f, SHIPS[pref].cost)) pick = pref; }
+    else for (const id of av) if (canAfford(f, SHIPS[id].cost)) pick = id;   // most advanced affordable
+    const id = pick || (pref && av.includes(pref) ? pref : av[0]);
     return { ship: id, cost: { metal: 0, crystal: 0, deut: 0, ...SHIPS[id].cost }, ok: !!pick && !full, reason: full ? t('simple.queueFull') : pick ? null : t('simple.noRes') };
   }
 
@@ -345,20 +422,22 @@ export function createSimple(hud, H) {
       if (!p.queue.some((q) => q.kind === 'build') && p.queue.length < ECON.maxQueue) {
         const eco = lvlOf(p, 'metalMine') + lvlOf(p, 'crystalMine') + lvlOf(p, 'deutRig');
         const def = lvlOf(p, 'turret') + lvlOf(p, 'shieldDome');
-        const wantDef = (hud.threat && hud.threat.has(p.id)) || def * 2 < eco - 3;
-        const a = wantDef ? defChoice(p) : ecoChoice(p);
-        const b = wantDef ? ecoChoice(p) : defChoice(p);
-        const rich = res().metal > 1500 && res().crystal > 800;
-        const y = p.home || rich ? yardChoice(p) : null;   // when rich, captured worlds get their own shipyard
+        const C = S.cfg;
+        const wantDef = C.def && ((hud.threat && hud.threat.has(p.id)) || def * 2 < eco - 3 || !C.eco);
+        const ecoC = C.eco ? ecoChoice(p) : null, defC = C.def ? defChoice(p) : null;
+        const a = wantDef ? defC : ecoC;
+        const b = wantDef ? ecoC : defC;
+        const rich = res().metal > 700 && res().crystal > 350;
+        const y = C.ships && (p.home || rich) ? yardChoice(p) : null;   // when rich, captured worlds get their own shipyard
         // grow the shipyard with time so the fleet gets interceptors, cruisers, destroyers (not fighters forever)
         const wantYard = w.t < 150 ? 1 : w.t < 360 ? 2 : w.t < 660 ? 3 : 4;
-        const yu = shipyardLevel(p) > 0 && shipyardLevel(p) < wantYard ? bestUpgrade(p, ['shipyard']) : null;
+        const yu = C.ships && shipyardLevel(p) > 0 && shipyardLevel(p) < wantYard ? bestUpgrade(p, ['shipyard']) : null;
         const c = [y, yu, a, b].find((x) => x && x.ok);
         if (c) orderBuild(w, p.id, c.slot, c.b);
       }
       // keep the shipyard busy (deeper queue when resources pile up)
-      const qMax = res().metal > 1200 ? ECON.maxQueue - 1 : 3;
-      if (shipyardLevel(p) > 0 && p.queue.filter((q) => q.kind === 'ship').length < qMax) {
+      const qMax = res().metal > 600 ? ECON.maxQueue : 3;
+      if (S.cfg.ships && shipyardLevel(p) > 0 && p.queue.filter((q) => q.kind === 'ship').length < qMax) {
         const sc = shipChoice(p);
         if (sc && sc.ok) orderShip(w, p.id, sc.ship, 1);
       }
@@ -406,12 +485,14 @@ export function createSimple(hud, H) {
         if (P) return { key: `go${P.id}`, txt: t('simple.adv.going', { name: P.name }), btn: t('simple.adv.see'), run: () => watchFleet(P), passive: true, also: true };
       }
       const c = chance(tgt);
-      if (c === 'good' || (c === 'even' && ships.length >= 8)) {
+      // balance pass: don't throw a handful of ships away — wait for good odds and a real fleet (except the free first target)
+      const isFirst = tgt.id === w.firstTargetId;
+      if ((c === 'good' && (isFirst || ships.length >= 5)) || (c === 'even' && ships.length >= 12)) {
         return { key: `atk${tgt.id}`, txt: t('simple.adv.attack', { name: tgt.name, c: t(`simple.chs.${c}`) }), btn: t('simple.adv.attackBtn'), run: () => { doAttack(tgt); } };
       }
     }
     // 3. with automatic management on, the planets handle economy and ships: show the fleet build-up instead
-    if (S.auto) {
+    if (S.auto && S.cfg.eco && S.cfg.ships) {
       if (tgt) {
         const c = ships.length ? chance(tgt) : 'low';
         return { key: `prep${tgt.id}`, txt: t('simple.adv.prep', { n: ships.length, name: tgt.name, c: t(`simple.chs.${c || 'low'}`) }), btn: t('simple.adv.target'), run: () => focus(tgt, 6), passive: true };
@@ -421,10 +502,11 @@ export function createSimple(hud, H) {
     // 4. economy / fleet, whichever is affordable (alternate: economy while income is small)
     const inc = w.factions[0].income || {};
     let eco = null, ship = null, yard = null;
+    const manEco = !(S.auto && S.cfg.eco), manShips = !(S.auto && S.cfg.ships);
     for (const p of mine) {
-      const e = ecoChoice(p); if (e && e.ok && !eco) eco = { p, c: e };
-      const y = yardChoice(p); if (y && y.ok && !yard && p.home) yard = { p, c: y };
-      const s = shipChoice(p); if (s && s.ok && !ship) ship = { p, c: s };
+      const e = manEco ? ecoChoice(p) : null; if (e && e.ok && !eco) eco = { p, c: e };
+      const y = manShips ? yardChoice(p) : null; if (y && y.ok && !yard && p.home) yard = { p, c: y };
+      const s = manShips ? shipChoice(p) : null; if (s && s.ok && !ship) ship = { p, c: s };
     }
     const wantEco = (inc.metal || 0) < 14 + ships.length * 0.4;
     const ecoS = eco && { key: `eco${eco.p.id}${eco.c.slot}`, txt: t('simple.adv.eco', { b: BUILDINGS[eco.c.b].name, name: eco.p.name }), btn: t(eco.c.lvl > 1 ? 'simple.upgrade' : 'simple.build'), run: () => doBuild(eco.p, eco.c) };
@@ -474,18 +556,37 @@ export function createSimple(hud, H) {
     if (S.advT > 0) return;
     S.advT = 0.6;
     S.adv = suggest();
+    if (S.auto && S.cfg.fleet && S.adv && S.adv.run && !(hud.tuto && hud.tuto.active)) {
+      S.fleetT -= 0.6;
+      const k = S.adv.key || '';
+      if (S.fleetT <= 0 && (k.startsWith('atk') || k.startsWith('def'))) {
+        const pid = Number(k.replace(/\D+/g, ''));
+        const P = W().planets[pid];
+        const ids = myShips().map((s2) => s2.id);
+        if (P && ids.length) {
+          issueOrder(W(), ids, k.startsWith('atk') ? { type: 'attackPlanet', planetId: P.id } : { type: 'defend', planetId: P.id });
+          hud.toast(t(k.startsWith('atk') ? 'auto.fleetGo' : 'auto.fleetDef', { name: P.name }), k.startsWith('atk') ? 'good' : 'warn', 3);
+          S.fleetT = 15;
+          S.adv = suggest();
+        }
+      }
+    }
     paintAdv();
   }
 
   function act(a, arg) {
     const w = W();
     if (!w) return;
-    if (a === 'auto') {
-      S.auto = !S.auto; writeAuto(S.auto); paintAuto();
-      hud.toast(t(S.auto ? 'simple.autoOn' : 'simple.autoOff'), 'info', 3.5);
+    if (a === 'auto') { openMenu(menu.hidden); return; }
+    if (a === 'auto-close') { openMenu(false); return; }
+    if (a === 'cfg') {
+      if (arg === 'master') { S.auto = !S.auto; writeAuto(S.auto); paintAuto(); }
+      else if (arg in S.cfg) { S.cfg[arg] = !S.cfg[arg]; writeCfg(S.cfg); if (S.cfg[arg] && !S.auto) { S.auto = true; writeAuto(true); paintAuto(); } }
+      paintMenu();
       S.advT = 0; S.advSig = '';
       return;
     }
+    if (a === 'cfg-type') { S.cfg.type = arg; writeCfg(S.cfg); paintMenu(); return; }
     if (a === 'adv') {
       const s = S.adv;
       if (s && s.run) { s.run(); S.advT = 0; S.advSig = ''; }
@@ -505,7 +606,7 @@ export function createSimple(hud, H) {
   return {
     get on() { return S.on; },
     set(on) { S.on = !!on; writeSimple(S.on); document.body.classList.toggle('simple', S.on); hud.sig.right = null; },
-    reset() { S.unlocked = false; S.adv = null; S.advSig = ''; document.body.classList.remove('pw-unlocked'); adv.hidden = true; },
+    reset() { S.unlocked = false; S.adv = null; S.advSig = ''; S.fleetT = 0; document.body.classList.remove('pw-unlocked'); adv.hidden = true; openMenu(false); },
     renderSheet,
     update,
     paintAuto,

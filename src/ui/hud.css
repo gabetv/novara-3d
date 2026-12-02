@@ -1079,3 +1079,27 @@ body.mobile .planet-count { font-size: 14px; }
 .top-btns .auto-btn { border: 1px solid var(--hud-edge); color: var(--dim); }
 .top-btns .auto-btn.on { background: linear-gradient(180deg, #9ff9f3, #3ee6dc) !important; color: #04121c !important; border-color: transparent; }
 .hud-root.cine-on .hud-toasts { visibility: hidden; }
+
+/* Auto sub-menu (simple mode, top bar "Auto") */
+.hud-root .auto-menu { position: fixed; top: 62px; right: 10px; width: min(360px, calc(100vw - 20px)); max-height: calc(100vh - 72px); overflow: hidden auto; z-index: 30; pointer-events: auto; scrollbar-width: none; }
+body.mobile .hud-root .auto-menu { top: 52px; right: 6px; width: min(380px, 60vw); }
+.am-body { padding: 6px 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+.am-group.off { opacity: .45; }
+.am-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 8px 6px; min-height: 48px; background: none; border: 0; border-radius: 6px; color: #eaf6ff; cursor: pointer; }
+.am-row:hover { background: rgba(94, 242, 232, 0.06); }
+.am-txt { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.am-txt b { font: 700 15px 'Exo 2', sans-serif; letter-spacing: .03em; }
+.am-txt small { font-size: 12.5px; color: var(--dim); line-height: 1.3; }
+.am-sw { flex: none; width: 44px; height: 24px; border-radius: 12px; background: rgba(143, 163, 196, 0.25); position: relative; transition: background .2s; }
+.am-sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #c7d6ee; transition: transform .2s, background .2s; }
+.am-row.on .am-sw { background: linear-gradient(180deg, #9ff9f3, #3ee6dc); }
+.am-row.on .am-sw::after { transform: translateX(20px); background: #04121c; }
+.am-sub { padding: 0 6px 6px 6px; }
+.am-sub.off { opacity: .4; pointer-events: none; }
+.am-lbl { display: block; font-size: 12px; color: var(--cyan); letter-spacing: .1em; text-transform: uppercase; margin: 2px 0 6px; }
+.am-seg { display: flex; flex-wrap: wrap; gap: 5px; }
+.am-seg button { flex: 1 1 auto; min-height: 34px; padding: 0 9px; border-radius: 5px; border: 1px solid var(--hud-edge); background: rgba(94, 242, 232, 0.05); color: #dff9ff; font-size: 13px; font-weight: 600; }
+.am-seg button.on { background: linear-gradient(180deg, #9ff9f3, #3ee6dc); color: #04121c; border-color: transparent; }
+body.mobile .am-txt small { display: none; }
+body.mobile .am-row { min-height: 40px; padding: 5px 6px; }
+body.mobile .am-seg button { min-height: 32px; }

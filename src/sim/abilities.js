@@ -127,7 +127,10 @@ export const SHIP_ABILITIES = {
 
 /* ---------- tuning ---------- */
 const KILL_ENERGY = 5;               // command energy per kill credited to the killer's faction
-const ORBITAL_DMG = 900;
+const ORBITAL_DMG = 900;            // vs planets (turrets / dome)
+// balance pass: vs ships the strike deals a share of the target's max hull+shield (+ a flat part) instead of a flat
+// 900 that erased whole fleets (fighters, interceptors and cruisers alike): it now cripples a group, rarely wipes it
+const ORBITAL_SHIP_FRAC = 0.38, ORBITAL_SHIP_FLAT = 45;
 const ORBITAL_EDGE = 0.5;            // damage factor at the rim of the strike
 const SHIELD_T = 8;
 const SHIELD_TAKEN = 0.5;
@@ -146,8 +149,8 @@ const MISSILE_SPLASH = 8;
 const CANNON_DMG = 1400;
 const CANNON_CHARGE = 2;
 const MAX_GROUP = 40;
-const AI_GAP = 25;                   // at most one power per AI every 25 s
-const AI_GRACE = 90;                 // no AI power in the opening minute and a half (starting fleets)
+const AI_GAP = 60;                   // at most one power per AI every 60 s (balance pass: was 25)
+const AI_GRACE = 240;                // no AI power in the first 4 minutes (balance pass: was 90 s)
 const AI_THINK = 1.5;                // s between AI decisions
 const AI_REACH = 450;                // AI strikes only near its own ships
 const AI_SHIELD_R = 160;
@@ -384,7 +387,8 @@ function resolveOrbital(w, e) {
     if (s.dead || s.owner === e.owner) continue;
     const d = d3(s.pos, P);
     if (d > R) continue;
-    damageShip(w, s, ORBITAL_DMG * (1 - (1 - ORBITAL_EDGE) * d / R), e.owner, null);
+    const full = (s.hullMax || 0) + (s.shieldMax || 0);
+    damageShip(w, s, (full * ORBITAL_SHIP_FRAC + ORBITAL_SHIP_FLAT) * (1 - (1 - ORBITAL_EDGE) * d / R), e.owner, null);
     hits++;
     if (s.owner === 0) pHits++;
   }

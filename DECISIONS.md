@@ -95,3 +95,19 @@ Retour joueur : « on perd le wow, c'est dézoomé, certaines couleurs saturées
 - Appli : manifest.webmanifest (plein écran, paysage), icônes générées (`node tools/make-icons.mjs`), sw.js (réseau
   d'abord, cache hors-ligne ; jamais sur le serveur local sauf ?sw=1), bouton « Installer l'appli » (Android/ordinateur)
   ou consigne Partager → écran d'accueil (iPhone). FPS affichables depuis l'aide (?).
+
+## Équilibrage flotte + sous-menu Auto (2026-12-02)
+Retour joueur : « dur de faire de la flotte, pas assez de cristal, la frappe détruit beaucoup d'unités ; plus de
+vaisseaux dans les chantiers ; un mode auto avec un sous-menu ».
+- Frappe orbitale contre les vaisseaux : 38 % de (coque + bouclier max) + 45 au centre (moitié au bord) au lieu de 900
+  plats qui effaçaient chasseurs, intercepteurs et croiseurs d'un coup ; inchangée contre les planètes. IA : un pouvoir
+  toutes les 60 s (au lieu de 25), aucun pendant les 4 premières minutes (au lieu de 1 min 30).
+- Cristal : synthétiseur 1,3 → 1,7/s par niveau ; coûts en cristal réduits (chasseur 15→12, intercepteur 45→32,
+  croiseur 130→95, destroyer 420→300, tourelle 80→60) ; temps de production −17 à −22 %.
+- Chantiers du joueur : plusieurs vaisseaux en parallèle (1 + niveau du chantier : 2 au niv. 1, 5 au niv. 4), file de
+  10 au lieu de 5, bâtiments et vaisseaux n'attendent plus l'un l'autre. Les IA gardent 1 vaisseau à la fois
+  (mesuré : avec les voies parallèles pour tous, les IA écrasaient le joueur, défaite par domination à 15,8 min).
+- Sous-menu Auto (bouton Auto) : interrupteur général, Économie, Défense, Production (avec le type préféré : le
+  meilleur / chasseur / intercepteur / croiseur / destroyer), Flotte automatique (attaque quand les chances sont
+  bonnes, défend les planètes attaquées). Réglages gardés (`novara.autoCfg`).
+- Mesure (4 graines, en ne touchant que le bandeau) : victoire 4/4 en 4,3 / 14,6 / 16,2 / 17,7 min, flottes de 50 à 80.

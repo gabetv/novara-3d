@@ -64,7 +64,8 @@ export const ECON = {
   startRes: { metal: 500, crystal: 250, deut: 80 },
   baseIncome: { metal: 1.2, crystal: 0.5, deut: 0 },  // per second per owned planet
   maxLevel: 5,
-  maxQueue: 5,
+  maxQueue: 10,          // balance pass: 5 → 10 (bigger fleets)
+  shipLanes: 1,          // player shipyards build shipLanes + shipyard level ships at once (lvl 1 → 2, lvl 4 → 5); AI: 1
   refundRatio: 1,
 };
 

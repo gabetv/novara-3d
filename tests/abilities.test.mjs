@@ -76,7 +76,7 @@ test('insufficient energy and cooldown give French errors', () => {
   assert.ok(ps.readyIn > 49 && ps.readyIn <= 50, `readyIn ${ps.readyIn}`);
 });
 
-test('orbital strike kills a clustered group after 2 s and emits start/impact/end', () => {
+test('orbital strike cripples a clustered group after 2 s (balance pass: no longer one-shots it) and emits start/impact/end', () => {
   const w = world();
   w.factions[0].cmd.energy = 100;
   const P = { x: 500, y: 0, z: 0 };
@@ -90,7 +90,12 @@ test('orbital strike kills a clustered group after 2 s and emits start/impact/en
   run(w, 1);
   assert.ok(foes.every((s) => !s.dead), 'killed too early');
   run(w, 1.1);
-  assert.ok(foes.every((s) => s.dead), `survivors: ${foes.filter((s) => !s.dead).length}`);
+  // every ship in the blast loses at least 40 % of its hull+shield; a full-health group is not erased in one strike
+  for (const s of foes) {
+    const full = s.hullMax + s.shieldMax, left = Math.max(0, s.hull) + Math.max(0, s.shield);
+    assert.ok(s.dead || left <= full * 0.6, `only ${Math.round(full - left)} damage`);
+  }
+  assert.ok(foes.some((s) => !s.dead), 'the whole group was erased');
   const phases = w.events.filter((e) => e.type === 'ability' && e.id === 'orbitalStrike').map((e) => e.phase);
   assert.ok(phases.includes('start') && phases.includes('impact') && phases.includes('end'), phases.join(','));
 });

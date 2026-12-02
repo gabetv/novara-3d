@@ -31,7 +31,7 @@ test('income accrues from buildings and base income', () => {
   const bonus = PLANET_TYPES[p.type].bonus;
   // home: metalMine lvl 2, crystalMine lvl 1
   const expMetal = 2.2 * 2 * Math.pow(1.18, 1) * (bonus.metal || 1) + ECON.baseIncome.metal;
-  const expCrystal = 1.3 * 1 * (bonus.crystal || 1) + ECON.baseIncome.crystal;
+  const expCrystal = BUILDINGS.crystalMine.income.crystal * 1 * (bonus.crystal || 1) + ECON.baseIncome.crystal;
   const before = { ...f.res };
   E.stepEconomy(w, 2);
   assert.ok(Math.abs(f.income.metal - expMetal) < 1e-9, `income.metal ${f.income.metal} != ${expMetal}`);
