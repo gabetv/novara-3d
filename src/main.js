@@ -89,7 +89,7 @@ const api = {
     buildViews();
     const home = world.planets[world.factions[0].homeId];
     // camera on the sun side of the home planet, slightly off-axis so the terminator shows
-    const yaw = Math.atan2(home.pos.z, home.pos.x) + Math.PI - 0.55;
+    const yaw = Math.atan2(home.pos.z, home.pos.x) + Math.PI - 1.05;   // graphics pass: side-lit, terminator in view
     if (controls.flyTo) {
       // intro: wide shot of the whole system, then a 3.5 s dive onto the home planet
       controls.focus({ x: 0, y: 0, z: 0 }, 1500, true, yaw - 1.2);

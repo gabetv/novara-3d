@@ -355,7 +355,7 @@ export function createSimple(hud, H) {
     return true;
   }
   /** camera yaw that puts the sun behind the camera, a little off-axis (lit 3/4 view, never into the glare) */
-  const sunSide = (p) => Math.atan2(p.pos.z, p.pos.x) + Math.PI - 0.5;
+  const sunSide = (p) => Math.atan2(p.pos.z, p.pos.x) + Math.PI - 1.1;   // ~65° off the sun: a lit side and a real terminator
   function focus(p, k = 5.5) { if (hud.controls && p) hud.controls.focus({ x: p.pos.x, y: p.pos.y, z: p.pos.z }, p.radius * k, false, sunSide(p)); }
   function closeSheet() { const w = W(); w.selection.planetId = null; bus.emit('selection', w.selection); }
 

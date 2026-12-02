@@ -1103,3 +1103,13 @@ body.mobile .hud-root .auto-menu { top: 52px; right: 6px; width: min(380px, 60vw
 body.mobile .am-txt small { display: none; }
 body.mobile .am-row { min-height: 40px; padding: 5px 6px; }
 body.mobile .am-seg button { min-height: 32px; }
+
+/* immersion: always-visible "Pilot" button (above the minimap) */
+.hud-root .pilot-btn { position: fixed; right: 14px; bottom: 246px; z-index: 6; pointer-events: auto; display: flex; align-items: center; gap: 8px;
+  padding: 0 14px; min-height: 42px; border-radius: 21px; border: 1px solid rgba(94, 242, 232, 0.6); background: rgba(8, 16, 32, 0.85);
+  color: #dff9ff; font: 700 13px 'Exo 2', sans-serif; letter-spacing: .1em; text-transform: uppercase; box-shadow: 0 0 12px rgba(94, 242, 232, 0.25); }
+.hud-root .pilot-btn .ico { width: 18px; height: 18px; color: var(--cyan); }
+.hud-root .pilot-btn:hover { border-color: var(--cyan); box-shadow: 0 0 16px rgba(94, 242, 232, 0.5); }
+body.mobile .hud-root .pilot-btn { right: 6px; bottom: 146px; min-height: 40px; padding: 0 12px; font-size: 12px; }
+.screen-menu .pilot-btn, body.piloting .pilot-btn, body.tuto-on .pilot-btn { display: none !important; }
+body.piloting .obj-pin, body.piloting .hud-root .kill-feed, body.piloting .advisor { display: none !important; }

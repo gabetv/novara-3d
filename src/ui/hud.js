@@ -162,6 +162,7 @@ const FR_STRINGS = {
   'hud.tkeys2': '<kbd>Glisser</kbd> caméra · <kbd>Pincer</kbd> zoom · <kbd>2 doigts</kbd> rotation',
   'hud.rotate': 'Astuce : tournez l’écran à l’horizontale pour mieux jouer',
   'hud.rotTitle': 'Tournez votre téléphone',
+  'hud.pilotBtnShort': 'Piloter',
   'hud.install': 'Installer l’appli',
   'hud.installIos': 'Pour jouer en plein écran : bouton Partager, puis « Sur l’écran d’accueil »',
   'hud.installed': 'NOVARA est installé : lancez-le depuis votre écran d’accueil',
@@ -386,6 +387,7 @@ const EN_STRINGS = {
   'hud.tkeys2': '<kbd>Drag</kbd> camera · <kbd>Pinch</kbd> zoom · <kbd>2 fingers</kbd> rotate',
   'hud.rotate': 'Tip: turn your screen sideways to play better',
   'hud.rotTitle': 'Turn your phone',
+  'hud.pilotBtnShort': 'Pilot',
   'hud.install': 'Install the app',
   'hud.installIos': 'To play full screen: Share button, then “Add to Home Screen”',
   'hud.installed': 'NOVARA is installed: launch it from your home screen',
@@ -719,6 +721,7 @@ class Hud {
         </div>
       </div>
 
+      <button class="pilot-btn hud-game" data-act="pilot" data-k="pilotBtn" data-i18n-title="hud.pilotTitle">${icon('ship')}<span data-i18n="hud.pilotBtnShort"></span></button>
       <div class="hud-minimap hud-game" data-k="minimapBox"><div class="hud-panel">
         <header class="ph-head"><span data-i18n="hud.mapTitle"></span></header>
         <canvas data-k="map" width="${MAP_SIZE}" height="${MAP_SIZE}" data-i18n-title="hud.mapClick"></canvas>
@@ -1014,7 +1017,7 @@ class Hud {
     this.lastCapCine = now;
     const st = this.camState();
     // end on the sun side (lit 3/4 view, never into the glare), swinging in from wherever the camera is
-    const sunSide = Math.atan2(p.pos.z, p.pos.x) + Math.PI - 0.6;
+    const sunSide = Math.atan2(p.pos.z, p.pos.x) + Math.PI - 1.1;
     void st;
     bus.emit('fx:slowmo', { scale: 0.45, duration: 1.1 });
     if (navigator.vibrate) { try { navigator.vibrate([20, 40, 30]); } catch (_) { /* ignore */ } }
@@ -1542,7 +1545,13 @@ class Hud {
     const w = this.world;
     if (!w || this.screen !== 'play') return;
     const ids = this.playerSel();
-    if (!ids.length) { this.toast(t('hud.warn.selectPilot'), 'warn'); return; }
+    if (!ids.length) {
+      // immersion pass: no selection needed — take the helm of your strongest ship
+      const pl0 = this.api.pilot;
+      if (pl0 && typeof pl0.enterBest === 'function' && pl0.enterBest()) return;
+      this.toast(t('hud.warn.selectPilot'), 'warn');
+      return;
+    }
     let best = ids[0], bp = -1;
     for (const id of ids) {
       const s = w.shipsById.get(id);

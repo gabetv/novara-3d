@@ -44,7 +44,7 @@ const CITY_PLAYER = '#7ff6ff';
 const CITY_AI = '#ffc46b';
 const OWNER_PARTS = Array.from({ length: 12 }, (_, i) => {
   const a0 = (i * Math.PI * 2) / 12 + 0.04;
-  return { r0: 0.975, r1: 1, a0, a1: a0 + ((Math.PI * 2) / 12) * 0.74, n: 6 };
+  return { r0: 0.988, r1: 1, a0, a1: a0 + ((Math.PI * 2) / 12) * 0.74, n: 6 };   // graphics pass: thinner
 });
 const WATER_DEEP = new THREE.Color('#15408f');
 const WATER_SHALLOW = new THREE.Color('#4fdcff');
@@ -58,7 +58,8 @@ const SAND = new THREE.Color('#e9d9a6');
 const _v = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _n3 = new THREE.Matrix3();
 const _c = new THREE.Color(), _tmpC = new THREE.Color();
-const _o = new THREE.Vector3(), _tp = new THREE.Vector3(), _sun = new THREE.Vector3();
+const _o = new THREE.Vector3(), _tp = new THREE.Vector3(), _sun = new THREE.Vector3(), _camDir = new THREE.Vector3();
+const BELT_NEAR = { value: 60 };   // asteroid fade distance, follows the camera zoom (update)
 
 /* ---------- palettes ---------- */
 const PAL = {};
@@ -582,7 +583,7 @@ export function createPlanetViews(ctx, world) {
   parent.add(group);
 
   const mats = {
-    body: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85, metalness: 0, emissive: new THREE.Color('#0d1830'), emissiveIntensity: 1 }),
+    body: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85, metalness: 0, color: new THREE.Color(0.8, 0.8, 0.8), emissive: new THREE.Color('#070d1c'), emissiveIntensity: 1 }),   // graphics pass: albedo x0.8 (ice / snow no longer blow out), darker night side
     ocean: new THREE.MeshStandardMaterial({ color: new THREE.Color(OCEAN_HEX), roughness: 0.42, metalness: 0, emissive: new THREE.Color('#06142f') }),
     cloud: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.38, depthWrite: false, flatShading: true }),
     bldSolid: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.55, metalness: 0.25 }),
@@ -898,6 +899,22 @@ export function createPlanetViews(ctx, world) {
     }
     world.beltRadius = beltR;   // cosmetic only (minimap reads it)
     const rockM = new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true, roughness: 1, metalness: 0 });
+    // graphics pass (critic: rocks in front of the battle): instances shrink away when close to the camera
+    const fadeNear = (m) => {
+      m.onBeforeCompile = (sh) => {
+        sh.uniforms.uNear = BELT_NEAR;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+uniform float uNear;`)
+          .replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+{
+  vec4 ic = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  transformed *= smoothstep(uNear * 0.45, uNear, distance(ic.xyz, cameraPosition));
+}
+#endif`);
+      };
+    };
+    fadeNear(rockM);
     const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), rockM, 900);
     for (let i = 0; i < 900; i++) {
       const a = r() * Math.PI * 2, rad = beltR + r.range(-20, 20), s = r.range(0.6, 3);
@@ -910,7 +927,9 @@ export function createPlanetViews(ctx, world) {
     }
     rocks.instanceMatrix.needsUpdate = true;
     if (rocks.instanceColor) rocks.instanceColor.needsUpdate = true;
-    const shards = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), 40);
+    const shardM = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    fadeNear(shardM);
+    const shards = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), shardM, 40);
     for (let i = 0; i < 40; i++) {
       const a = r() * Math.PI * 2, rad = beltR + r.range(-12, 12), s = r.range(0.8, 1.6);
       _q.setFromEuler(new THREE.Euler(r() * 3, r() * 3, 0));
@@ -970,7 +989,7 @@ export function createPlanetViews(ctx, world) {
     }
     v.ownerRing.visible = owner >= 0 && !(w.selection && w.selection.planetId === p.id);
     v.ownerRing.rotation.y += dt * 0.35;
-    v.ownerMat.opacity = 0.3;   // readability pass: no pulsing, quieter
+    v.ownerMat.opacity = 0.3 * ringK;   // readability pass: no pulsing, quieter; graphics pass: fainter up close
 
     // capture progress arc
     const cap = p.capture;
@@ -1000,7 +1019,7 @@ export function createPlanetViews(ctx, world) {
     v.flash = Math.max(0, v.flash - dt * 2.5);
     if (showDome) {
       const u = v.domeMat.uniforms;
-      u.uOpacity.value = 0.02 + 0.14 * clamp((p.defense.dome || 0) / dm, 0, 1);   // readability: a thin rim; flashes when hit
+      u.uOpacity.value = 0.01 + 0.07 * clamp((p.defense.dome || 0) / dm, 0, 1);   // graphics pass: no "glass bubble"   // readability: a thin rim; flashes when hit
       u.uFlash.value = v.flash;
       u.uTime.value = time;
     }
@@ -1019,6 +1038,7 @@ export function createPlanetViews(ctx, world) {
     return changed;
   }
 
+  let ringK = 1;
   function update(w, dt) {
     time += dt;
     const alpha = typeof w.alpha === 'number' ? w.alpha : 1;
@@ -1030,6 +1050,11 @@ export function createPlanetViews(ctx, world) {
     }
     // orbit guides are for the strategic view: they fade out as the camera comes down to the action
     orbit.material.opacity = 0.12 + 0.88 * sstep(160, 900, ctx.camera.position.y);
+    // camera-to-ground distance drives the near fades (asteroids, planet rings)
+    ctx.camera.getWorldDirection(_camDir);
+    const camD = clamp(_camDir.y < -1e-3 ? -ctx.camera.position.y / _camDir.y : 800, 30, 3000);
+    BELT_NEAR.value = Math.max(25, camD * 0.6);
+    ringK = 0.4 + 0.6 * sstep(150, 700, camD);
     const lk = 2.0 + 0.5 * Math.sin(time * 1.6); // HDR lava pulse (blooms)
     mats.lava.color.setRGB(lk, 0.48 * lk, 0.16 * lk);
     for (const v of views) updateView(v, w, dt, alpha);

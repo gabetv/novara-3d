@@ -165,10 +165,38 @@ class Inst {
  * panel seams, per-panel tone/roughness variation, grime toward the bottom, and rows of lit windows on hull sides.
  * Object space = the instanced geometry's local coordinates, so the pattern sticks to each ship as it moves. */
 let ENV_TEX = null;
+/**
+ * Graphics pass (critic: "painted plastic, no reflections"): a space studio instead of the grey RoomEnvironment —
+ * near-black sky, a bright warm horizon band (reads as a polished edge highlight from any heading), a cool rim strip
+ * below, two hot softboxes and a dim bluish floor so metal stays readable on the shadow side. ?env=room = old look.
+ */
+function spaceEnvScene() {
+  const sc = new THREE.Scene();
+  sc.background = new THREE.Color(0.1, 0.11, 0.13);
+  const emis = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), side: THREE.BackSide });
+  // dim cool floor hemisphere (fill)
+  const floor = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45), emis(0.2, 0.24, 0.32));
+  sc.add(floor);
+  // warm horizon band, slightly above the horizon
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(48, 48, 3.5, 64, 1, true), emis(3.2, 2.8, 2.2));
+  band.position.y = 4; sc.add(band);
+  // cool rim strip below the horizon
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(48, 48, 1.6, 64, 1, true), emis(0.35, 0.6, 1.0));
+  rim.position.y = -6; sc.add(rim);
+  // two hot softboxes (key highlights)
+  const box = (x, y, z, w, h, r, g, b) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); sc.add(m);
+  };
+  box(-30, 26, 18, 16, 9, 6, 5.4, 4.6);
+  box(28, 14, -26, 10, 6, 2.2, 2.6, 3.4);
+  return sc;
+}
 function envTexture(renderer) {
   if (ENV_TEX) return ENV_TEX;
   const pmrem = new THREE.PMREMGenerator(renderer);
-  ENV_TEX = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const room = new URLSearchParams(location.search).get('env') === 'room';
+  ENV_TEX = pmrem.fromScene(room ? new RoomEnvironment() : spaceEnvScene(), 0.02).texture;
   pmrem.dispose();
   return ENV_TEX;
 }
@@ -273,7 +301,7 @@ function makeHullMaterial(ctx, ao = null, SHU = null, ground = false) {
   // (nvs.x >= 0.97); staggered plating with bumped seams and per-plate normal tilt (reflections vary plate to plate);
   // contact AO from nvs.y; sparse window rows on hull sides (nvs.z); detail fades out with distance (no shimmer).
   const mat = new THREE.MeshStandardMaterial({ vertexColors: false, flatShading: true, metalness: 0.6, roughness: 0.42 });
-  try { mat.envMap = envTexture(ctx.renderer); mat.envMapIntensity = 0.55; } catch (e) { console.warn('[ships] env map', e); }
+  try { mat.envMap = envTexture(ctx.renderer); mat.envMapIntensity = 1.05; } catch (e) { console.warn('[ships] env map', e); }
   const U = {
     uAo: { value: ao ? ao.tex : null }, uAoOn: { value: ao && FEATURES.shipAO ? 1 : 0 },
     uAoScale: { value: ao ? ao.scale : new THREE.Vector3() }, uAoBias: { value: ao ? ao.bias : new THREE.Vector3() },
@@ -403,9 +431,10 @@ diffuseColorTeam = diffuseColor.rgb;
   diffuseColor.rgb = col;
 }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = clamp(mix(0.64, 0.7, nvAcc) + (nvPanel - 0.5) * 0.06 + (0.5 - nvWear) * 0.22 + (1.0 - nvSeam) * 0.3, 0.48, 1.0);`)
+// graphics pass: polished plates (0.3-0.45) with rougher seams, grime and paint — real metal reflections
+roughnessFactor = clamp(mix(0.4, 0.52, nvAcc) + (nvPanel - 0.5) * 0.12 + (0.5 - nvWear) * 0.18 + (1.0 - nvSeam) * 0.35, 0.26, 1.0);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-metalnessFactor = mix(0.6, 0.2, nvAcc);
+metalnessFactor = mix(0.7, 0.28, nvAcc);
 if (vNvs.z > 1.5) { metalnessFactor = 0.95; roughnessFactor = 0.1; }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {
@@ -980,7 +1009,7 @@ export function createShipViews(ctx, world) {
       const damaged = s.hull < s.hullMax - 0.5 || (hasSh && s.shield < s.shieldMax - 0.5);
       // one thin bar, about the ship's width, only for damaged ships.
       // Fill = (hull + shield) / (hullMax + shieldMax); cyan while shields hold, then green->red with hull.
-      if (damaged) {
+      if (damaged && !s.piloted) {   // the piloted ship shows its own bars in the cockpit HUD
         const W = Math.max(2.2, size * 1.05) * sc;
         const H = Math.max(0.35, W * 0.07);
         const hr = Math.max(0, Math.min(1, s.hull / s.hullMax));

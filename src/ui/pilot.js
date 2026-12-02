@@ -24,6 +24,10 @@ addStrings({
     'pilot.abilityNotReady': 'Capacité pas encore prête',
     'pilot.selectFirst': 'Sélectionnez un vaisseau pour le piloter (F)',
     'pilot.shipLost': 'VAISSEAU PERDU',
+    'pilot.exit': 'Quitter',
+    'pilot.fire': 'TIR',
+    'pilot.boost': 'BOOST',
+    'pilot.touchHint': 'Manette : avancer / tourner · visée automatique',
   },
   en: {
     'pilot.ab.fighter': 'Afterburner',
@@ -40,6 +44,10 @@ addStrings({
     'pilot.abilityNotReady': 'Ability not ready yet',
     'pilot.selectFirst': 'Select a ship to pilot it (F)',
     'pilot.shipLost': 'SHIP LOST',
+    'pilot.exit': 'Exit',
+    'pilot.fire': 'FIRE',
+    'pilot.boost': 'BOOST',
+    'pilot.touchHint': 'Stick: thrust / turn · auto-aim',
   },
 });
 
@@ -70,6 +78,21 @@ const STYLE = `
 .pilot-hud .ph-speed b{display:block;font-size:30px;letter-spacing:0;font-variant-numeric:tabular-nums}
 .pilot-hud .ph-hint{position:absolute;left:18px;bottom:18px;font-size:12px;letter-spacing:.06em;opacity:.85}
 body.piloting, body.piloting *{cursor:none !important}
+.pilot-hud .ph-exit{position:absolute;right:14px;top:62px;pointer-events:auto;cursor:pointer !important;padding:8px 14px;min-height:40px;border-radius:6px;border:1px solid rgba(94,242,232,.6);background:rgba(4,10,20,.75);color:#dff9ff;font:700 13px 'Exo 2',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.pilot-hud .ph-touch{display:none}
+body.mobile .pilot-hud .ph-touch{display:block}
+body.mobile .pilot-hud .ph-hint{display:none}
+body.mobile .pilot-hud .ph-speed{bottom:auto;top:110px}
+body.mobile .pilot-hud .ph-bars{bottom:10px;width:min(260px,40vw)}
+body.mobile .pilot-hud .ph-title{top:58px;font-size:12px}
+.pilot-hud .ph-joy{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:18px;width:128px;height:128px;border-radius:50%;border:2px solid rgba(94,242,232,.55);background:radial-gradient(circle,rgba(94,242,232,.12),rgba(4,10,20,.35));pointer-events:auto;touch-action:none}
+.pilot-hud .ph-knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#9ff9f3,#2fb7ae);box-shadow:0 0 14px rgba(94,242,232,.6)}
+.pilot-hud .ph-btn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid rgba(94,242,232,.6);background:rgba(4,10,20,.55);color:#dff9ff;font:700 12px 'Exo 2',sans-serif;letter-spacing:.08em}
+.pilot-hud .ph-btn.on{background:rgba(94,242,232,.35);box-shadow:0 0 16px rgba(94,242,232,.6)}
+.pilot-hud .ph-fire{right:max(22px,env(safe-area-inset-right));bottom:26px;width:96px;height:96px;border-color:rgba(255,120,140,.8);font-size:15px}
+.pilot-hud .ph-fire.on{background:rgba(255,77,109,.4);box-shadow:0 0 18px rgba(255,77,109,.6)}
+.pilot-hud .ph-ab{right:max(130px,calc(env(safe-area-inset-right) + 112px));bottom:22px;width:66px;height:66px;font-size:10px;line-height:1.1;padding:4px}
+.pilot-hud .ph-boost{right:max(40px,env(safe-area-inset-right));bottom:136px;width:62px;height:62px;font-size:11px}
 body.piloting #hud .hud-panel:not(.top-bar){display:none !important}
 `;
 
@@ -90,6 +113,7 @@ export function createPilot(ctx, world, views, controls) {
   const hasOverride = typeof controls.setCameraOverride === 'function';
 
   let disposed = false;
+  let ctlWasOn = true;
   let active = false;                  // a ship is being piloted
   let phase = 'off';                   // 'off' | 'pilot' | 'hold' (camera frozen on the explosion)
   let ship = null, shipId = null;
@@ -156,6 +180,42 @@ export function createPilot(ctx, world, views, controls) {
     hud.lHull.textContent = t('pilot.hull');
     hud.lShield.textContent = t('pilot.shield');
     hud.lSpeed.textContent = t('pilot.speed');
+    const r = hud.root;
+    r.querySelector('.ph-exit').textContent = '✕ ' + t('pilot.exit');
+    r.querySelector('.ph-fire').textContent = t('pilot.fire');
+    r.querySelector('.ph-ab').textContent = abilityName(ship.type);
+    r.querySelector('.ph-boost').textContent = t('pilot.boost');
+  }
+
+  /* ---------- touch controls (phones): virtual stick + fire / ability / boost buttons, exit button ---------- */
+  const joy = { id: null, x: 0, y: 0 };
+  let touchFire = false, touchBoost = false;
+  function bindTouch(root) {
+    const ex = root.querySelector('.ph-exit');
+    ex.addEventListener('click', (e) => { e.stopPropagation(); exit(); });
+    const pad = root.querySelector('.ph-joy'), knob = root.querySelector('.ph-knob');
+    const R = 52;
+    const setKnob = () => { knob.style.transform = 'translate(' + (joy.x * R) + 'px,' + (joy.y * R) + 'px)'; };
+    const move = (e) => {
+      const r = pad.getBoundingClientRect();
+      let dx = (e.clientX - (r.left + r.width / 2)) / R, dy = (e.clientY - (r.top + r.height / 2)) / R;
+      const L = Math.hypot(dx, dy);
+      if (L > 1) { dx /= L; dy /= L; }
+      joy.x = dx; joy.y = dy; setKnob();
+    };
+    pad.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); joy.id = e.pointerId; try { pad.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ } move(e); });
+    pad.addEventListener('pointermove', (e) => { if (e.pointerId === joy.id) { e.stopPropagation(); move(e); } });
+    const up = (e) => { if (e.pointerId === joy.id) { joy.id = null; joy.x = 0; joy.y = 0; setKnob(); } };
+    pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
+    const hold = (sel, set) => {
+      const b = root.querySelector(sel);
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); set(true); b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ } });
+      const off = () => { set(false); b.classList.remove('on'); };
+      b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off);
+    };
+    hold('.ph-fire', (v) => { touchFire = v; });
+    hold('.ph-boost', (v) => { touchBoost = v; });
+    root.querySelector('.ph-ab').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); useAbility(); });
   }
   const offLang = bus.on('lang', () => refreshHudText());
 
@@ -172,7 +232,10 @@ export function createPilot(ctx, world, views, controls) {
         '<div class="ph-row"><span class="ph-l-sh"></span><div class="ph-bar"><i class="ph-sh"></i></div></div>' +
       '</div>' +
       '<div class="ph-speed"><b>0</b><span class="ph-l-speed"></span></div>' +
-      '<div class="ph-hint"></div>';
+      '<div class="ph-hint"></div>' +
+      '<button class="ph-exit"></button>' +
+      '<div class="ph-touch"><div class="ph-joy"><i class="ph-knob"></i></div>' +
+        '<button class="ph-btn ph-fire"></button><button class="ph-btn ph-ab"></button><button class="ph-btn ph-boost"></button></div>';
     document.body.appendChild(root);
     const q = (s) => root.querySelector(s);
     hud = {
@@ -180,6 +243,7 @@ export function createPilot(ctx, world, views, controls) {
       title: q('.ph-title'), hint: q('.ph-hint'), lHull: q('.ph-l-hull'), lShield: q('.ph-l-sh'), lSpeed: q('.ph-l-speed'),
     };
     refreshHudText();
+    bindTouch(root);
     lastSpeed = lastHull = lastSh = -1;
     lastCrossX = lastCrossY = lastLockX = lastLockY = NaN;
     lastLockShown = false;
@@ -217,7 +281,8 @@ export function createPilot(ctx, world, views, controls) {
     const W = r.width || 1, H = r.height || 1;
     const px = mx < 0 ? r.left + W / 2 : mx;
     const py = my < 0 ? r.top + H / 2 : my;
-    const coneR = (H * 0.5) * Math.tan(AIM_HALF_DEG * DEG) / Math.tan(camera.fov * 0.5 * DEG);
+    const cone = document.body.classList.contains('mobile') ? AIM_HALF_DEG * 2.4 : AIM_HALF_DEG;   // touch: no mouse aim
+    const coneR = (H * 0.5) * Math.tan(cone * DEG) / Math.tan(camera.fov * 0.5 * DEG);
     camera.updateMatrixWorld();
     let best = null, bestD = Infinity, bx = 0, by = 0;
     const ships = world.ships;
@@ -283,7 +348,8 @@ export function createPilot(ctx, world, views, controls) {
     camera.fov = baseFov;
     camera.updateProjectionMatrix();
     keys.clear();
-    fireHeld = false;
+    fireHeld = false; touchFire = false; touchBoost = false; joy.id = null; joy.x = 0; joy.y = 0;
+    if (controls.setEnabled && ctlWasOn) controls.setEnabled(true);
     ship = null; shipId = null; lockId = null;
   }
 
@@ -308,6 +374,8 @@ export function createPilot(ctx, world, views, controls) {
     const pp = s.ppos || s.pos;
     lookPos.set(pp.x + (s.pos.x - pp.x) * a, 0, pp.z + (s.pos.z - pp.z) * a);
     if (hasOverride) controls.setCameraOverride(overrideFn);
+    ctlWasOn = !controls.getState || controls.getState().enabled !== false;
+    if (controls.setEnabled) controls.setEnabled(false);
     document.body.classList.add('piloting');
     buildHud();
     return true;
@@ -331,9 +399,18 @@ export function createPilot(ctx, world, views, controls) {
     return best;
   }
 
+  function bestOverall() {
+    let best = null, bp = -1;
+    for (const s of world.ships) {
+      if (s.dead || s.owner !== 0) continue;
+      const pr = (PRIORITY[s.type] || 0) * 1000 + (s.hull / (s.hullMax || 1)) * 100;
+      if (pr > bp) { bp = pr; best = s.id; }
+    }
+    return best;
+  }
   function toggle() {
     if (active) { exit(); return; }
-    const id = selectBest();
+    const id = selectBest() ?? bestOverall();
     if (id == null) { notify(t('pilot.selectFirst'), 'info'); return; }
     enter(id);
   }
@@ -375,8 +452,12 @@ export function createPilot(ctx, world, views, controls) {
     pc.thrust = ((k.has('KeyW') || k.has('ArrowUp')) ? 1 : 0) - ((k.has('KeyS') || k.has('ArrowDown')) ? 1 : 0);
     pc.turn = ((k.has('KeyD') || k.has('ArrowRight')) ? 1 : 0) - ((k.has('KeyA') || k.has('ArrowLeft')) ? 1 : 0);
     pc.strafe = (k.has('KeyE') ? 1 : 0) - (k.has('KeyQ') ? 1 : 0);
-    pc.boost = k.has('ShiftLeft') || k.has('ShiftRight');
-    pc.fire = fireHeld;
+    pc.boost = k.has('ShiftLeft') || k.has('ShiftRight') || touchBoost;
+    pc.fire = fireHeld || touchFire;
+    if (joy.id != null) {
+      pc.thrust = clamp(pc.thrust - joy.y * 1.15, -1, 1);
+      pc.turn = clamp(pc.turn + joy.x * 1.15, -1, 1);
+    }
   }
 
   function update(dt) {
@@ -421,9 +502,10 @@ export function createPilot(ctx, world, views, controls) {
     if (c.indexOf('Arrow') === 0 || c === 'Space') e.preventDefault();
   }
   function onKeyUp(e) { keys.delete(e.code); }
-  function onPointerMove(e) { mx = e.clientX; my = e.clientY; }
+  function onPointerMove(e) { if (e.pointerType === 'touch') return; mx = e.clientX; my = e.clientY; }
   function onPointerDown(e) {
-    if (!active || disposed) return;
+    if (!active || disposed || e.pointerType === 'touch') return;
+    if (e.target instanceof Element && e.target.closest('.ph-exit')) return;
     if (e.button === 0) fireHeld = true;
     else if (e.button === 2) useAbility();
   }
@@ -450,6 +532,9 @@ export function createPilot(ctx, world, views, controls) {
     update,
     enter,
     exit,
+    toggle,
+    /** enter the strongest ship of the selection, else of the whole fleet */
+    enterBest() { const id = selectBest() ?? bestOverall(); return id != null && enter(id); },
     dispose() {
       if (disposed) return;
       if (active) teardown();

@@ -128,3 +128,19 @@ Retour joueur : « nouveaux types de vaisseaux ; seuls Frappe et Soin sont inté
   jamais de croiseurs), et l'IA fait tourner ses pouvoirs (avant : uniquement Frappe et Réparer).
 - Mesure (4 graines, en ne touchant que le bandeau) : victoire 4/4 en 11,0 / 11,4 / 11,6 / 14,0 min ; flotte finale
   mixte (croiseurs, intercepteurs, bombardiers, frégates) ; l'IA a utilisé Frappe, Stase, Renforts, Réparer.
+
+## Pilotage accessible + passe graphique (2026-12-02)
+- Pilotage : bouton « Piloter » toujours visible (au-dessus de la carte) ; sans sélection, on prend le vaisseau le plus
+  puissant. Sur téléphone : manette virtuelle (avancer/tourner), TIR (maintenu), capacité, BOOST, bouton Quitter ;
+  visée automatique élargie (cône ×2,4) ; les commandes stratégiques sont coupées pendant le pilotage. Repère d'objectif,
+  bandeau et barre de vie du vaisseau piloté masqués dans le cockpit.
+- Critique neuf (r1, verdict non) : 1 vaisseaux « plastique peint », 2 lumière frontale / planète délavée, 3 bataille
+  peu spectaculaire, 4 bloom solaire en vue système, 5 arcs et astéroïdes devant le sujet.
+  Corrigé : (1) environnement de reflets « studio spatial » (ciel sombre, bande chaude d'horizon, bande froide, deux
+  boîtes de lumière ; ?env=room = ancien) au lieu du RoomEnvironment gris, métal 0,7 / rugosité 0,4-0,5 ; (2) albédo
+  des planètes ×0,8, côté nuit plus sombre, caméras placées à ~65° du soleil (terminateur visible) au lieu de ~30°.
+- Critique neuf r2 (verdict non) : (1) partiel (reflets visibles en orbite, bombardier encore « jouet » en pilotage),
+  (2) partiel (jour/nuit visibles, côté jour d'Icebound encore très clair). Restant : formes simples des petits vaisseaux
+  vus de près, astéroïdes devant la bataille, dôme/atmosphère « bulle », arcs épais. Corrigé ensuite : astéroïdes qui
+  rétrécissent près de la caméra (shader, distance liée au zoom), anneau de propriété plus fin et plus discret de près,
+  dôme 2× plus discret. Non corrigé : détail géométrique des petits vaisseaux, côté jour des planètes glacées.
