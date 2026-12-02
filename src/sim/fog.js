@@ -91,6 +91,7 @@ function discover(w, p, quiet) {
   addEvent(w, { type: 'discover', planetId: p.id, trait: p.trait || null, owner: p.owner, pos: { ...p.pos } });
   if (p.owner > 0 && w.factions[p.owner] && !w.fog.met[p.owner]) {
     w.fog.met[p.owner] = true;
+    addEvent(w, { type: 'contact', fid: p.owner, planetId: p.id });   // phase 5: first-contact hologram
     notify(w, tx('fog.contact', { f: w.factions[p.owner].name, p: p.name }), 'warn', 0, 'discover');
   } else if (p.trait) notify(w, tx('fog.foundTrait', { p: p.name, tr: traitName(p.trait), d: traitDesc(p.trait) }), 'good', 0, 'discover');
   else notify(w, tx('fog.found', { p: p.name }), 'info', 0, 'discover');

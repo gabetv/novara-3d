@@ -10,6 +10,7 @@ import { createFogViews } from './render/fog.js';
 import { createSwarmViews } from './render/swarm.js';
 import { createSurfaceView } from './render/surface.js';
 import { initColony, launchColony, autoColony } from './sim/surface.js';
+import { createCinema } from './ui/cinema.js';
 import { createControls } from './ui/controls.js';
 import { createHud } from './ui/hud.js';
 import { bus } from './core/util.js';
@@ -182,7 +183,10 @@ const api = {
 };
 
 const hud = createHud(hudRoot, api);
-window.NV3 = { api, ctx, get world() { return world; }, get controls() { return controls; }, get views() { return views; }, step, FEATURES };
+// phase 5: cinematics (hologram room for diplomacy, camera shots in space)
+const cinema = createCinema({ hudRoot, getWorld: () => world, getControls: () => controls });
+hud.setScenes(cinema);
+window.NV3 = { api, ctx, get world() { return world; }, get controls() { return controls; }, get views() { return views; }, step, FEATURES, cinema };
 
 /* ---------- loop ---------- */
 let last = performance.now(), fpsT = 0, fpsN = 0, fps = 0, simMs = 0;
@@ -221,24 +225,36 @@ function advance(dt, skipRender) {
       views.fog.update(world, dt);
       views.swarm.update(world, dt);
     }
+    // phase 5: moments that deserve a cinematic
+    if (mode === 'play' && !surfaceOn) for (const ev of world.events) {
+      if (ev.type === 'contact') cinema.contact(ev.fid);
+      else if (ev.type === 'happening' && ev.kind === 'swarm' && ev.phase === 'start' && ev.pos) cinema.swarmWake(ev.pos);
+    }
     views.fx.consume(world.events);
     hud.consume(world.events);
     if (audio) { try { audio.consume(world.events, world); audio.update(dt, ctx.camera, world); } catch (e) { console.error('[audio]', e); } }
     world.events.length = 0;
     views.fx.update(dt);
     hud.update(dt);
-    if (world.outcome && mode === 'play' && !world._outcomeShown) { world._outcomeShown = true; hud.showOutcome(world.outcome); }
+    if (world.outcome && mode === 'play' && !world._outcomeShown) {
+      world._outcomeShown = true;
+      const home = world.planets[world.factions[0].homeId];
+      if (surfaceOn) api.exitSurface();
+      cinema.ending(world.outcome.winner === 0, home, () => hud.showOutcome(world.outcome));   // phase 5: a last shot first
+    }
+    cinema.update(dt);
   }
   if (skipRender) return;
   const r0 = performance.now();
-  if (surfaceOn) ctx.renderOther(surfaceView.scene, surfaceView.camera, dt); else ctx.render(dt);
+  if (cinema.holoOn) ctx.renderOther(cinema.scene, cinema.camera, dt);
+  else if (surfaceOn) ctx.renderOther(surfaceView.scene, surfaceView.camera, dt); else ctx.render(dt);
   perf.markSim(simMs);
   perf.markRender(performance.now() - r0);
 }
 // F3 = performance overlay (perf.js); adaptive quality runs from real rAF frame times only.
 const perf = createPerf(ctx);
 window.NV3.perf = perf;
-window.addEventListener('resize', () => { ctx.resize(); surfaceView.resize(); });
+window.addEventListener('resize', () => { ctx.resize(); surfaceView.resize(); cinema.resize(); });
 
 api.menu();
 requestAnimationFrame(frame);

@@ -2760,6 +2760,7 @@ export function createHud(root, api) {
     showMenu: () => h.showMenu(),
     showOutcome: (o) => h.showOutcome(o),
     onLaunch: () => h.onLaunch(),
+    setScenes: (c) => { h.scenes = c; },
     surfaceReset: () => h.surfaceReset(),
   };
 }
