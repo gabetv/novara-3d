@@ -144,3 +144,10 @@ Retour joueur : « nouveaux types de vaisseaux ; seuls Frappe et Soin sont inté
   vus de près, astéroïdes devant la bataille, dôme/atmosphère « bulle », arcs épais. Corrigé ensuite : astéroïdes qui
   rétrécissent près de la caméra (shader, distance liée au zoom), anneau de propriété plus fin et plus discret de près,
   dôme 2× plus discret. Non corrigé : détail géométrique des petits vaisseaux, côté jour des planètes glacées.
+- Passe rapprochée (petits vaisseaux) : chasseur, intercepteur et bombardier Novara détaillés (plaques, prises d'air,
+  missiles, antennes, bandes lumineuses), feux de navigation sur toutes les classes (bout d'aile auto pour les autres
+  styles), réacteurs visibles au ralenti, lueur de bord froide sur les coques, pas de chapelet de points derrière le
+  vaisseau piloté, nuages moins opaques, océans moins brillants, atmosphère plus fine.
+- Critique neuf r3 (verdict non) : vaisseaux « partiel » (formes crédibles, feux, réacteur ; surfaces encore nues de
+  près), planète océan « toujours là » (bille de verre : océan uni + facettes claires, reflet en tache). À traiter :
+  rendu des océans (couleur par face, terres plus lisibles), détail de surface des coques en gros plan.

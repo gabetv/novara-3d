@@ -492,7 +492,10 @@ function interceptor(M, st) {
     cyl(M, 0.085, 0.085, 1.3, 8, -0.1, -0.15, 1.9 * s, 'x', DARK);
     beam(M, [0.55, -0.15, 1.9 * s], [1.25, -0.15, 1.9 * s], 0.03, MID, 5);
     cb(M, 0.5, 0.08, 0.12, -0.1, -0.08, 1.9 * s, MID, { c: 0.02 });            // pod hardpoint
+    gb(M, 1.6, 0.03, 0.03, -0.6, 0.05, 1.26 * s, 0.9);                         // close-up pass: boom glow strip
   });
+  beam(M, [-1.4, 0.45, 0], [-1.7, 0.95, 0], 0.018, MID);
+  nav(M, -0.6, 0.1, -3.2, 0); nav(M, -0.6, 0.1, 3.2, 1);
 }
 
 /* ======================= FIGHTER (~5.5 long) ======================= */
@@ -540,6 +543,17 @@ function fighter(M, st) {
   cb(M, 0.9, 0.7, 0.07, -1.9, 0.6, 0, HULL, { c: 0.02 });
   canopy(M, 0.6, 0.36, 1.0, 0.22, 0.16);
   cyl(M, 0.28, 0.34, 0.45, 10, -2.6, 0, 0, 'x', DARK); gdisc(M, 0.26, -2.85, 0, 0, 1); M.eng.push(-2.9, 0, 0, 0.29);
+  // close-up pass: plates, intakes, missiles, antenna, glow strips
+  const F = [[-2.4, 0.34, 0.3, -0.22, 0.1], [-0.6, 0.38, 0.44, -0.36, 0.12], [1.2, 0.3, 0.34, -0.28, 0.1], [2.3, 0.04, 0.03, -0.02, 0.01]];
+  plating(M, F, -2.2, 1.4, 8, 0, HULL, 0.28);
+  both((s) => {
+    L(M, [[-1.2, 0.16, 0.08, -0.2, 0.04], [0.2, 0.18, 0.1, -0.22, 0.05], [0.5, 0.12, 0.06, -0.16, 0.03]], DARK, { z: 0.42 * s });   // intake
+    cyl(M, 0.07, 0.07, 1.3, 8, -0.7, -0.14, 1.0 * s, 'x', LIGHT); cyl(M, 0.07, 0.02, 0.25, 8, -0.0, -0.14, 1.0 * s, 'x', ACC);   // missile
+    cb(M, 0.5, 0.06, 0.08, -0.75, -0.07, 1.0 * s, MID, { c: 0.02 });
+    gb(M, 1.1, 0.03, 0.03, -0.9, 0.12, 0.43 * s, 0.9);
+  });
+  beam(M, [-1.6, 0.6, 0], [-1.9, 1.05, 0], 0.02, MID);
+  nav(M, -1.4, 0.04, -2.45, 0); nav(M, -1.4, 0.04, 2.45, 1);
 }
 
 /* ======================= BOMBER (~9 long, new class 2026-12-02) ======================= */
@@ -604,7 +618,11 @@ function bomber(M, st) {
     bell(M, -2.9, -0.45, z, 0.28, 0.42);
     wing(M, [-3.6, 0.5, 0.45 * s], [-4.2, 1.7, 0.75 * s], 1.0, 0.55, 0.08, HULL);           // twin tails
     tur(M, 0.6, 0.75, 0.45 * s, 0.22, 2, 0.55);
+    gb(M, 2.6, 0.04, 0.04, -1.0, 0.15, (hwAt(H, -1.0) + 0.04) * s, 0.9);        // close-up pass: hull glow strip
+    greebSide(M, H, -3.8, 2.2, -0.45, 0.4, s, 6, 0.08, MID, 0.35);
   });
+  greebTop(M, -3.6, 1.4, -0.5, 0.5, 0.75, 10, 0.18, MID, 0.35);
+  beam(M, [-2.6, 0.75, 0], [-2.9, 1.4, 0], 0.025, MID);
   nav(M, -1.1, 0.1, -3.5, 0); nav(M, -1.1, 0.1, 3.5, 1); nav(M, -4.2, 1.75, 0.75, 2);
 }
 
@@ -746,6 +764,7 @@ function dreadnought(M, st) {
 }
 
 const BUILD = { fighter, interceptor, bomber, cruiser, frigate, destroyer, dreadnought };
+const SMALL = { fighter: true, interceptor: true, bomber: true };
 
 /** Build one model: { hull, glow, eng, nav, len }. style = 0..3 (faction index). */
 export function buildModel(type, style = 0) {
@@ -754,6 +773,15 @@ export function buildModel(type, style = 0) {
   PSCALE = PSCALE_OF[type] || 1;
   const M = { hull: [], glow: [], eng: [], nav: [] };
   BUILD[type](M, st);
+  if (SMALL[type] && M.nav.length === 0) {
+    // close-up pass: port / starboard lights at the widest point of the hull
+    let zMax = 0, xAt = 0;
+    for (const g of M.hull) {
+      const P = g.attributes.position;
+      for (let i = 0; i < P.count; i++) { const z = Math.abs(P.getZ(i)); if (z > zMax) { zMax = z; xAt = P.getX(i); } }
+    }
+    if (zMax > 0.3) { nav(M, xAt, 0.05, -zMax - 0.05, 0); nav(M, xAt, 0.05, zMax + 0.05, 1); }
+  }
   const md = {
     hull: mergeGeometries(M.hull, false),
     glow: mergeGeometries(M.glow, false),

@@ -453,6 +453,8 @@ if (vNvs.z > 1.5) { metalnessFactor = 0.95; roughnessFactor = 0.1; }`)
   float nvFr = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 3.0);
   vec3 nvTeam = diffuseColorTeam / max(max(diffuseColorTeam.r, diffuseColorTeam.g), max(diffuseColorTeam.b, 1e-3));
   totalEmissiveRadiance += nvTeam * nvFr * 0.22;
+  // close-up pass (critic r2: no back-light): a cool edge light that carves the silhouette out of the dark
+  totalEmissiveRadiance += vec3(0.32, 0.5, 0.8) * nvFr * 0.16 * (1.0 - nvAcc * 0.5);
 }
 if (vNvs.z > 0.5 && vNvs.z < 1.5) {
   vec3 a = abs(vLN);
@@ -908,7 +910,7 @@ export function createShipViews(ctx, world) {
         }
       }
 
-      // navigation lights (cruisers, destroyers): model-space offsets moved by the hull matrix, 1 Hz staggered blink
+      // navigation lights (all classes since the close-up pass): model-space offsets moved by the hull matrix, 1 Hz blink
       if (NAV_N[ti] > 0) {
         const nav = MODEL_LIST[ti].nav;
         const NS = Math.max(0.6, size * 0.14) * sc;
@@ -934,7 +936,7 @@ export function createShipViews(ctx, world) {
           _ev.set(eng[e], eng[e + 1], eng[e + 2]).applyMatrix4(_mm);
           const er = eng[e + 3] * sc;
           const flick = 0.93 + 0.07 * Math.sin(t * 41 + s.id * 3.1 + e);
-          const L = er * (2.6 + 5.2 * f) * flick;
+          const L = er * (3.4 + 4.6 * f) * flick;   // close-up pass: engines burn visibly at idle too
           _fs.set(L, er * (0.85 + 0.25 * f), er * (0.85 + 0.25 * f));
           _fm.compose(_ev, _q, _fs);
           flames.push(_fm, fc.base);
@@ -942,12 +944,12 @@ export function createShipViews(ctx, world) {
           // volumetric plume: length ~ speed (idle short, full = PLUME_FULL x hull length), x1.6 when boosting
           const boostK = boost ? 1.6 : 1;
           const pw = er * (2.2 + 0.9 * f) * (boost ? 1.25 : 1);
-          const pl = PLUME_LEN[ti] * sc * (0.12 + (PLUME_FULL_TI[ti] - 0.12) * f) * boostK * (0.95 + 0.05 * flick);
+          const pl = PLUME_LEN[ti] * sc * (0.26 + (PLUME_FULL_TI[ti] - 0.26) * f) * boostK * (0.95 + 0.05 * flick);
           _fs.set(pl, pw, pw);
           _fm.compose(_ev, _q, _fs);
           plumes.push(_fm, _cPl.copy(fc.base).multiplyScalar(boostK * gm));
         }
-        if (sp > 2) {
+        if (sp > 2 && !s.piloted) {   // the piloted ship: the plume reads better than a string of trail dots
           for (let k = 0; k < TRAIL_N; k++) {
             const idx = (head - k + TRAIL_N) % TRAIL_N;
             const fade = 1 - k / TRAIL_N;

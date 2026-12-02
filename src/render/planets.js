@@ -584,8 +584,8 @@ export function createPlanetViews(ctx, world) {
 
   const mats = {
     body: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85, metalness: 0, color: new THREE.Color(0.8, 0.8, 0.8), emissive: new THREE.Color('#070d1c'), emissiveIntensity: 1 }),   // graphics pass: albedo x0.8 (ice / snow no longer blow out), darker night side
-    ocean: new THREE.MeshStandardMaterial({ color: new THREE.Color(OCEAN_HEX), roughness: 0.42, metalness: 0, emissive: new THREE.Color('#06142f') }),
-    cloud: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.38, depthWrite: false, flatShading: true }),
+    ocean: new THREE.MeshStandardMaterial({ color: new THREE.Color(OCEAN_HEX), roughness: 0.62, metalness: 0, emissive: new THREE.Color('#06142f') }),
+    cloud: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.22, depthWrite: false, flatShading: true }),
     bldSolid: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.55, metalness: 0.25 }),
     bldGlow: new THREE.MeshBasicMaterial({ vertexColors: true }),
     lava: new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff7a2a'), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
@@ -789,7 +789,7 @@ export function createPlanetViews(ctx, world) {
       uniforms: {
         uColor: { value: new THREE.Color(ATMO[p.type] || '#ffffff') },
         uSun: { value: new THREE.Vector3(0, 0, 1) },
-        uI: { value: gas ? 0.28 : 0.34 },
+        uI: { value: gas ? 0.24 : 0.2 },   // graphics pass: thin rim haze, not a glass shell
       },
       vertexShader: VS_FRESNEL, fragmentShader: FS_ATMO,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
