@@ -9,6 +9,10 @@ empires. Story mode "Cycles of ÆON" (9 endings), skirmish, French and English.*
 
 ## Jouer / Play
 
+**En ligne / Online : https://gabetv.github.io/novara-3d/** (ordinateur ou téléphone / desktop or phone)
+
+En local :
+
 Les modules ES ne marchent pas en `file://` : il faut un petit serveur local (Node.js).
 
 ```
