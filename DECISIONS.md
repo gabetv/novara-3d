@@ -184,3 +184,15 @@ les astéroïdes n'ont pas de collision ».
 - Gestion visible : ouvrir sa planète rapproche la caméra de la surface ; étiquettes flottantes au-dessus de chaque
   bâtiment (icône + niveau, masquées de l'autre côté, sous la barre et sous la fiche) ; chantier = hologramme filaire
   cyan qui monte avec l'avancement + faisceau ; bâtiment terminé = rebond d'apparition.
+
+## Correctifs fin de partie + flotte automatique (2026-12-02)
+- Capture du joueur : fin « Icare » (mode histoire) avec le texte « Vous n'avez plus aucune planète » alors qu'il en
+  avait 6, et HUD de jeu (bandeau, pouvoirs, repère) par-dessus l'écran de fin. Cause : la fin secrète Icare se
+  déclenchait après 2 s à moins de 80 du soleil en pilotage — facile depuis la vitesse/altitude ajoutées. Maintenant
+  5 s, distance en 3D (passer au-dessus n'est pas s'y jeter), alarme à chaque approche. Écran de fin : le texte
+  générique n'apparaît plus quand une fin d'histoire a son propre texte ; tout le HUD de partie est masqué ; carte de
+  fin compacte sur téléphone (stats sur 2 colonnes). Vérifié en émulation 780×350.
+- « Le mode auto protège la base et ne va pas attaquer » : la flotte automatique envoyait toute la flotte défendre à
+  chaque menace. Maintenant chaque planète menacée reçoit seulement les vaisseaux nécessaires (les plus proches,
+  jusqu'à 1,6× la puissance ennemie autour), et le reste attaque. Mesure sans aucun clic (Auto + Flotte auto) : graine 7
+  victoire en 9,2 min ; graine 99 bloquée à 3 planètes en 18 min (à suivre).

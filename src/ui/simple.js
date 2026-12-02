@@ -332,8 +332,8 @@ export function createSimple(hud, H) {
   }
 
   /* ---------- battle estimate (plain words for the player) ---------- */
-  function chance(p) {
-    const ships = myShips();
+  function chance(p, list) {
+    const ships = list || myShips();
     if (!ships.length) return null;
     let fHP = 0, fDPS = 0;
     for (const s of ships) {
@@ -405,8 +405,23 @@ export function createSimple(hud, H) {
     }
     if (lead) c.followShip(lead.id, 120, sunSide(p)); else focus(p);
   }
+  const powOf = (s) => { const d = SHIPS[s.type]; return d ? (Math.max(0, s.hull) + Math.max(0, s.shield)) * (d.weapon.damage / d.weapon.cooldown) / 1000 : 0; };
+  /** auto-fleet pass: the ships a threatened planet needs (closest first, until 1.6x the enemy power nearby, min 2) */
+  function defenders(p, exclude) {
+    const w = W(), R2 = (p.radius + 170) ** 2;
+    let ePow = 0;
+    for (const s of w.ships) if (!s.dead && s.owner > 0 && (s.pos.x - p.pos.x) ** 2 + (s.pos.z - p.pos.z) ** 2 < R2) ePow += powOf(s);
+    if (ePow <= 0) return [];
+    const mine = myShips().filter((s) => !(exclude && exclude.has(s.id)))
+      .sort((a, b) => ((a.pos.x - p.pos.x) ** 2 + (a.pos.z - p.pos.z) ** 2) - ((b.pos.x - p.pos.x) ** 2 + (b.pos.z - p.pos.z) ** 2));
+    const out = [];
+    let pw = 0;
+    for (const s of mine) { if (pw >= ePow * 1.6 && out.length >= 2) break; out.push(s.id); pw += powOf(s); }
+    return out;
+  }
   function doDefend(p) {
-    const ids = myShips().map((s) => s.id);
+    let ids = defenders(p);
+    if (!ids.length) ids = myShips().map((s) => s.id);
     if (!ids.length) return false;
     issueOrder(W(), ids, { type: 'defend', planetId: p.id });
     hud.toast(t('simple.defending', { name: p.name }), 'good');
@@ -521,11 +536,11 @@ export function createSimple(hud, H) {
   }
 
   /* ---------- the advisor ---------- */
-  function suggest() {
-    const w = W(), mine = owned(), ships = myShips();
+  function suggest(opt = {}) {
+    const w = W(), mine = owned(), ships = opt.exclude ? myShips().filter((s) => !opt.exclude.has(s.id)) : myShips();
     if (!mine.length) return null;
     // 1. a planet of mine under attack
-    for (const pid of hud.threat || []) {
+    for (const pid of opt.skipThreat ? [] : hud.threat || []) {
       const p = w.planets[pid];
       if (!p || p.owner !== 0) continue;
       if (ships.length) return { key: `def${pid}`, txt: t('simple.adv.threat', { name: p.name }), btn: t('simple.adv.defend'), warn: true, run: () => { doDefend(p); focus(p, 6); } };
@@ -559,7 +574,7 @@ export function createSimple(hud, H) {
         const P = w.planets[ap.order.planetId];
         if (P) return { key: `go${P.id}`, txt: t('simple.adv.going', { name: P.name }), btn: t('simple.adv.see'), run: () => watchFleet(P), passive: true, also: true };
       }
-      const c = chance(tgt);
+      const c = chance(tgt, ships);
       // balance pass: don't throw a handful of ships away — wait for good odds and a real fleet (except the free first target)
       const isFirst = tgt.id === w.firstTargetId;
       if ((c === 'good' && (isFirst || ships.length >= 5)) || (c === 'even' && ships.length >= 12)) {
@@ -650,19 +665,32 @@ export function createSimple(hud, H) {
     if (S.advT > 0) return;
     S.advT = 0.6;
     S.adv = suggest();
-    if (S.auto && S.cfg.fleet && S.adv && S.adv.run && !(hud.tuto && hud.tuto.active)) {
+    if (S.auto && S.cfg.fleet && !(hud.tuto && hud.tuto.active)) {
       S.fleetT -= 0.6;
-      const k = S.adv.key || '';
-      if (S.fleetT <= 0 && (k.startsWith('atk') || k.startsWith('def'))) {
-        const pid = Number(k.replace(/\D+/g, ''));
-        const P = W().planets[pid];
-        const ids = myShips().map((s2) => s2.id);
-        if (P && ids.length) {
-          issueOrder(W(), ids, k.startsWith('atk') ? { type: 'attackPlanet', planetId: P.id } : { type: 'defend', planetId: P.id });
-          hud.toast(t(k.startsWith('atk') ? 'auto.fleetGo' : 'auto.fleetDef', { name: P.name }), k.startsWith('atk') ? 'good' : 'warn', 3);
-          S.fleetT = 15;
-          S.adv = suggest();
+      if (S.fleetT <= 0) {
+        S.fleetT = 5;
+        const w = W(), busy = new Set();
+        if (!S.defAt) S.defAt = {};
+        for (const pid of hud.threat || []) {
+          const P = w.planets[pid];
+          if (!P || P.owner !== 0) continue;
+          const ids = defenders(P, busy);
+          if (!ids.length) continue;
+          issueOrder(w, ids, { type: 'defend', planetId: P.id });
+          for (const id of ids) busy.add(id);
+          if (!S.defAt[pid] || w.t - S.defAt[pid] > 30) { S.defAt[pid] = w.t; hud.toast(t('auto.fleetDef', { name: P.name }) + ' (' + ids.length + ')', 'warn', 3); }
         }
+        const a = suggest({ skipThreat: true, exclude: busy });
+        if (a && (a.key || '').startsWith('atk')) {
+          const P = w.planets[Number(a.key.replace(/\D+/g, ''))];
+          const rest = myShips().filter((s2) => !busy.has(s2.id)).map((s2) => s2.id);
+          if (P && rest.length >= 3) {
+            issueOrder(w, rest, { type: 'attackPlanet', planetId: P.id });
+            hud.toast(t('auto.fleetGo', { name: P.name }) + ' (' + rest.length + ')', 'good', 3);
+            S.fleetT = 15;
+          }
+        }
+        S.adv = suggest();
       }
     }
     paintAdv();

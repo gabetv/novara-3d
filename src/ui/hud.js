@@ -911,6 +911,7 @@ class Hud {
     this.clearToasts();
     this.k.outcome.hidden = true;
     this.k.endings.hidden = true;
+    this.root.classList.remove('screen-outcome');
     this.lastOutcome = null;
     this.lastSpeed = 1;
     this.clearCine();
@@ -1029,6 +1030,7 @@ class Hud {
   }
 
   showMenu() {
+    this.root.classList.remove('screen-outcome');
     this.setScreen('menu');
     this.k.outcome.hidden = true;
     this.k.endings.hidden = true;
@@ -1058,7 +1060,7 @@ class Hud {
       sub: t(win ? 'hud.victoryBannerSub' : 'hud.defeatBannerSub'),
       color: win ? C_CYAN : C_BAD,
       hold: 1.8,
-      done: () => { this.k.outcome.hidden = false; },
+      done: () => { this.k.outcome.hidden = false; this.root.classList.add('screen-outcome'); },
     });
   }
 
@@ -1069,8 +1071,10 @@ class Hud {
     const win = !!o && o.winner === 0;
     this.k.ocTitle.textContent = t(win ? 'hud.victory' : 'hud.defeat');
     this.k.ocTitle.className = `oc-title ${win ? 'win' : 'lose'}`;
-    this.k.ocSub.textContent = t(o && o.domination ? (win ? 'hud.victoryDom' : 'hud.defeatDom') : (win ? 'hud.victorySub' : 'hud.defeatSub'));
     const end = o && o.ending;
+    // a story ending tells its own story: the generic "no planets left" line only when that is what happened
+    this.k.ocSub.textContent = end ? '' : t(o && o.domination ? (win ? 'hud.victoryDom' : 'hud.defeatDom') : (win ? 'hud.victorySub' : 'hud.defeatSub'));
+    this.k.ocSub.hidden = !!end;
     this.k.ocEnd.hidden = !end;
     this.k.ocNext.hidden = !end;
     if (end) {

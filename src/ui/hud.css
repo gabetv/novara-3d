@@ -1159,3 +1159,14 @@ body.mobile .hud-root .aeon-order.folded .ao-t { display: inline; }
 .bld-lbl b { font-variant-numeric: tabular-nums; }
 .bld-lbl[hidden] { display: none; }
 body.piloting .bld-labels, body.tuto-on .bld-labels { display: none; }
+
+/* end-of-game screen: nothing of the match stays on top of it (player screenshot: advisor, powers, pin over the card) */
+.hud-root.screen-outcome .hud-game, .hud-root.screen-outcome .advisor, .hud-root.screen-outcome .obj-pin,
+.hud-root.screen-outcome .pilot-btn, .hud-root.screen-outcome .bld-labels, .hud-root.screen-outcome .auto-menu,
+.hud-root.screen-outcome .hud-pop, .hud-root.screen-outcome .tuto { display: none !important; }
+.hud-root .hud-outcome { z-index: 50; }
+body.mobile .oc-card { width: min(520px, 92vw); max-height: calc(100vh - 16px); overflow: hidden auto; padding: 14px 16px; scrollbar-width: none; }
+body.mobile .oc-title { font-size: 30px; }
+body.mobile .oc-sub, body.mobile .oc-ex { font-size: 13.5px; margin-top: 6px; }
+body.mobile .oc-stats { margin: 10px 0 12px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
+body.mobile .oc-row { font-size: 13px; padding: 4px 6px; }

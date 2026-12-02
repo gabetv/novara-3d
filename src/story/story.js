@@ -9,6 +9,7 @@ import { getLang, addStrings, t } from '../core/i18n.js';
 addStrings({
   fr: {
     'story.err.none': "Aucun choix d'ÆON en attente",
+    'story.sunAlarm': 'ALERTE : trop près du soleil ! Éloignez-vous (5 s)',
     'story.err.choice': 'Choix invalide',
     'story.err.generic': 'Erreur ÆON',
     'story.ending.hidden': '???',
@@ -17,6 +18,7 @@ addStrings({
   },
   en: {
     'story.err.none': 'No ÆON choice is pending',
+    'story.sunAlarm': 'WARNING: too close to the sun! Pull away (5 s)',
     'story.err.choice': 'Invalid choice',
     'story.err.generic': 'ÆON error',
     'story.ending.hidden': '???',
@@ -39,7 +41,7 @@ const PACT_PLANET_R = 260, PACT_SHIP_R = 220, PACT_PERIOD = 1;
 const ORION_KILLS_MAX = 12;       // pertes infligées à Orion par le joueur qui rompent la trêve
 const SUN_R = 80;                 // « Icare » : pilote à moins de 80 du centre (units.js épingle les vaisseaux à ~71)
 const SUN_WARN = 130;
-const ICARE_HOLD = 2;             // s passées dans cette zone
+const ICARE_HOLD = 5;             // s passées dans cette zone (2 → 5 : le pilotage rapide y entrait par accident)
 const INTRO_END = 15;             // s avant le premier ordre (une fois l'intro lue)
 
 /* ---------- profil ---------- */
@@ -530,9 +532,11 @@ function checkIcare(w, st, dt) {
   if (st.ended) return;
   const s = w.pilotId != null ? w.shipsById.get(w.pilotId) : null;
   if (!s || s.dead) { st._sunT = 0; return; }
-  const r = Math.hypot(s.pos.x, s.pos.z);
+  const r = Math.hypot(s.pos.x, s.pos.y || 0, s.pos.z);   // en 3D : passer au-dessus du soleil n'est pas s'y jeter
   if (r < SUN_WARN && !st._sunWarned) { st._sunWarned = true; say(w, st, 'sun.warn'); }
+  if (r >= SUN_WARN) st._sunWarned = false;                  // nouvel avertissement à chaque approche
   if (r < SUN_R) {
+    if (!st._sunT) push(w, { type: 'notify', text: t('story.sunAlarm'), kind: 'bad', factionId: 0 });
     st._sunT += dt;
     if (st._sunT >= ICARE_HOLD) endEnding(w, st, 'icare', -1);
   } else st._sunT = 0;
