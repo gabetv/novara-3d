@@ -121,6 +121,8 @@
   border: 1px solid var(--hud-edge); border-radius: 4px; background: rgba(94, 242, 232, 0.04);
 }
 .top-btns button.ghost:hover { color: var(--cyan); box-shadow: 0 0 12px rgba(94, 242, 232, 0.35); }
+.top-btns .fs-btn[hidden] { display: none; }
+.top-btns .fs-btn.on { color: var(--cyan); }
 
 /* ---------- left: orbital slots ---------- */
 .hud-root .hud-left { top: 78px; left: 10px; width: 250px; bottom: auto; }

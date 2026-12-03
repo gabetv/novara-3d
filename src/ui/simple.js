@@ -14,6 +14,7 @@ import { BUILDINGS, SHIPS } from '../data.js';
 import { fogOn, chartedAt } from '../sim/fog.js';
 import { poiOn, poiName, canReach } from '../sim/expeditions.js';
 import { TRAITS, traitName, traitDesc } from '../sim/traits.js';
+import { rightHeld, keepRightScroll } from './hud.js';
 
 const KEY = 'novara.simple';
 const AUTO_KEY = 'novara.auto';
@@ -511,10 +512,11 @@ export function createSimple(hud, H) {
     const w = W(), R = res();
     const sig = `s|${p.id}|${p.owner}|${p.queue.length}|${p.queue[0] ? Math.ceil(p.queue[0].t) : ''}|${Math.floor(R.metal / 10)}|${Math.floor(R.crystal / 10)}|${Math.floor(R.deut / 10)}|${myShips().length}|${p.slots.map((s) => s.b + s.lvl).join()}|${Math.round((p.defense || {}).turretHp || 0)}|${document.documentElement.lang}`;
     if (hud.sig.right === sig) return;
+    if (rightHeld() && hud._rightPid === p.id && S.lastSheet === p.id) return;   // the finger is on the sheet: rebuild once it lets go
     hud.sig.right = sig;
     hud.closePop();
     hud.planetRefs = null;
-    hud.k.right.innerHTML = sheetHtml(p);
+    keepRightScroll(hud, p.id, () => { hud.k.right.innerHTML = sheetHtml(p); });
     if (S.lastSheet !== p.id) {
       S.lastSheet = p.id;
       if (p.owner === 0 && hud.controls && !(hud.tuto && hud.tuto.active)) {

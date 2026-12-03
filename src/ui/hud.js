@@ -35,6 +35,7 @@ const FR_STRINGS = {
   'hud.sound': 'Son : couper / rétablir',
   'hud.volume': 'Volume',
   'hud.helpBtn': 'Aide (F1)',
+  'hud.fullscreen': 'Plein écran',
   'hud.menuBtn': 'Menu principal',
   'hud.menu': 'Menu',
   'hud.objective': 'Objectif',
@@ -261,6 +262,7 @@ const EN_STRINGS = {
   'hud.sound': 'Sound: mute / unmute',
   'hud.volume': 'Volume',
   'hud.helpBtn': 'Help (F1)',
+  'hud.fullscreen': 'Fullscreen',
   'hud.menuBtn': 'Main menu',
   'hud.menu': 'Menu',
   'hud.objective': 'Objective',
@@ -492,6 +494,49 @@ addStrings({
   },
 });
 
+/** Fullscreen on demand (phones: the browser bars come back after an app switch or the keyboard; one tap restores it). */
+function toggleFullscreen() {
+  const d = document, el = d.documentElement;
+  if (d.fullscreenElement) { if (d.exitFullscreen) d.exitFullscreen().catch(() => {}); return; }
+  if (!el.requestFullscreen) return;
+  el.requestFullscreen({ navigationUI: 'hide' })
+    .then(() => (screen.orientation && screen.orientation.lock ? screen.orientation.lock('landscape') : null))
+    .catch(() => {});
+}
+if (typeof document !== 'undefined') {
+  const sync = () => {
+    for (const b of document.querySelectorAll('.fs-btn')) { b.hidden = !document.fullscreenEnabled; b.classList.toggle('on', !!document.fullscreenElement); }
+  };
+  document.addEventListener('fullscreenchange', sync);
+  setTimeout(sync, 0);
+}
+// bug fix 2026-12-03 (phone: « the planet menus are buggy, I can't scroll down »): the planet sheet is rebuilt whenever
+// its numbers change (about once a second), which threw the panel back to the top and killed the finger's scroll.
+// While a finger or the mouse is on the panel, or it is still scrolling, the rebuild waits; the scroll is kept across it.
+let rightHeldUntil = 0;
+if (typeof document !== 'undefined') {
+  const onRight = (e) => e.target instanceof Element && !!e.target.closest('.hud-right');
+  const now = () => performance.now();
+  document.addEventListener('touchstart', (e) => { if (onRight(e)) rightHeldUntil = Infinity; }, { capture: true, passive: true });
+  document.addEventListener('pointerdown', (e) => { if (onRight(e)) rightHeldUntil = Math.max(rightHeldUntil, now() + 400); }, true);
+  const release = () => { if (rightHeldUntil === Infinity) rightHeldUntil = now() + 700; };
+  document.addEventListener('touchend', release, true);
+  document.addEventListener('touchcancel', release, true);
+  document.addEventListener('scroll', (e) => { if (onRight(e)) rightHeldUntil = Math.max(rightHeldUntil, now() + 500); }, true);
+}
+export const rightHeld = () => performance.now() < rightHeldUntil;
+/** Rebuild the right-hand panel without losing its scroll position (same planet). */
+export function keepRightScroll(hud, pid, build) {
+  const box = hud.k.right, pick = () => box.querySelector(':scope > .hud-panel:not(.aeon-order)'), prev = pick();   // the ÆON order card may sit first
+  const same = hud._rightPid === pid;
+  const st0 = same ? box.scrollTop : 0, st1 = same && prev ? prev.scrollTop : 0;
+  build();
+  hud._rightPid = pid;
+  if (st0) box.scrollTop = st0;
+  const nx = pick();
+  if (st1 && nx) nx.scrollTop = st1;
+}
+
 const RES = ['metal', 'crystal', 'deut'];
 const BICON = { metal: 'metal', crystal: 'crystal', deut: 'deut', ship: 'ship', defense: 'turret', shield: 'dome' };
 const DIFF_IDS = ['facile', 'normal', 'difficile'];
@@ -534,6 +579,7 @@ const ICON = {
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.5M12 17.5v.2"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   chev: '<path d="M6 9.5 12 15.5 18 9.5"/>',
   flask: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3"/><path d="M7.5 15h9"/>',
   stasis: '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/><circle cx="12" cy="12" r="3.2"/>',
@@ -717,6 +763,7 @@ class Hud {
               <button class="ghost" data-act="mute" data-i18n-title="hud.sound">${icon('vol')}</button>
               <input type="range" min="0" max="100" step="1" data-k="sndRange" data-i18n-aria="hud.volume" data-i18n-title="hud.volume">
             </div>
+            <button class="ghost fs-btn" data-act="fullscreen" data-i18n-title="hud.fullscreen" hidden>${icon('full')}</button>
             <button class="ghost" data-act="help" data-i18n-title="hud.helpBtn">${icon('help')}</button>
             <button class="ghost" data-act="menu" data-i18n-title="hud.menuBtn">${icon('menu')}<span data-i18n="hud.menu"></span></button>
           </div>
@@ -1361,6 +1408,7 @@ class Hud {
       }
       case 'menu-main': this.api.menu(); break;
       case 'help': this.toggleHelp(); break;
+      case 'fullscreen': toggleFullscreen(); break;
       case 'help-close': this.k.help.hidden = true; break;
       case 'mute': this.toggleMute(); break;
       case 'pl-fold': this.pl.fold = !this.pl.fold; writePlPref(this.pl); this.sig.left = null; break;
@@ -2340,10 +2388,10 @@ class Hud {
       p.queue.map((q) => `${q.kind}:${q.b || q.ship || ''}:${q.toLvl || ''}:${q.slot ?? ''}`).join(','),
     ].join('|');
     if (sig !== this.sig.right || this.forceRight) {
-      if (!this.forceRight && this.k.right.matches(':hover')) return;
+      if (!this.forceRight && (this.k.right.matches(':hover') || rightHeld()) && this._rightPid === p.id) { if (this.planetRefs) this.updatePlanetDyn(p); return; }
       this.forceRight = false;
       this.sig.right = sig;
-      this.k.right.innerHTML = this.planetHtml(p, sy, avail);
+      keepRightScroll(this, p.id, () => { this.k.right.innerHTML = this.planetHtml(p, sy, avail); });
       this.refreshPlanetRefs();
     }
     if (this.planetRefs) this.updatePlanetDyn(p);
