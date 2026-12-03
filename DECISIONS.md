@@ -497,3 +497,28 @@ intéressant, une zone 3D où l'on construit vaisseaux et tourelles en vue proch
   - the fog-of-war veil is lighter and see-through (alpha 0.6, was 0.86), with one crisp cyan line on the charted border.
   - A hex grid inside the veil was tried and removed: it rendered as a loud checkerboard.
   - Not reviewed by a critic.
+
+## 2026-12-03 — Campaign: a scripted war in chapters (player: "script everything, rivals of our level, wow battles, a black hole to another zone, a low-orbit finale")
+- New mode "Campagne", the main menu button. Skirmish and the ÆON story stay. Code: `sim/campaign.js` (pure sim), `ui/campaignui.js` (chapter cards), `render/blackhole.js` (the Breach and the Veil).
+- Pacing:
+  - the campaign switches off the sandbox systems: random objectives, random choice events, raids, mothership, comets, storms, the Swarm, and the domination or annihilation victory;
+  - the AI empires are dormant (no thinking, no production) until their chapter wakes them;
+  - the rival's fleets are scripted waves sized from the player's own fleet power (`shipPower`) × a difficulty factor (0.85 / 1.1 / 1.3), so every fight is about even, then a bit harder;
+  - waves are capped at 7, 16 and 28 ships per tier; heavier hulls fill the rest of the target power.
+- Chapters, each opened by a title card and given one objective (no timer unless stated):
+  - I. Premiers mondes: capture 2 independent worlds (the pin points at the nearest).
+  - II. Le Syndicat: an Orion patrol (0.6 × fleet power) comes at the frontier world, with the first-contact hologram.
+  - III. Avant l'orage: war funds (+700 metal, +400 crystal); reach a fleet power goal in 150 s.
+  - IV. L'Assaut: the Orion armada (≥ the player's fleet × k, two pincer groups, capital ships) attacks the most exposed world. When 85 % of it is destroyed the survivors flee. A fallen world is noted, to be retaken.
+  - V. Contre-attaque: Orion wakes; take its home world, defended by a fleet; one reinforcement wave if the siege drags on.
+  - VI. La Brèche: a black hole tears open at the edge of zone 1. Gather an armada at it (power goal) and it jumps through to the far side; the Veil falls.
+  - VII. Au-delà du Voile: the Outer Reach; the Vael contact hologram; take the Vael outpost, guarded by a wave.
+  - VIII. Le Bastion d'Érèbe: the Vael capital (a big world, radius 62) guarded by an armada; after 25 s the Queen's flagship (a dreadnought and two destroyers) joins the battle. Taking Erebos wins the campaign.
+- The Outer Reach (zone 2):
+  - six worlds at orbit radii 1390-1690 around the same sun, so the lighting stays right; they orbit very slowly;
+  - Vael (Erebos, Vélura) and Nyx (Nyxara, Kethis) live there, with two independents; their old zone-1 homes become independent worlds;
+  - the Veil keeps zone-1 ships inside r 1210 and zone-2 ships outside r 1290 until the Breach opens;
+  - the fog grid now covers ±1900 (128 cells), the camera reaches r 1950, and the minimap widens once the Breach is open.
+- The Breach (render): a black core; a thin photon ring masked over the core; a tilted accretion disk with differential streaks and one side brighter (beaming); a lensed arch over the top; matter spiralling in; a smaller, cooler exit swirl. A violet shimmer ring marks the Veil until it falls. The fog is always cleared around both gates.
+- Finale camera: in chapter VIII the battle camera adds an "orbit" shot. The camera sits behind the fleets with the sun at its back, the capital fills the background, and the camera glides sideways. The battle takes the capital's name (with French elision, « d'Érèbe »). Owner rings are hidden in film shots.
+- Tests: `tests/campaign.test.mjs` plays every chapter headless, including the Veil, the transit, the flagship and the win.

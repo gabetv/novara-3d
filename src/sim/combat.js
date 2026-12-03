@@ -422,6 +422,7 @@ function updateOutcome(w) {
   if (factionPlanets[0] === 0) { w.outcome = { winner: -1, t: w.t }; return; }
   // pace pass: a match ends on domination (default 2/3 of the planets), not only on total annihilation
   const need = dominationNeed(w.planets.length);
+  if (w.campaign) return;   // campaign: the story decides the end (only losing every world ends it early)
   if (factionPlanets[0] >= need) { w.outcome = { winner: 0, t: w.t, domination: true }; return; }
   for (const f of w.factions) {
     if (f.id !== 0 && f.alive && factionPlanets[f.id] >= need) {

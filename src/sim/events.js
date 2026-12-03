@@ -447,7 +447,7 @@ function progressObjectives(w, e) {
 
 function updateObjectives(w, st) {
   for (const o of w.objectives) {
-    if (o.state !== 'active') continue;
+    if (o.state !== 'active' || o.kind === 'campaign') continue;   // the campaign runs its own objectives
     const k = KIND_BY_ID.get(o.kind);
     let res = k && k.check ? k.check(w, o) : null;
     if (!res && w.t >= o.expiresT) res = k && k.expire ? k.expire(w, o) : 'failed';
@@ -462,7 +462,7 @@ function updateObjectives(w, st) {
   const active = w.objectives.filter((o) => o.state === 'active');
   const mainActive = active.some((o) => !o.bonus);
   // the HUD sets w.onboarding while the "first steps" checklist runs: one guidance panel at a time (max 4 min)
-  if (!mainActive && w.t >= st.nextMainT && !(w.onboarding && w.t < 240)) {
+  if (!w.campaign && !mainActive && w.t >= st.nextMainT && !(w.onboarding && w.t < 240)) {
     const first = !st.firstDone;
     const kind = first ? KIND_BY_ID.get('capture') : pickKind(w, st, 'main', st.lastMain);
     const o = kind ? createObjective(w, st, kind, false, first) : null;
@@ -823,7 +823,7 @@ export function stepEvents(w, dt) {
       if (def) closeEvent(w, st, def, p.defaultChoice, true);
       else w.pendingEvent = null;
     }
-  } else if (w.t >= st.nextEventT) {
+  } else if (!w.campaign && w.t >= st.nextEventT) {   // campaign: no random choice events
     const def = pickEvent(w, st);
     if (def) openEvent(w, st, def);
     else st.nextEventT = w.t + 10;

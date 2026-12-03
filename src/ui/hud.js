@@ -60,7 +60,7 @@ const FR_STRINGS = {
   'hud.diffDesc.difficile': 'IA rapide, riche et offensive. Pour les tacticiens.',
   'hud.story': 'Mode histoire',
   'hud.cycle': 'Cycle {n}',
-  'hud.skirmish': 'Escarmouche',
+  'hud.skirmish': 'Escarmouche', 'hud.objpin.breach': 'La Brèche', 'hud.campaign': 'Campagne', 'hud.campaignSub': 'Une guerre scénarisée en chapitres',
   'hud.skirmishTitle': "Partie sans récit d'ÆON",
   'hud.endingsBtn': 'Fins découvertes',
   'hud.language': 'Langue',
@@ -286,7 +286,7 @@ const EN_STRINGS = {
   'hud.diffDesc.difficile': 'Fast, wealthy and aggressive AI. For tacticians.',
   'hud.story': 'Story mode',
   'hud.cycle': 'Cycle {n}',
-  'hud.skirmish': 'Skirmish',
+  'hud.skirmish': 'Skirmish', 'hud.objpin.breach': 'The Breach', 'hud.campaign': 'Campaign', 'hud.campaignSub': 'A scripted war in chapters',
   'hud.skirmishTitle': "Game without ÆON's story",
   'hud.endingsBtn': 'Endings found',
   'hud.language': 'Language',
@@ -568,7 +568,7 @@ const rate = (v) => {
 const num = (n) => fmt.num(n);
 const afford = (res, cost) => RES.every((k) => (res[k] || 0) >= ((cost && cost[k]) || 0));
 const bIcon = (b) => BICON[(BUILDINGS[b] || {}).icon] || 'turret';
-const mapScale = () => (MAP_SIZE / 2) / (MAP.orbitMax * 1.1);
+const mapScale = (w) => (MAP_SIZE / 2) / ((w && w.campaign && w.campaign.flags.breachOpen ? 1800 : MAP.orbitMax) * 1.1);   // campaign: the Outer Reach joins the map
 const ownerColor = (w, o) => (o === SWARM.id ? SWARM.color : o >= 0 && w.factions[o] ? w.factions[o].color : NEUTRAL.color);
 const ownerName = (w, o) => (o === SWARM.id ? SWARM.name : o >= 0 && w.factions[o] ? w.factions[o].name : NEUTRAL.name);
 const d2 = (a, b) => { const dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z; return dx * dx + dy * dy + dz * dz; };
@@ -800,8 +800,9 @@ class Hud {
             <button data-diff="difficile" data-i18n="hud.diff.difficile"></button>
           </div>
           <div class="diff-desc" data-k="diffDesc"></div>
-          <button class="btn-primary big" data-act="story" data-k="storyBtn"></button>
+          <button class="btn-primary big" data-act="campaign"><span data-i18n="hud.campaign"></span><small class="menu-camp-sub" data-i18n="hud.campaignSub"></small></button>
           <div class="menu-row">
+            <button class="btn-ghost" data-act="story" data-k="storyBtn"></button>
             <button class="btn-ghost" data-act="skirmish" data-i18n="hud.skirmish" data-i18n-title="hud.skirmishTitle"></button>
             <button class="btn-ghost" data-act="endings" data-k="endBtn"></button>
           </div>
@@ -1184,12 +1185,12 @@ class Hud {
     if (this.k.power) this.k.power.hidden = s !== 'play';
   }
 
-  start(difficulty, story = false) {
+  start(difficulty, story = false, campaign = false) {
     this.difficulty = difficulty;
     this.k.outcome.hidden = true;
     this.k.endings.hidden = true;
     this.unlockAudio();
-    this.api.start(story ? { difficulty, story: true } : { difficulty });
+    this.api.start(campaign ? { difficulty, campaign: true } : story ? { difficulty, story: true } : { difficulty });
     this.setScreen('play');
     if (this.tuto && !(this.world && this.world.phase === 'colony')) this.tuto.queue();   // colony phase: the space tutorial waits for lift-off
     this.root.classList.add('play-intro');
@@ -1346,6 +1347,7 @@ class Hud {
       case 'start': // legacy id: plain skirmish
       case 'skirmish': this.start(this.difficulty, false); break;
       case 'story': this.start(this.difficulty, true); break;
+      case 'campaign': this.start(this.difficulty, false, true); break;
       case 'next-cycle': this.start(w ? w.difficulty : this.difficulty, true); break;
       case 'replay': this.start(w ? w.difficulty : this.difficulty, !!(w && w.story)); break;
       case 'endings': this.openEndings(); break;
@@ -1425,7 +1427,7 @@ class Hud {
     const rc = this.k.map.getBoundingClientRect();
     const x = ((e.clientX - rc.left) * MAP_SIZE) / rc.width;
     const y = ((e.clientY - rc.top) * MAP_SIZE) / rc.height;
-    const S = mapScale(), C = MAP_SIZE / 2;
+    const S = mapScale(this.world), C = MAP_SIZE / 2;
     const st = this.camState();
     const dist = st && st.dist ? st.dist : 300;
     this.controls.focus({ x: (x - C) / S, y: 0, z: (y - C) / S }, dist, false);
@@ -1786,7 +1788,7 @@ class Hud {
     const goal = Number(act.goal) || 0, prog = Number(act.progress) || 0;
     setText(k.objN, goal ? `${Math.floor(prog)} / ${Math.floor(goal)}` : '');
     setW(k.objBar, goal ? prog / goal : 0);
-    setText(k.objT, fmt.time(Math.max(0, (Number(act.expiresT) || 0) - w.t)));
+    setText(k.objT, act.noTimer ? '' : fmt.time(Math.max(0, (Number(act.expiresT) || 0) - w.t)));
   }
 
   /* ---------- kill feed (top-right) ---------- */
@@ -2542,6 +2544,7 @@ class Hud {
     const w = this.world, os = w.objectives || [];
     const o = os.find((x) => x.state === 'active' && !x.bonus) || os.find((x) => x.state === 'active');
     if (!o) return null;
+    if (o.pin) return { x: o.pin.x, y: 30, z: o.pin.z, label: t('hud.objpin.breach'), dist: 420 };   // campaign: the Breach
     if (o.planetId != null && w.planets[o.planetId]) { const p = w.planets[o.planetId]; return { x: p.pos.x, y: p.pos.y + p.radius * 1.3, z: p.pos.z, label: p.name, dist: p.radius * 6 }; }
     const home = w.planets.find((p) => p.owner === 0 && p.home) || w.planets.find((p) => p.owner === 0);
     if (o.kind === 'destroy' || o.kind === 'hunt') {
@@ -2641,7 +2644,7 @@ class Hud {
     const w = this.world, dpr = window.devicePixelRatio || 1;
     if (cv.width !== MAP_SIZE * dpr) { cv.width = MAP_SIZE * dpr; cv.height = MAP_SIZE * dpr; }
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const S = mapScale(), C = MAP_SIZE / 2;
+    const S = mapScale(this.world), C = MAP_SIZE / 2;
     c.fillStyle = 'rgba(4, 9, 22, 0.95)';
     c.fillRect(0, 0, MAP_SIZE, MAP_SIZE);
 

@@ -75,7 +75,7 @@ export const CONTROLS_HELP = HELP_IDS.map((id) => ({
 const DEG = Math.PI / 180;
 const PITCH_MIN = 22 * DEG, PITCH_MAX = 80 * DEG, PITCH_DEF = 52 * DEG;
 const DIST_MIN = 45, DIST_MAX = 2000, DIST_DEF = 300;
-const RADIUS_MAX = 1250;
+const RADIUS_MAX = 1950;   // campaign: the Outer Reach beyond the Breach
 const SMOOTH = 0.14;          // critically-damped spring smoothing time (s): ~0.6 s to settle
 const FLY_DEF = 1.2;          // default flyTo duration (s)
 const IDLE_S = 6;             // seconds without input before the idle breathing starts

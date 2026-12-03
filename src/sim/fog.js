@@ -27,7 +27,7 @@ addStrings({
   },
 });
 
-export const FOG_N = 96, FOG_EXT = 1400;
+export const FOG_N = 128, FOG_EXT = 1900;   // campaign: the Outer Reach (r 1350-1750) is inside the grid; cell size unchanged (~30)
 const CELL = (2 * FOG_EXT) / FOG_N;
 const TICK = 0.2;
 export const VISION = { home: 380, planet: 270, ship: 165, fast: 215 };

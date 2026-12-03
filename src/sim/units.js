@@ -3,6 +3,7 @@ import { FEATURES, MAP, COMBAT } from '../config.js';
 import { SHIPS } from '../data.js';
 import { newId, addShip, addEvent } from './world.js';
 import { techMult } from './tech.js';
+import { veilConstrain } from './campaign.js';
 
 const TAU = Math.PI * 2;
 const GOLDEN = 2.399963229728653;    // golden angle (rad)
@@ -423,6 +424,7 @@ function constrain(w, ships) {
       const vn = vel.x * nx + vel.y * ny + vel.z * nz;
       if (vn < 0) { vel.x -= nx * vn; vel.y -= ny * vn; vel.z -= nz * vn; }
     }
+    if (w.campaign) veilConstrain(w, s);   // campaign: the Veil between the two zones
     const r = Math.hypot(pos.x, pos.z);
     if (r < SUN_MIN) {
       let rx, rz;

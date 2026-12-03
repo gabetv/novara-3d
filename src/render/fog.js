@@ -116,11 +116,13 @@ export function createFogViews(ctx, world) {
     }
     const H = veilMat.uniforms.uHoles.value;
     let hi = 0;
+    const CB = w.campaign;   // campaign: the Breach and its exit are always in clear space
+    if (CB && CB.flags.breach) { H[hi++].set(CB.bh.x, CB.bh.z, 300, 0); if (CB.flags.breachOpen) H[hi++].set(CB.exit.x, CB.exit.z, 260, 0); }
     for (const p of w.planets) if (p.known && hi < H.length) H[hi++].set(p.pos.x, p.pos.z, p.radius * 3.2 + 50, 0);
     for (; hi < H.length; hi++) H[hi].set(0, 0, 0, 0);
     for (const p of w.planets) {
       let s = signals.get(p.id);
-      if (p.known) { if (s) s.visible = false; continue; }
+      if (p.known || (p.far && !(w.campaign && w.campaign.flags.breachOpen))) { if (s) s.visible = false; continue; }   // beyond the Veil: no beacons before the Breach
       if (!s) {
         s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sigTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffffff }));
         s.renderOrder = 3;

@@ -96,3 +96,24 @@ export async function sheet(names, out, cols = 3, w = 600) {
   });
   return (await fetch(`/__shot/${out}.jpg`, { method: 'POST', body: c.toDataURL('image/jpeg', 0.82) })).status;
 }
+
+/** campaign rig: start a seeded campaign (no colony) and fast-forward to chapter `ch` (waves removed, targets handed over) */
+export async function campaignTo(ch, seed = 42) {
+  const errs = []; window.addEventListener('error', (e) => errs.push(e.message)); window._errs = errs;
+  const adv = (s) => { for (let i = 0; i < s * 30; i++) NV3.advance(1 / 30); };
+  NV3.api.start({ seed, campaign: true, colony: false });
+  adv(9);
+  const w = NV3.world, C = w.campaign, U = await import('/src/sim/units.js');
+  const home = w.planets[w.factions[0].homeId];
+  for (let i = 0; i < 8; i++) U.spawnShip(w, i < 4 ? 'fighter' : 'cruiser', 0, { x: home.pos.x + 30 + i * 6, y: 0, z: home.pos.z });
+  const kill = () => { if (C.wave) for (const id of C.wave.ids) { const s = w.shipsById.get(id); if (s) { s.dead = true; s.hull = 0; } } };
+  for (let i = 0; i < 600 && C.ch < ch; i++) {
+    if (C.ch === 0) { const ind = w.planets.filter((p) => p.owner === -1 && !p.far); if (ind[0]) ind[0].owner = 0; }
+    if (C.ch === 1 || C.ch === 3) kill();
+    if (C.ch === 4) w.planets[w.factions[1].homeId].owner = 0;
+    if (C.ch === 5) { const B = C.bh; for (let k = 0; k < 10; k++) U.spawnShip(w, k < 5 ? 'cruiser' : 'destroyer', 0, { x: B.x + (k % 4) * 8, y: 0, z: B.z + Math.floor(k / 4) * 8 }); }
+    if (C.ch === 6) w.planets[C.flags.vaelCol].owner = 0;
+    adv(1);
+  }
+  return { w, C, errs };
+}

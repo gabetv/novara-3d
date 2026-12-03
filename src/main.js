@@ -13,6 +13,8 @@ import { createDockView } from './render/dock.js';
 import { initColony, launchColony, autoColony } from './sim/surface.js';
 import { createCinema } from './ui/cinema.js';
 import { createBattleCam } from './ui/battlecam.js';
+import { createCampaignUI } from './ui/campaignui.js';
+import { createBlackHole } from './render/blackhole.js';
 import { SHIPS } from './data.js';
 import { createControls } from './ui/controls.js';
 import { createHud } from './ui/hud.js';
@@ -20,6 +22,7 @@ import { bus } from './core/util.js';
 import { createAudio } from './audio.js';
 import { createPilot } from './ui/pilot.js';
 import { initStory } from './story/story.js';
+import { initCampaign } from './sim/campaign.js';
 import { createPerf, runBenchmark } from './perf.js';
 
 // mobile pass: phones / tablets (touch-first, or ?mobile=1 to force) get the compact HUD and a lighter renderer
@@ -81,7 +84,7 @@ window.addEventListener('nv:slowmo', (e) => bus.emit('fx:slowmo', e.detail || {}
 bus.on('fx:slowmo', ({ scale = 0.35, duration = 0.6 } = {}) => { timeScale = scale; slowmoLeft = duration; });
 
 function buildViews() {
-  if (views) { views.planets.dispose(); views.ships.dispose(); views.fx.dispose(); if (views.explore) views.explore.dispose(); if (views.fog) views.fog.dispose(); if (views.swarm) views.swarm.dispose(); }
+  if (views) { if (views.bh) views.bh.dispose(); views.planets.dispose(); views.ships.dispose(); views.fx.dispose(); if (views.explore) views.explore.dispose(); if (views.fog) views.fog.dispose(); if (views.swarm) views.swarm.dispose(); }
   if (controls) controls.dispose();
   views = {
     planets: createPlanetViews(ctx, world),
@@ -90,6 +93,7 @@ function buildViews() {
     explore: createExploreViews(ctx, world),
     fog: createFogViews(ctx, world),
     swarm: createSwarmViews(ctx, world),
+    bh: createBlackHole(ctx, world),   // campaign: the Breach and the Veil
   };
   if (bcam) bcam.reset();
   controls = createControls(ctx, world, views);
@@ -100,8 +104,9 @@ function buildViews() {
 
 const api = {
   /** start a real match */
-  start({ difficulty = 'normal', seed, story = false, colony } = {}) {
+  start({ difficulty = 'normal', seed, story = false, colony, campaign = false } = {}) {
     world = createWorld({ difficulty, seed });
+    if (campaign) { try { initCampaign(world); } catch (e) { console.error('[campaign]', e); } }
     if (ctx.setSystem) ctx.setSystem(world.seed);   // phase 1: the system's sky and colour grade
     if (story) { try { initStory(world); } catch (e) { console.error('[story]', e); } }
     acc = 0; mode = 'play';
@@ -219,6 +224,7 @@ const cinema = createCinema({ hudRoot, getWorld: () => world, getControls: () =>
 hud.setScenes(cinema);
 const bcam = FEATURES.battleCam ? createBattleCam({ hudRoot, ctx, getWorld: () => world, getControls: () => controls }) : null;
 if (bcam) hud.setBattleCam(bcam);
+const campUI = createCampaignUI({ hudRoot });
 window.NV3 = { api, ctx, get world() { return world; }, get controls() { return controls; }, get views() { return views; }, step, FEATURES, cinema, get bcam() { return bcam; } };
 
 /* ---------- loop ---------- */
@@ -259,10 +265,14 @@ function advance(dt, skipRender) {
       views.explore.update(world, dt);
       views.fog.update(world, dt);
       views.swarm.update(world, dt);
+      views.bh.update(world, dt);
     }
     // phase 5: moments that deserve a cinematic
     if (mode === 'play' && !surfaceOn && !dockOn) for (const ev of world.events) {
-      if (ev.type === 'contact') cinema.contact(ev.fid);
+      if (ev.type === 'campaign' && ev.phase === 'breach' && ev.pos && controls.flyTo) controls.flyTo(ev.pos, 520, Math.atan2(ev.pos.z, ev.pos.x) + 2.2, 0.42, 3.2);   // the Breach tears open
+      else if (ev.type === 'campaign' && ev.phase === 'transit' && ev.to && controls.flyTo) controls.flyTo(ev.to, 300, Math.atan2(ev.to.z, ev.to.x) + 2.6, 0.5, 2.4);   // follow the armada out
+      else if (ev.type === 'campaign' && ev.phase === 'flagship' && ev.pos && controls.flyTo) controls.flyTo(ev.pos, 420, Math.atan2(ev.pos.z, ev.pos.x) + 2.0, 0.38, 2.6);
+      else if (ev.type === 'contact') cinema.contact(ev.fid);
       else if (ev.type === 'captured' && ev.owner === 0 && world.planets[ev.planetId]) cinema.capture(world.planets[ev.planetId]);
       else if (ev.type === 'happening' && ev.phase === 'start' && ev.kind === 'raid' && ev.pos && world.planets[ev.planetId] && world.planets[ev.planetId].owner === 0) cinema.raid(ev.pos, (world.factions[ev.owner] || {}).name || '', world.planets[ev.planetId].name);
       else if (ev.type === 'happening' && ev.phase === 'start' && ev.kind === 'mothership' && ev.pos) cinema.mothership(ev.pos);
@@ -277,6 +287,7 @@ function advance(dt, skipRender) {
       else if (ev.type === 'happening' && ev.kind === 'architects' && ev.pos) cinema.architects(ev.pos, world.planets[ev.planetId] ? world.planets[ev.planetId].name : '');
     }
     if (bcam && mode === 'play' && !surfaceOn && !dockOn) bcam.consume(world.events);
+    campUI.consume(world.events);
     if (views.ships.consume && !surfaceOn && !dockOn) views.ships.consume(world.events);   // wrecks
     views.fx.consume(world.events);
     hud.consume(world.events);
@@ -284,6 +295,7 @@ function advance(dt, skipRender) {
     world.events.length = 0;
     views.fx.update(dt);
     hud.update(dt);
+    campUI.update(dt);
     if (world.outcome && mode === 'play' && !world._outcomeShown) {
       world._outcomeShown = true;
       const home = world.planets[world.factions[0].homeId];

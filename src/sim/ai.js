@@ -429,7 +429,7 @@ function thinkFaction(w, f, ai) {
 export function stepAI(w, dt) {
   try {
     for (const f of w.factions) {
-      if (f.player || !f.alive) continue;
+      if (f.player || !f.alive || f.dormant) continue;   // campaign: an empire sleeps until the story wakes it
       const ai = f.ai || (f.ai = {});
       if (!ai.init) initAI(w, f, ai);
       if (w.t < ai.next) continue;

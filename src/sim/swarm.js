@@ -129,7 +129,7 @@ function eat(w, p) {
 
 export function stepSwarm(w, dt) {
   const S = w.swarm;
-  if (!S || w.outcome || !swarmOn()) return;
+  if (!S || w.outcome || !swarmOn() || (w.campaign && !w.campaign.swarm)) return;   // campaign: the Swarm waits for its chapter
   if (S.state === 'dormant') { if (w.t >= S.at) wake(w); return; }
   // read the new kills (events live until main.js clears them at the end of the frame: each one is read once)
   for (let i = 0; i < w.events.length; i++) {

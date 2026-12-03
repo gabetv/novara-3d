@@ -19,6 +19,7 @@ import { initPoi, stepExpeditions } from './expeditions.js';
 import { initDiplomacy, stepDiplomacy } from './diplomacy.js';
 import { initArchitects, stepArchitects } from './architects.js';
 import { stepStory } from '../story/story.js';
+import { stepCampaign } from './campaign.js';
 
 /* ---------- helpers (used by every sim module) ---------- */
 export const newId = (w) => w.nextId++;
@@ -213,6 +214,7 @@ export function step(w, dt) {
   stepEvents(w, dt);      // objectives, choice events, veterancy
   stepDiplomacy(w, dt);   // phase 4: attitudes, offers, allied help
   if (w.story) stepStory(w, dt);   // ÆON narrator, cycles, branching, endings (ENGAGE.md §8)
+  if (w.campaign) stepCampaign(w, dt);   // scripted chapters, rival waves (sim/campaign.js)
   removeDeadShips(w);
 }
 

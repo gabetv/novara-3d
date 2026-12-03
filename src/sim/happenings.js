@@ -126,7 +126,7 @@ function startStorm(w) {
 
 export function stepHappenings(w, dt) {
   const H = w.hap;
-  if (!H || w.outcome || FEATURES.happenings === false) return;
+  if (!H || w.outcome || FEATURES.happenings === false || w.campaign) return;   // campaign: scripted encounters only
   // ---- running happenings
   if (H.comet) {
     const c = H.comet;

@@ -15,7 +15,7 @@ addStrings({
   fr: {
     'bc.watch': 'Vue cinéma', 'bc.watchTitle': 'Caméra de combat (C)', 'bc.exit': 'Reprendre la main',
     'bc.hint': 'Touchez la vue pour reprendre la main',
-    'bc.at': 'Bataille de {p}', 'bc.deep': 'Bataille en espace profond',
+    'bc.at': 'Bataille de {p}', 'bc.atV': 'Bataille d’{p}', 'bc.deep': 'Bataille en espace profond',
     'bc.sub': '{a} vaisseaux contre {b}',
     'bc.win': 'Victoire', 'bc.lose': 'Défaite', 'bc.over': 'Fin du combat',
     'bc.toll': '{k} ennemis détruits · {l} pertes',
@@ -24,7 +24,7 @@ addStrings({
   en: {
     'bc.watch': 'Cinema view', 'bc.watchTitle': 'Battle camera (C)', 'bc.exit': 'Take back control',
     'bc.hint': 'Touch the view to take back control',
-    'bc.at': 'Battle of {p}', 'bc.deep': 'Deep-space battle',
+    'bc.at': 'Battle of {p}', 'bc.atV': 'Battle of {p}', 'bc.deep': 'Deep-space battle',
     'bc.sub': '{a} ships against {b}',
     'bc.win': 'Victory', 'bc.lose': 'Defeat', 'bc.over': 'The fighting stops',
     'bc.toll': '{k} enemies destroyed · {l} lost',
@@ -38,7 +38,7 @@ const QUIET_END = 2.6;       // s without any duel before the aftermath shot
 const IDLE_BEFORE_AUTO = 3;  // s without player input before the camera may take over on its own
 const MIN_FIGHTERS = 4;      // ships needed for an automatic start
 const KILLCAM_GAP = 4.5;     // s between two kill cams
-const DUR = { establish: 4.4, chase: 4.4, two: 3.8, flyby: 3.3, tele: 4.0, low: 3.8, kill: 2.5, after: 4.6 };
+const DUR = { orbit: 5.5, establish: 4.4, chase: 4.4, two: 3.8, flyby: 3.3, tele: 4.0, low: 3.8, kill: 2.5, after: 4.6 };
 const WEIGHT = { chase: 3, two: 3.2, flyby: 2, tele: 1.4, low: 1.6, establish: 0.9 };
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -135,7 +135,11 @@ export function createBattleCam({ hudRoot, ctx, getWorld, getControls }) {
   function battleName(w, c) {
     let best = null, bd = 520;
     for (const p of w.planets) { const d = Math.hypot(p.pos.x - c.x, p.pos.z - c.z) - p.radius; if (d < bd) { bd = d; best = p; } }
-    return best ? t('bc.at', { p: best.name }) : t('bc.deep');
+    // campaign finale: the battle is named after the capital it is fought for
+    const C = w.campaign;
+    if (C && C.flags.final != null) { const fp = w.planets[C.flags.final]; if (fp && Math.hypot(fp.pos.x - c.x, fp.pos.z - c.z) < fp.radius * 9) best = fp; }
+    if (!best) return t('bc.deep');
+    return /^[aeiouyàâäéèêëîïôöûüœh]/i.test(best.name) ? t('bc.atV', { p: best.name }) : t('bc.at', { p: best.name });   // « d’Érèbe », « de Kethis »
   }
 
   function updateBattle(w, dt) {
@@ -207,6 +211,11 @@ export function createBattleCam({ hudRoot, ctx, getWorld, getControls }) {
       s.anchor.copy(_a).addScaledVector(_f, sp * s.dur * 0.55).addScaledVector(_s, s.side * (S * 2.2 + 7)).addScaledVector(UP, S * 0.5 + 1.5);
     } else if (type === 'tele') {
       s.yaw0 = sideYaw(battle.R * 4 + 260, 0.06);
+    } else if (type === 'orbit') {
+      const p = finalPlanet();
+      if (!p) return cut('establish');
+      s.planetId = p.id;
+      s.yaw0 = Math.atan2(battle.c.z - p.pos.z, battle.c.x - p.pos.x) + s.side * 0.35;   // above the planet, facing the fight
     } else if (type === 'establish' || type === 'after') {
       // side-lit: the sun (at the origin) a little behind and to the side of the camera
       s.yaw0 = sideYaw((battle.R * 2.3 + 80) * 1.2, 0.3);
@@ -225,11 +234,20 @@ export function createBattleCam({ hudRoot, ctx, getWorld, getControls }) {
     }
     return s;
   }
+  /** campaign finale: the fight around the capital is filmed in low orbit, the planet's curve under the fleets */
+  function finalPlanet() {
+    const w = W(), C = w && w.campaign;
+    if (!C || C.flags.final == null || !battle) return null;
+    const p = w.planets[C.flags.final];
+    return p && Math.hypot(p.pos.x - battle.c.x, p.pos.z - battle.c.z) < p.radius * 9 ? p : null;
+  }
   function nextShot() {
-    const pool = Object.keys(WEIGHT).filter((k) => k !== lastType);
-    let sum = 0; for (const k of pool) sum += WEIGHT[k];
+    const WT = { ...WEIGHT };
+    if (finalPlanet()) WT.orbit = 4.5;
+    const pool = Object.keys(WT).filter((k) => k !== lastType);
+    let sum = 0; for (const k of pool) sum += WT[k];
     let r = Math.random() * sum, pick = pool[0];
-    for (const k of pool) { r -= WEIGHT[k]; if (r <= 0) { pick = k; break; } }
+    for (const k of pool) { r -= WT[k]; if (r <= 0) { pick = k; break; } }
     cut(pick);
   }
 
@@ -295,6 +313,22 @@ export function createBattleCam({ hudRoot, ctx, getWorld, getControls }) {
         gEye.set(c.x + Math.cos(yaw) * d, c.y + d * 0.06, c.z + Math.sin(yaw) * d);
         gLook.copy(c);
         gFov = 13 + 2 * (1 - ease(k)); eyeK = 3; lookK = 2.2;
+        break;
+      }
+      case 'orbit': {
+        const w = W(), p = w.planets[sh.planetId];
+        if (!p) break;
+        // the fight in front of the planet: the camera behind the fleets (sun at its back), the capital's curve filling
+        // the background, a slow sideways glide
+        const Rp = p.radius;
+        _d.set(c.x - p.pos.x, 0, c.z - p.pos.z);
+        if (_d.lengthSq() < 1) _d.set(1, 0, 0);
+        _d.normalize(); sideOf(_d, _s);
+        const glide = sh.side * (Rp * 0.9 - sh.t * Rp * 0.3);
+        gEye.copy(c).addScaledVector(_d, Rp * 1.25).addScaledVector(_s, glide).addScaledVector(UP, Rp * 0.32);
+        gLook.set(p.pos.x * 0.5 + c.x * 0.5, (p.pos.y || 0) + Rp * 0.42, p.pos.z * 0.5 + c.z * 0.5);
+        gFov = 42; eyeK = 2.5; lookK = 2.5;
+        gRoll = sh.side * 0.05;
         break;
       }
       case 'kill': {
@@ -402,7 +436,7 @@ export function createBattleCam({ hudRoot, ctx, getWorld, getControls }) {
     exitBtn.textContent = '✕ ' + t('bc.exit');
     tag.textContent = '● ' + t('bc.hint');
     c.setCameraOverride(override);
-    cut('establish');
+    cut(finalPlanet() ? 'orbit' : 'establish');
     // title card: the battle's name, then who fights whom
     tT.textContent = battle.name;
     tS.textContent = t('bc.sub', { a: battle.nA || 0, b: battle.nB || 0 });

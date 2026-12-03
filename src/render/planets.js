@@ -1178,7 +1178,7 @@ uniform float uNear;`)
       v.lastOwner = owner;
       if (owner >= 0) v.ownerMat.color.copy(tint(w, owner, 1.05));
     }
-    v.ownerRing.visible = owner >= 0 && !(w.selection && w.selection.planetId === p.id);
+    v.ownerRing.visible = owner >= 0 && !(w.selection && w.selection.planetId === p.id) && !document.body.classList.contains('bcam-on');   // no owner ring in film shots
     v.ownerRing.rotation.y += dt * 0.35;
     v.ownerMat.opacity = 0.3 * ringK;   // readability pass: no pulsing, quieter; graphics pass: fainter up close
 
