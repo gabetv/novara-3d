@@ -571,7 +571,7 @@ intéressant, une zone 3D où l'on construit vaisseaux et tourelles en vue proch
 - Battle readability: the player's shots are a clear blue (the teal bloomed into green and read like the green repair links); asteroids are darker (belt × 0.54, solid rocks 0x47423d).
 - Campaign pacing re-checked with `tools/campaign-sim.mjs` (four runs): all win, with the same strength ratios as before.
 - Not done from the audit:
-  - the battle camera is still a takeover, not a proposal;
+  - (decided 2026-12-03: the battle camera stays automatic; the player chose it over a pulsing 🎬 proposal);
   - hull tint per side, and a side chevron of constant screen size when zoomed out;
   - one strength gauge per fight cluster;
   - screen-space overlap of a cruiser drawn over small ships (vertical layering by size);
