@@ -368,3 +368,4 @@ intéressant, une zone 3D où l'on construit vaisseaux et tourelles en vue proch
 - City materials: iridescent physical nacre, blue pearl, bronze, reflective glass.
 - Once the control room is awake, skiffs circle the spire and boats cross the lagoon.
 - The default camera is a little farther back, because the island is wider than the old hex plate.
+- After critic round 2: the city view has thinner haze (fog 260-820). The nacre now comes in three pastel tints, tower caps are bronze and the glass is a deep mirror. The lots are drawn as 0.2-unit ribbons, readable on a phone, and the pads are kept clear of vegetation. The volcano gives off dark, translucent ash. The city camera is closer. Fixed: a crash when the launch closed the ground view mid-frame.

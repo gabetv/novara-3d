@@ -2,7 +2,7 @@
 Avancement : 94 % (v2 jouable : effet whaou + implication + mode histoire + FR/EN + vaisseaux refaits + éclairage + bâtiments refaits)
 
 ## Fait
-- SOL DES PLANÈTES (2026-12-03) : relief continu (plages, montagnes, lagons), mer en shader (profondeur, écume, reflets), végétation instanciée par type de monde, cité des Architectes sur un récif avec un pont, matériaux nacre/verre/bronze physiques, ombres sur la cité, navettes et bateaux. Critique 1 : non ; corrections faites ; critique 2 en cours.
+- SOL DES PLANÈTES (2026-12-03) : relief continu (plages, montagnes, lagons), mer en shader (profondeur, écume, reflets), végétation instanciée par type de monde, cité des Architectes sur un récif avec un pont, matériaux nacre/verre/bronze physiques, ombres sur la cité, navettes et bateaux. Critiques 1 et 2 : non (cité plastique, voile, cases illisibles au téléphone) ; corrections faites après le 2e, non revues par un 3e critique.
 - PLAN 6 PHASES (2026-12-03) : ciels par système et atmosphères, planètes à visiter, expéditions, diplomatie et alliances, cinématiques hologrammes, cité des Architectes. Voir DECISIONS.md. En attente de l'avis du joueur.
 - COLONIE AU SOL (2026-12-02) : la partie commence sur la surface 3D de Novara Prime (île hexagonale, 8 bâtiments modélisés), décollage en fusée vers l'espace, visite de la surface de toute planète possédée. Voir DECISIONS.md. Pas vérifié sur téléphone réel.
 - LA NUÉE (2026-12-02) : ennemi commun auto-réplicant (nid, essaimeurs, tisseurs), réplication des épaves, assimilation des bâtiments. Voir DECISIONS.md. Pas vérifié sur téléphone réel.

@@ -82,7 +82,7 @@ export function createSurfaceView(renderer) {
       if (o.isInstancedMesh) o.dispose();             // instance buffers of the vegetation
       if (o.geometry) o.geometry.dispose();
       const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
-      for (const m of ms) if (!keep.has(m) && m !== smokeM) m.dispose();
+      for (const m of ms) if (!keep.has(m) && m !== smokeM && m !== ashM) m.dispose();
     });
     if (built && built.T) built.T.depthTex.dispose();
     root = null; built = null;
@@ -404,7 +404,7 @@ export function createSurfaceView(renderer) {
     for (let k = 0; k < built.foam.length; k++) built.foam[k].scale.setScalar(1 + 0.035 * Math.sin(time * 1.2 + k));
     const LM = built.landmark;
     if (LM && LM.kind === 'smoke') {
-      if (Math.random() < dt * 6) { const s = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 0), smokeM); s.position.copy(LM.at); s.userData.v = new THREE.Vector3((Math.random() - 0.5) * 1.2, 2.2, (Math.random() - 0.5) * 1.2); root.add(s); LM.smoke.push(s); }
+      if (Math.random() < dt * 6) { const s = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7, 1), ashM); s.position.copy(LM.at); s.userData.v = new THREE.Vector3((Math.random() - 0.5) * 1.2, 2.2, (Math.random() - 0.5) * 1.2); root.add(s); LM.smoke.push(s); }
       for (let i = LM.smoke.length - 1; i >= 0; i--) { const s = LM.smoke[i]; s.position.addScaledVector(s.userData.v, dt); s.scale.multiplyScalar(1 + dt * 0.35); if (s.position.y > LM.at.y + 16) { root.remove(s); s.geometry.dispose(); LM.smoke.splice(i, 1); } }
     } else if (LM && LM.kind === 'float') LM.g.position.y = LM.y0 + 0.6 * Math.sin(time * 0.8);
     else if (LM && LM.kind === 'tree') LM.firefly.position.set(1.5 * Math.cos(time * 0.7), 5 + Math.sin(time * 1.3), 1.5 * Math.sin(time * 0.7));
@@ -418,8 +418,11 @@ export function createSurfaceView(renderer) {
     // launch cinematic
     if (launch) stepLaunch(dt);
     if (landing) stepLanding(dt);
+    if (!built) return;   // the launch can close the ground view from its own callback
     // camera
     {
+      const fn = cityView ? 260 : 130, ff = cityView ? 820 : 420;
+      if (scene.fog.near !== fn) { scene.fog.near = fn; scene.fog.far = ff; built.sea.material.uniforms.uFogNear.value = fn; built.sea.material.uniforms.uFogFar.value = ff; }
       const S2 = built.sun, wide = cityView ? 62 : 34, sc = S2.shadow.camera;
       S2.target.position.set(cam.tx, 0, cam.tz); S2.position.set(cam.tx + 48 * (cityView ? 1.8 : 1), 34 * (cityView ? 1.8 : 1), cam.tz + 18 * (cityView ? 1.8 : 1));
       if (sc.right !== wide) { sc.left = sc.bottom = -wide; sc.right = sc.top = wide; sc.far = cityView ? 300 : 160; sc.updateProjectionMatrix(); }
@@ -428,7 +431,7 @@ export function createSurfaceView(renderer) {
     const cp = Math.cos(cam.pitch);
     camera.position.set(cam.tx + Math.sin(cam.yaw) * cp * cam.dist, Math.sin(cam.pitch) * cam.dist, cam.tz + Math.cos(cam.yaw) * cp * cam.dist);
     if (landing && landing.look) camera.lookAt(landing.look);
-    else if (launch && launch.look) camera.lookAt(launch.look); else camera.lookAt(cam.tx, cityView ? 30 : -2.5, cam.tz);   // the city's spire fits in the frame   // aim a little below the deck: the island sits mid-frame
+    else if (launch && launch.look) camera.lookAt(launch.look); else camera.lookAt(cam.tx, cityView ? 25 : -2.5, cam.tz);   // the city's spire fits in the frame   // aim a little below the deck: the island sits mid-frame
     if (!launch && !landing) cam.yaw += dt * 0.012;   // a slow drift: the colony is alive
   }
 
@@ -512,6 +515,7 @@ export function createSurfaceView(renderer) {
     portB.md.flame.visible = true;
   }
   const smokeM = new THREE.MeshStandardMaterial({ color: 0xeeeeee, flatShading: true, transparent: true, opacity: 0.85, roughness: 1 });
+  const ashM = new THREE.MeshStandardMaterial({ color: 0x4a4240, flatShading: true, transparent: true, opacity: 0.5, roughness: 1, depthWrite: false });
   function stepLaunch(dt) {
     const L2 = launch; L2.t += dt;
     const rk = L2.B.md.rocket;
@@ -537,7 +541,7 @@ export function createSurfaceView(renderer) {
   /* -- camera input from the UI -- */
   function orbit(dx, dy) { cam.yaw -= dx * 0.006; cam.pitch = Math.max(0.28, Math.min(1.35, cam.pitch + dy * 0.004)); }
   function zoom(k) { cam.goalDist = Math.max(22, Math.min(110, cam.goalDist * k)); }
-  function focusTile(i) { if (!built || i == null) return; if (i < 0) { cam.tx = CITY_AT.x + 6; cam.tz = CITY_AT.z + 8; cam.goalDist = 96; cam.pitch = 0.5; cityView = true; return; } if (cityView) { cityView = false; cam.goalDist = window.innerWidth < 900 ? 54 : 57; cam.pitch = 0.63; }   // back from the city to the island
+  function focusTile(i) { if (!built || i == null) return; if (i < 0) { cam.tx = CITY_AT.x + 6; cam.tz = CITY_AT.z + 8; cam.goalDist = 88; cam.pitch = 0.5; cityView = true; return; } if (cityView) { cityView = false; cam.goalDist = window.innerWidth < 900 ? 54 : 57; cam.pitch = 0.63; }   // back from the city to the island
     const c = tileCentre(i); cam.tx += (c.x - cam.tx) * 0.5; cam.tz += (c.z - cam.tz) * 0.5; }
   // phase 2: arriving from orbit, the camera falls from high above the clouds down to the colony
   const DESCENT = 2.6;
@@ -547,7 +551,7 @@ export function createSurfaceView(renderer) {
   return {
     scene, camera,
     get planetId() { return built ? built.p.id : null; },
-    open(w, p, fromOrbit) { build(w, surfaceOf(w, p) && p); reset(fromOrbit); if (built && built.city) { cam.tx = -30; cam.tz = -42; cam.goalDist = 100; cam.pitch = 0.5; cityView = true; } },
+    open(w, p, fromOrbit) { build(w, surfaceOf(w, p) && p); reset(fromOrbit); if (built && built.city) { cam.tx = -32; cam.tz = -44; cam.goalDist = 90; cam.pitch = 0.5; cityView = true; } },
     get descending() { return descent > 0; },
     close() { clear(); launch = null; },
     update, pick, select, hint, orbit, zoom, focusTile, startLaunch, startLanding,

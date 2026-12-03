@@ -253,7 +253,7 @@ export function scatterDeco({ T, Sf, S, type, seed, coarse, crystalMat }) {
     if (t && !isPeak.has(t.i)) {   // keep the very centre of a pad readable
       const c = T.hexPos(t.q, t.r);
       const dc = Math.hypot(x - c.x, z - c.z) / S;
-      if (kind !== 'ore' && kind !== 'crystal' && (dc < 0.4 || (dc < 0.7 && R() < 0.6))) continue;
+      if (kind !== 'ore' && kind !== 'crystal' && (dc < 0.62 || (dc < 0.82 && R() < 0.5))) continue;   // the pad stays clear: lots read at phone size
     }
     if (kind === 'crystal') s = 0.7 + R() * 1.1;
     want(kind).push({ x, y: y - 0.05, z, s, ry: R() * 6.28, tilt: (R() - 0.5) * 0.16, tile: t && !(ring(t) > 3) ? t.i : -1, tint: 0.85 + R() * 0.3 });
@@ -372,7 +372,15 @@ export function buildLotLines({ T, Sf, S }) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  const lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, depthWrite: false }));
+  g.dispose();
+  // ribbons (about 0.2 units wide) read on a phone, where 1-pixel lines vanish
+  const parts = [];
+  for (const t of Sf.tiles) { if (t.kind === 'water' || t.kind === 'rock') continue; const c = T.hexPos(t.q, t.r); parts.push(drapeHex(T.H, c.x, c.z, S * 0.925, S * 0.975, 0.1, 6)); }
+  let n = 0; for (const p of parts) n += p.attributes.position.count;
+  const arr = new Float32Array(n * 3); let o = 0;
+  for (const p of parts) { arr.set(p.attributes.position.array, o); o += p.attributes.position.array.length; p.dispose(); }
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+  const lines = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.27, depthWrite: false, side: THREE.DoubleSide }));
   lines.renderOrder = 2;
   return lines;
 }

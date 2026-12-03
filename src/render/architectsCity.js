@@ -45,10 +45,12 @@ export function buildArchitectsCity() {
   const M = {
         // real nacre: an ivory base with a thin-film rainbow sheen that shifts with the view angle
     nacre: new THREE.MeshPhysicalMaterial({ color: 0xdccdb4, roughness: 0.3, metalness: 0.15, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessRange: [180, 520], clearcoat: 0.6, clearcoatRoughness: 0.15, envMapIntensity: 1.0, flatShading: true }),
-        pearl: new THREE.MeshPhysicalMaterial({ color: 0x6a88aa, roughness: 0.28, metalness: 0.35, iridescence: 0.7, iridescenceIOR: 1.3, iridescenceThicknessRange: [250, 600], clearcoat: 0.5, envMapIntensity: 0.95, flatShading: true }),
+        nacreL: new THREE.MeshPhysicalMaterial({ color: 0xd9cbd8, roughness: 0.28, metalness: 0.2, iridescence: 1, iridescenceIOR: 1.4, iridescenceThicknessRange: [300, 700], clearcoat: 0.7, clearcoatRoughness: 0.12, envMapIntensity: 1.0, flatShading: true }),
+    nacreG: new THREE.MeshPhysicalMaterial({ color: 0xc9d8cf, roughness: 0.28, metalness: 0.2, iridescence: 1, iridescenceIOR: 1.4, iridescenceThicknessRange: [200, 600], clearcoat: 0.7, clearcoatRoughness: 0.12, envMapIntensity: 1.0, flatShading: true }),
+    pearl: new THREE.MeshPhysicalMaterial({ color: 0x6a88aa, roughness: 0.28, metalness: 0.35, iridescence: 0.7, iridescenceIOR: 1.3, iridescenceThicknessRange: [250, 600], clearcoat: 0.5, envMapIntensity: 0.95, flatShading: true }),
         bronze: new THREE.MeshStandardMaterial({ color: 0xb07a32, roughness: 0.32, metalness: 1, envMapIntensity: 1.25, flatShading: true }),
     base: new THREE.MeshStandardMaterial({ color: 0x3d6f86, roughness: 0.5, metalness: 0.5, flatShading: true }),
-        glass: new THREE.MeshPhysicalMaterial({ color: 0x1f7f9e, emissive: new THREE.Color(0.03, 0.16, 0.24), roughness: 0.04, metalness: 0.85, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.6, flatShading: true }),
+        glass: new THREE.MeshPhysicalMaterial({ color: 0x0e4a64, emissive: new THREE.Color(0.02, 0.1, 0.16), roughness: 0.02, metalness: 1, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.6, flatShading: true }),
     dglass: new THREE.MeshStandardMaterial({ color: 0xbfe8ff, roughness: 0.04, metalness: 0.6, transparent: true, opacity: 0.32, depthWrite: false, flatShading: true }),
     line: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.15, 0.2, 0.25) }),
     win: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.12, 0.14, 0.16) }),
@@ -66,7 +68,7 @@ export function buildArchitectsCity() {
     let y = 0, rr = r;
     for (let i = 0; i < segs; i++) {
       const sh = (h * (i === 0 ? 0.42 : 0.29)), r2 = rr * 0.86;
-      add(t, new THREE.CylinderGeometry(r2, rr, sh, 6), i % 2 ? M.pearl : M.nacre, 0, y + sh / 2, 0);
+      add(t, new THREE.CylinderGeometry(r2, rr, sh, 6), i % 2 ? M.pearl : [M.nacre, M.nacreL, M.nacreG][(seed + i) % 3], 0, y + sh / 2, 0);
       for (let k = 0; k < 6; k++) {   // windows: two rows per segment, on each face
         const a = (k / 6) * Math.PI * 2 + Math.PI / 6, fr = (rr + r2) / 2 * 0.87 + 0.03;
         for (let row = 0; row < 2; row++) if (((seed + k + row + i) % 5) !== 0) windows.push([x + Math.cos(a) * fr, y + sh * (0.3 + row * 0.38), z + Math.sin(a) * fr, -a + Math.PI / 2, parent]);
@@ -78,7 +80,7 @@ export function buildArchitectsCity() {
     add(t, new THREE.CylinderGeometry(rr * 1.18, rr * 1.18, 0.45, 12), M.bronze, 0, y + 0.22, 0);
     if (top === 'dome') { add(t, new THREE.SphereGeometry(rr * 1.05, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.glass, 0, y + 0.45, 0); add(t, new THREE.OctahedronGeometry(0.2, 0), M.line, 0, y + 0.55 + rr * 1.05, 0); }
     else if (top === 'terrace') { add(t, new THREE.CylinderGeometry(rr * 1.6, rr * 1.2, 0.4, 12), M.pearl, 0, y + 0.65, 0); add(t, new THREE.TorusGeometry(rr * 1.55, 0.06, 4, 24), M.line, 0, y + 0.88, 0, Math.PI / 2); add(t, new THREE.CylinderGeometry(0.05, 0.05, 2.4, 5), M.bronze, 0, y + 2.0, 0); }
-    else { add(t, new THREE.ConeGeometry(rr * 0.95, h * 0.22, 6), M.nacre, 0, y + 0.45 + h * 0.11, 0); add(t, new THREE.OctahedronGeometry(0.22, 0), M.line, 0, y + 0.6 + h * 0.22, 0); }
+    else { add(t, new THREE.ConeGeometry(rr * 0.95, h * 0.22, 6), M.bronze, 0, y + 0.45 + h * 0.11, 0); add(t, new THREE.OctahedronGeometry(0.22, 0), M.line, 0, y + 0.6 + h * 0.22, 0); }
     return t;
   }
 
@@ -143,7 +145,7 @@ export function buildArchitectsCity() {
   let sy = 0, srad = 6.2;
   for (let i = 0; i < 4; i++) {
     const h = [16, 13, 10, 8][i], r2 = srad * 0.8;
-    add(sp, new THREE.CylinderGeometry(r2, srad, h, 6), i % 2 ? M.pearl : M.nacre, 0, sy + h / 2, 0);
+    add(sp, new THREE.CylinderGeometry(r2, srad, h, 6), i % 2 ? M.pearl : i ? M.nacreL : M.nacre, 0, sy + h / 2, 0);
     for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + Math.PI / 6, fr = (srad + r2) / 2 * 0.87 + 0.03; for (let row = 0; row < 3; row++) windows.push([Math.cos(a) * fr, hy + sy + h * (0.2 + row * 0.28), Math.sin(a) * fr, -a + Math.PI / 2]); }
     for (let k = 0; k < 6; k++) {   // bronze ribs along the six edges of the segment
       const a = (k / 6) * Math.PI * 2;
@@ -167,7 +169,8 @@ export function buildArchitectsCity() {
       sy += 0.6;
     }
   }
-  add(sp, new THREE.ConeGeometry(srad, 14, 6), M.nacre, 0, sy + 7, 0);
+  add(sp, new THREE.ConeGeometry(srad, 14, 6), M.nacreG, 0, sy + 7, 0);
+  add(sp, new THREE.CylinderGeometry(srad * 1.08, srad * 1.08, 1.2, 6), M.bronze, 0, sy + 0.6, 0);   // bronze collar under the needle
   const crown = add(sp, new THREE.OctahedronGeometry(1.2, 0), M.line, 0, sy + 15, 0);
   for (const s of [-1, 1]) {
     const blade = new THREE.Mesh(new THREE.TorusGeometry(7, 0.55, 5, 24, Math.PI * 0.62), M.nacre);
