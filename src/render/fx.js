@@ -321,6 +321,10 @@ export function createFx(ctx, world) {
     const k = owner == null ? 0 : owner + 1;
     return colors[k >= 0 && k < colors.length ? k : 0];
   };
+  // battle audit ("the green beams match no side"): the player's teal blooms into green; its shots are pushed to a
+  // clear cyan-blue so they read against the enemies' red / orange / violet and the green of the repair links
+  const playerShot = new THREE.Color(0.26, 0.56, 1.0);   // clear blue (a teal still bloomed into green)
+  const shotColorOf = (owner) => (owner === 0 ? playerShot : colorOf(owner));
 
   const glowTex = makeGlowTexture();
   const hexTex = makeHexTexture();
@@ -491,7 +495,7 @@ export function createFx(ctx, world) {
     const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (dist < 1e-3) return;
     const ux = dx / dist, uy = dy / dist, uz = dz / dist;
-    const base = colorOf(e.owner);
+    const base = shotColorOf(e.owner);
     // start on the shooter's hull edge (turret plasma already starts on the planet surface)
     const muzzle = e.weapon === 'turret' ? 0 : (KIND_R[e.weapon] || 1.5);
     const r = Math.min(muzzle, dist * 0.5);
@@ -1613,7 +1617,7 @@ export function createFx(ctx, world) {
       emitPart(p.x, p.y, p.z, _rnd.x * sp, _rnd.y * sp * 0.5, _rnd.z * sp, rr(0.25, 0.7), rr(0.3, 0.7), 0, SPARK_HOT[0], SPARK_HOT[1] * 1.1, SPARK_HOT[2]);
     }
     for (let k = 0; k < 3; k++) spawnShard(p.x, p.y, p.z, s * 0.6);
-    if (pw > 0.3) shakeAt(p.x, p.y, p.z, 0.15 + 0.3 * pw, 0.3);
+    // audit: no camera shake for a ram (it tied the feeling of a "knock" to every brush); destructions keep theirs
   }
 
   function dispose() {

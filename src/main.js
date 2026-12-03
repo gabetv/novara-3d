@@ -107,6 +107,7 @@ const api = {
   start({ difficulty = 'normal', seed, story = false, colony, campaign = false } = {}) {
     world = createWorld({ difficulty, seed });
     if (campaign) { try { initCampaign(world); } catch (e) { console.error('[campaign]', e); } }
+    document.body.classList.toggle('campaign', !!campaign);   // campaign-only HUD rules (hud.css)
     if (ctx.setSystem) ctx.setSystem(world.seed);   // phase 1: the system's sky and colour grade
     if (story) { try { initStory(world); } catch (e) { console.error('[story]', e); } }
     acc = 0; mode = 'play';
@@ -269,9 +270,10 @@ function advance(dt, skipRender) {
     }
     // phase 5: moments that deserve a cinematic
     if (mode === 'play' && !surfaceOn && !dockOn) for (const ev of world.events) {
-      if (ev.type === 'campaign' && ev.phase === 'breach' && ev.pos && controls.flyTo) controls.flyTo(ev.pos, 520, Math.atan2(ev.pos.z, ev.pos.x) + 2.2, 0.42, 3.2);   // the Breach tears open
-      else if (ev.type === 'campaign' && ev.phase === 'transit' && ev.to && controls.flyTo) controls.flyTo(ev.to, 300, Math.atan2(ev.to.z, ev.to.x) + 2.6, 0.5, 2.4);   // follow the armada out
-      else if (ev.type === 'campaign' && ev.phase === 'flagship' && ev.pos && controls.flyTo) controls.flyTo(ev.pos, 420, Math.atan2(ev.pos.z, ev.pos.x) + 2.0, 0.38, 2.6);
+      const camFree = !(controls.userIdle && controls.userIdle() < 3);   // audit: no automatic flight right after a touch
+      if (ev.type === 'campaign' && ev.phase === 'breach' && ev.pos && controls.flyTo && camFree) controls.flyTo(ev.pos, 520, Math.atan2(ev.pos.z, ev.pos.x) + 2.2, 0.42, 3.2);   // the Breach tears open
+      else if (ev.type === 'campaign' && ev.phase === 'transit' && ev.to && controls.flyTo && camFree) controls.flyTo(ev.to, 300, Math.atan2(ev.to.z, ev.to.x) + 2.6, 0.5, 2.4);   // follow the armada out
+      else if (ev.type === 'campaign' && ev.phase === 'flagship' && ev.pos && controls.flyTo && camFree) controls.flyTo(ev.pos, 420, Math.atan2(ev.pos.z, ev.pos.x) + 2.0, 0.38, 2.6);
       else if (ev.type === 'contact') cinema.contact(ev.fid);
       else if (ev.type === 'captured' && ev.owner === 0 && world.planets[ev.planetId]) cinema.capture(world.planets[ev.planetId]);
       else if (ev.type === 'happening' && ev.phase === 'start' && ev.kind === 'raid' && ev.pos && world.planets[ev.planetId] && world.planets[ev.planetId].owner === 0) cinema.raid(ev.pos, (world.factions[ev.owner] || {}).name || '', world.planets[ev.planetId].name);

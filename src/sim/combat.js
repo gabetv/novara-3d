@@ -233,6 +233,17 @@ function updateShip(w, s, dt) {
       const t = nearestEnemy(s.pos, s.owner, COMBAT.aggroRange, s);
       if (t) s.targetId = t.id;
     }
+  } else if (ot === 'move' && !s.piloted) {
+    // battle audit: a moving ship remembers the enemy in its weapon range (units.js turns an advance into attack-move)
+    const lim = wpn.range * 1.1;
+    if (s.targetId != null) {
+      const t = w.shipsById.get(s.targetId);
+      if (!t || t.dead || d2(s.pos, t.pos) > lim * lim) s.targetId = null;
+    }
+    if (s.targetId == null && (Math.floor(w.t * 30) + s.id) % 8 === 0) {
+      const t = nearestEnemy(s.pos, s.owner, wpn.range * 1.05, s);
+      if (t) s.targetId = t.id;
+    }
   }
 
   // Weapon cooldown.
@@ -472,14 +483,14 @@ function collisions(w) {
         if (b.dead || b.owner === a.owner || !isEnemy(a.owner, b.owner) || (b.bumpT || -1e9) > w.t) continue;
         const db = SHIPS[b.type];
         if (!db || db.size >= 12) continue;
-        const r = (da.size + db.size) * 0.72;   // the hulls are drawn x1.8: contact about where they visibly touch
+        const r = (da.size + db.size) * 0.6;    // hulls drawn x1.8: contact when they clearly touch
         const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, dz = b.pos.z - a.pos.z;
         const d2v = dx * dx + dy * dy + dz * dz;
         if (d2v >= r * r) continue;
         const d = Math.sqrt(d2v) || 1e-3, nx = dx / d, ny = dy / d, nz = dz / d;
         const va = a.vel || { x: 0, y: 0, z: 0 }, vb = b.vel || { x: 0, y: 0, z: 0 };
         const closing = -((vb.x - va.x) * nx + (vb.y - va.y) * ny + (vb.z - va.z) * nz);
-        if (closing < 3) continue;
+        if (closing < 24) continue;   // crowd pass: only a real ram (the audit counted 40 brushes a minute at > 3)
         const ma = da.size * da.size, mb = db.size * db.size, mt = ma + mb;
         hurtShip(w, a, BUMP_K * closing * (mb / mt) * db.size, b.owner, b);
         hurtShip(w, b, BUMP_K * closing * (ma / mt) * da.size, a.owner, a);
@@ -487,7 +498,7 @@ function collisions(w) {
         const over = r - d;
         a.pos.x -= nx * over * (mb / mt); a.pos.z -= nz * over * (mb / mt);
         b.pos.x += nx * over * (ma / mt); b.pos.z += nz * over * (ma / mt);
-        a.bumpT = b.bumpT = w.t + 0.8;
+        a.bumpT = b.bumpT = w.t + 2.5;
         addEvent(w, { type: 'collide', pos: { x: a.pos.x + nx * d * 0.5, y: a.pos.y + ny * d * 0.5, z: a.pos.z + nz * d * 0.5 }, size: Math.min(da.size, db.size), power: closing, a: a.id, b: b.id });
         hit = true;
         break;

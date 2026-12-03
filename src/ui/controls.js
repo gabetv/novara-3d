@@ -5,12 +5,14 @@
 // onAbilityKey (R).
 import * as THREE from 'three';
 import { issueOrder } from '../sim/units.js';
+import { notify } from '../sim/world.js';
 import { bus } from '../core/util.js';
 import { FEATURES } from '../config.js';
 import { t, tr, addStrings } from '../core/i18n.js';
 
 addStrings({
   fr: {
+    'ctl.tapHint': 'Vaisseaux sélectionnés : touchez l’espace pour les y envoyer, un ennemi pour l’attaquer',
     'ctl.k.lclick': 'Clic gauche', 'ctl.d.lclick': 'Sélectionner (Maj = ajouter ou retirer)',
     'ctl.k.drag': 'Glisser (gauche)', 'ctl.d.drag': 'Sélection par rectangle',
     'ctl.k.dblShip': 'Double-clic vaisseau', 'ctl.d.dblShip': 'Sélectionner les vaisseaux du même type à l\'écran et suivre ce vaisseau',
@@ -37,6 +39,7 @@ addStrings({
     'ctl.aimEnemy': '{label} — viser un vaisseau ennemi',
   },
   en: {
+    'ctl.tapHint': 'Ships selected: tap space to send them there, an enemy to attack it',
     'ctl.k.lclick': 'Left click', 'ctl.d.lclick': 'Select (Shift = add or remove)',
     'ctl.k.drag': 'Drag (left)', 'ctl.d.drag': 'Box select',
     'ctl.k.dblShip': 'Double-click ship', 'ctl.d.dblShip': 'Select same-type ships on screen and follow this ship',
@@ -1040,18 +1043,47 @@ export function createControls(ctx, world, views) {
     goal.tx -= B.x - A.x; goal.tz -= B.z - A.z;
     followPlanet = null; followId = null;
   }
+  /** the enemy ship nearest to a screen point within px pixels (a finger is wide: small ships in a melee are hard to hit) */
+  function enemyNear(x, y, px) {
+    const r = dom.getBoundingClientRect();
+    let best = null, bd = px * px;
+    const pt = { x: 0, y: 0 };
+    for (const s of world.ships) {
+      if (s.dead || s.owner === 0 || s.hid) continue;
+      if (!projectShip(s, r, pt)) continue;
+      const d = (pt.x - x) ** 2 + (pt.y - y) ** 2;
+      if (d < bd) { bd = d; best = s; }
+    }
+    return best;
+  }
   function onTouchTap(x, y) {
-    const ids = document.body.classList.contains('simple') ? [] : mineSelectedIds();   // simple mode: a tap always opens the planet sheet
+    // controls audit (player: "the controls are complicated"): with ships selected, ONE tap gives the order, in simple
+    // mode too: on an enemy ship (within 40 px) = attack it, on an enemy world = attack it, on empty space = go there.
+    // Without a selection a tap selects / opens the planet sheet as before. The long press stays as a shortcut.
+    const ids = mineSelectedIds();
     if (ids.length) {
       const hit = pickAt(x, y);
-      // with ships selected, a tap on something hostile is an order (no right click on a phone)
-      if (hit && ((hit.kind === 'ship' && hit.ship.owner !== 0) || (hit.kind === 'planet' && world.planets[hit.id] && world.planets[hit.id].owner !== 0))) {
-        rightClick(fakeEv(x, y));
+      const foe = hit && hit.kind === 'ship' && hit.ship.owner !== 0 ? hit.ship : enemyNear(x, y, 40);
+      const enemyWorld = hit && hit.kind === 'planet' && world.planets[hit.id] && world.planets[hit.id].owner !== 0;
+      if (foe && !(hit && hit.kind === 'ship' && hit.ship.owner === 0)) {
+        issueOrder(world, ids, { type: 'attack', shipId: foe.id });
+        spawnMarker('attack', foe.pos.x, foe.pos.z);
+        if (navigator.vibrate) { try { navigator.vibrate(12); } catch (_) { /* ignore */ } }
+        return;
+      }
+      if (enemyWorld || !hit) {
+        rightClick(fakeEv(x, y));   // enemy world = attack it, empty space = move there (with its marker)
         if (navigator.vibrate) { try { navigator.vibrate(12); } catch (_) { /* ignore */ } }
         return;
       }
     }
     leftClick(fakeEv(x, y), false);
+    // the first time ships get selected by touch, say how to order them (once per device)
+    if (mineSelectedIds().length) {
+      let seen = false;
+      try { seen = localStorage.getItem('novara.tapHint') === '1'; localStorage.setItem('novara.tapHint', '1'); } catch (_) { /* private mode */ }
+      if (!seen) notify(world, t('ctl.tapHint'), 'info', 0);
+    }
   }
   function onTouchLong(x, y) {
     // long press = the right click: move to the point, defend my planet, or set the rally point of the selected planet
@@ -1234,6 +1266,8 @@ export function createControls(ctx, world, views) {
     cancelTargeting() { finishTargeting(); },   // programmatic: ends the mode without calling onCancel
     isTargeting() { return !!targeting; },
     setCameraOverride,
+    /** seconds since the player last touched / clicked / pressed a key (automatic camera moves wait for ~4 s) */
+    userIdle() { return idle; },
     get onAbilityKey() { return abilityKeyCb; },
     set onAbilityKey(fn) { abilityKeyCb = typeof fn === 'function' ? fn : null; },
     setEnabled(v) {

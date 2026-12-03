@@ -954,7 +954,7 @@ export function createPlanetViews(ctx, world) {
       if (gap >= 90 && score > bestScore) { bestScore = score; beltR = mid; }
     }
     if (world.beltRadius) beltR = world.beltRadius; else world.beltRadius = beltR;   // the sim (explore.js) owns it now
-    const rockM = new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true, roughness: 1, metalness: 0 });
+    const rockM = new THREE.MeshStandardMaterial({ color: 0x8a8580, flatShading: true, roughness: 1, metalness: 0 });   // audit: darker, the ships come first
     // graphics pass (critic: rocks in front of the battle): instances shrink away when close to the camera
     const fadeNear = (m) => {
       m.onBeforeCompile = (sh) => {

@@ -81,6 +81,9 @@ export function createCinema({ hudRoot, getWorld, getControls }) {
     if (level === 'off' || (spec.minor && level !== 'all')) { if (spec.onEnd) spec.onEnd(); return; }
     if (spec.minor) {
       if (cur || queue.length || now - lastMinorT < 25) return;   // never pile up small scenes
+      // controls audit: a small scene never steals the camera from a player who is touching the screen
+      const c0 = getControls();
+      if (c0 && c0.userIdle && c0.userIdle() < 4) { if (spec.onEnd) spec.onEnd(); return; }
       lastMinorT = now;
     }
     if (spec.kind === 'space' && (document.body.classList.contains('surface') || document.body.classList.contains('piloting') || document.body.classList.contains('tuto-on'))) { if (spec.onEnd) spec.onEnd(); return; }

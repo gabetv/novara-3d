@@ -35,7 +35,7 @@ addStrings({
 const SCAN_EVERY = 0.3;      // s between battle scans
 const CLUSTER_R = 230;       // units: ships in the same fight
 const QUIET_END = 2.6;       // s without any duel before the aftermath shot
-const IDLE_BEFORE_AUTO = 3;  // s without player input before the camera may take over on its own
+const IDLE_BEFORE_AUTO = 6;  // s without player input before the camera may take over on its own (audit: was 3)
 const MIN_FIGHTERS = 4;      // ships needed for an automatic start
 const KILLCAM_GAP = 4.5;     // s between two kill cams
 const DUR = { orbit: 5.5, establish: 4.4, chase: 4.4, two: 3.8, flyby: 3.3, tele: 4.0, low: 3.8, kill: 2.5, after: 4.6 };
@@ -535,7 +535,8 @@ export function createBattleCam({ hudRoot, ctx, getWorld, getControls }) {
       if (!goBtn.hidden) { goBtn.lastChild.textContent = t('bc.watch'); goBtn.title = t('bc.watchTitle'); }
       // automatic start: a real fight, the player is not busy giving orders, not dismissed for this battle
       if (!on && battle && mode === 'auto' && !battle.dismissed && battle.members.length >= MIN_FIGHTERS
-        && clock - lastInput > IDLE_BEFORE_AUTO && w.speed > 0 && !busy()) start();
+        && clock - lastInput > IDLE_BEFORE_AUTO && w.speed > 0 && !busy()
+        && !(getControls() && getControls().userIdle && getControls().userIdle() < IDLE_BEFORE_AUTO)) start();
       if (!on) return;
       if (titleT > 0) { titleT -= dt; if (titleT <= 0) titleEl.classList.replace('in', 'out'); }
       if (!shot) return;

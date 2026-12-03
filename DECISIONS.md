@@ -539,3 +539,40 @@ intéressant, une zone 3D où l'on construit vaisseaux et tourelles en vue proch
   - Armada / player fleet: ×0.86 easy, ×1.1-1.2 normal, ×1.3 hard. Finale: ×0.7 / ×0.85-0.9 / ×1.0-1.1, plus turrets and the flagship.
   - 150-310 ships lost per campaign.
 - Colony skip (player: "I can't skip the first planet any more"): the button used `window.confirm`, which can be blocked or dismissed on phones and installed apps. It is now a two-tap confirm in the game (the button turns orange: « Confirmer : passer ? »). The quit-to-menu button works the same way.
+
+## 2026-12-03 — Audit: units bumping, controls, messy battles (player request)
+- Measure: `tools/crowd-sim.mjs [n] [s]` sets two fleets against each other headless and reports:
+  - overlap of the drawn hulls between nearby same-side ships;
+  - bumps (sudden changes of the per-frame motion);
+  - mixing (ships with an enemy within 18 units);
+  - capital ships' distance to the nearest enemy, as a share of their range;
+  - rams per minute.
+- Results, 60 vs 60:
+
+| Measure | Before | After |
+|---|---|---|
+| Overlap | 15.5 % | 3.6 % |
+| Bumps | 4.6 / 1000 ship-steps | 0.11 / 1000 |
+| Mixing | 22 % | 2.5 % |
+| Capital ships to the nearest enemy | 0.55 × range | 0.94 × range (a front line) |
+| Rams | 58 / min | 1.5 / min |
+
+  Kills are unchanged (about 100).
+- Causes found and fixes:
+  - Same-side separation pushed hulls apart in one go (the knocks). Now each frame resolves only a capped share of the overlap (0.18 unit, 0.5 when hulls really sit inside each other) and adds a sideways velocity. Ships of one moving group are nudged lightly while en route and not at all near the end, so they still settle on their slots.
+  - Every attacker circled its target on the same radius. Now each ship has its own band and side. Capital hulls (size 3.4 and up) hold at 0.85-1.0 × their long range and barely sidestep; light craft dive to 0.45-0.85 × range.
+  - Move orders flew through the enemy fleet. A moving ship now remembers the enemy within its weapon range (combat.js), and an advance becomes an attack-move: the ship stops at its band and fights. A retreat (moving away from the enemy) is never held back.
+  - Rams: only above 24 u/s of closing speed, contact at 0.6 × the sizes, 2.5 s cooldown, and no camera shake any more.
+- Controls (a fresh critic audited them):
+  - On a phone, with ships selected, one tap gives the order, in simple mode too. A tap on empty space moves them there (with its marker). A tap on or near an enemy ship (40 px) attacks it. A tap on an enemy world attacks it. The long press stays as a shortcut. The first time ships are selected by touch, a message explains the gesture.
+  - Automatic camera: minor cinematics skip if the player touched in the last 4 s; the battle camera waits 6 s of no input (was 3); the campaign's camera flights wait 3 s (`controls.userIdle()`).
+  - Phone screen: the "next action" bar moved to the bottom-left corner (it covered the fight); the diplomacy button is hidden in the campaign (the AIs are scripted); the sound button is hidden on phones.
+  - Menu: the Campaign button's label was white on light cyan; it is now dark.
+- Battle readability: the player's shots are a clear blue (the teal bloomed into green and read like the green repair links); asteroids are darker (belt × 0.54, solid rocks 0x47423d).
+- Campaign pacing re-checked with `tools/campaign-sim.mjs` (four runs): all win, with the same strength ratios as before.
+- Not done from the audit:
+  - the battle camera is still a takeover, not a proposal;
+  - hull tint per side, and a side chevron of constant screen size when zoomed out;
+  - one strength gauge per fight cluster;
+  - screen-space overlap of a cruiser drawn over small ships (vertical layering by size);
+  - a common heading for an idle group.

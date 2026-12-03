@@ -23,7 +23,7 @@ export function createExploreViews(ctx, world) {
       P.setXYZ(i, x * n, y * n * 0.82, z * n);
     }
     g.computeVertexNormals();
-    const m = new THREE.MeshStandardMaterial({ color: 0x6b6158, roughness: 0.95, metalness: 0.05, flatShading: true });
+    const m = new THREE.MeshStandardMaterial({ color: 0x47423d, roughness: 0.95, metalness: 0.05, flatShading: true });   // audit: darker, desaturated
     rocks = new THREE.InstancedMesh(g, m, world.rocks.length);
     rocks.name = 'solidRocks';
     group.add(rocks);

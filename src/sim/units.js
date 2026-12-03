@@ -184,7 +184,14 @@ function liveEnemy(w, s, id) {
 
 /** Attack/engage: approach to 0.8 × weapon range, then circle the target (leading by LEAD rad). */
 function chaseGoal(s, T, tg) {
-  const R = 0.8 * (T.weapon ? T.weapon.range : 40);
+  // crowd pass (audit: "the units bump into each other"): every attacker keeps its own band (0.62-1.0 x range) and
+  // its own side of the target, so a pack spreads into a ring instead of stacking on one circle
+  const hh = ((s.id * 0.6180339887) % 1);
+  // battle audit ("a ball of ships"): capital hulls hold a line at 0.85-1.0 x their (long) range and barely sidestep;
+  // light craft dive in to 0.45-0.85 x range and circle. Two fleets then face each other instead of mixing.
+  const big = (T.size || 2) >= 3.4;
+  const R = (big ? 0.85 + 0.15 * hh : 0.45 + 0.4 * hh) * (T.weapon ? T.weapon.range : 40);
+  const lead = big ? 0.12 : 0.6 + 0.8 * hh;
   const dx = s.pos.x - tg.pos.x, dz = s.pos.z - tg.pos.z;
   const d = Math.hypot(dx, dz);
   G.cap = T.speed;
@@ -194,7 +201,7 @@ function chaseGoal(s, T, tg) {
     const k = R / d;
     G.x = tg.pos.x + dx * k; G.z = tg.pos.z + dz * k;
   } else {
-    const a = Math.atan2(dz, dx) + LEAD * ((s.id & 1) ? 1 : -1);
+    const a = Math.atan2(dz, dx) + LEAD * ((s.id & 1) ? 1 : -1) * lead;
     G.x = tg.pos.x + Math.cos(a) * R; G.z = tg.pos.z + Math.sin(a) * R;
   }
 }
@@ -234,6 +241,18 @@ function resolveGoal(w, s, T) {
   const o = s.order;
   G.vx = 0; G.vz = 0; G.cap = T.speed;
   if (o.type === 'move' && o.point) {
+    // battle audit: an advance is an attack-move — a ship moving TOWARD an enemy within its range stops at its
+    // engagement band and fights (two lines form) instead of flying through the enemy fleet. A retreat (moving away
+    // from the enemy) is never held back.
+    if (s.targetId != null && !s.piloted) {
+      const tg = liveEnemy(w, s, s.targetId);
+      if (tg) {
+        const ex = tg.pos.x - s.pos.x, ez = tg.pos.z - s.pos.z, ed = Math.hypot(ex, ez);
+        const px = o.point.x - s.pos.x, pz = o.point.z - s.pos.z;
+        const rng = T.weapon ? T.weapon.range : 60;
+        if (ed < rng * 1.05 && ex * px + ez * pz > 0) { chaseGoal(s, T, tg); return; }
+      }
+    }
     G.x = o.point.x + s.form.x; G.y = o.point.y + s.form.y; G.z = o.point.z + s.form.z;
     G.cap = Math.min(T.speed, o.groupSpeed || T.speed);
     return;
@@ -352,6 +371,7 @@ function ensureGrid(n) {
   gCx = new Int32Array(c); gCz = new Int32Array(c);
 }
 
+const enRoute = (s) => { const o = s.order; return !o.point || Math.hypot(o.point.x + s.form.x - s.pos.x, o.point.z + s.form.z - s.pos.z) > 30; };
 function separate(ships) {
   const n = ships.length;
   ensureGrid(n);
@@ -380,8 +400,9 @@ function separate(ships) {
           const sb = ships[gAct[j]];
           if (sb.owner !== sa.owner) continue;
           const oa = sa.order, ob = sb.order;
-          if (oa.gid !== undefined && oa.gid === ob.gid && (oa.type === 'move' || ob.type === 'move')) continue;
-          const minD = (ra + sizeOf(sb.type)) * 1.2 * SEP_K;
+          const sameMove = oa.gid !== undefined && oa.gid === ob.gid && (oa.type === 'move' || ob.type === 'move');
+          let minD = (ra + sizeOf(sb.type)) * 1.2 * SEP_K;
+          if (sameMove) minD *= 0.85;   // a group on the move keeps its formation, but hulls never sit inside each other
           let dx = sb.pos.x - sa.pos.x, dz = sb.pos.z - sa.pos.z;
           const d2 = dx * dx + dz * dz;
           if (d2 >= minD * minD) continue;
@@ -391,11 +412,19 @@ function separate(ships) {
           const ia = sa.order.type === 'idle', ib = sb.order.type === 'idle';
           let wa = ia ? 0 : 1, wb = ib ? 0 : 1;
           if (wa + wb === 0) { wa = 1; wb = 1; }
-          const total = minD - d;   // full overlap, split by weight
+          // crowd pass: resolve a share of the overlap per step (smooth drift, no visible snap), all of it when deep
+          // per-frame push capped (0.18 unit, 0.5 when hulls really sit inside each other): a gentle drift, never a knock
+          const deep = d < minD * 0.3;
+          const total = Math.min((minD - d) * (deep ? 0.5 : 0.12), deep ? 0.5 : 0.18);
           const pa = total * wa / (wa + wb), pb = total * wb / (wa + wb);
           const ux = dx / d, uz = dz / d;
           sa.pos.x -= ux * pa; sa.pos.z -= uz * pa;
           sb.pos.x += ux * pb; sb.pos.z += uz * pb;
+          // and steer apart: a little lateral velocity, so the next frames keep the gap by themselves
+          // a group on the move: a lighter nudge while travelling, none near the end (every ship must settle on its slot)
+          const kv = Math.min(4, (minD - d) * 0.9) * (sameMove ? (enRoute(sa) && enRoute(sb) ? 0.35 : 0) : 1);
+          sa.vel.x -= ux * kv * wa * 0.5; sa.vel.z -= uz * kv * wa * 0.5;
+          sb.vel.x += ux * kv * wb * 0.5; sb.vel.z += uz * kv * wb * 0.5;
           if (ia && sa.home) { sa.home.x -= ux * pa; sa.home.z -= uz * pa; }
           if (ib && sb.home) { sb.home.x += ux * pb; sb.home.z += uz * pb; }
         }
