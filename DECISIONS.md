@@ -467,3 +467,21 @@ intéressant, une zone 3D où l'on construit vaisseaux et tourelles en vue proch
   - specular caps of 0.55 (direct) and 0.62 (indirect), so no white facets under bloom.
 - Critic scores for the hull material, all NON: before 3-4 → 5 → 5 → 5.5 → 6.5/10. After the last round the rim was neutralised and roughness lowered to 0.3; that change is not reviewed.
 - Still open: no long sharp reflection running along a hull; faction paint covers about 5 % of some hulls (a model change: paint bands on the nose, spine and flanks); no edge-highlight line at strategy zoom; ships facing the sun can still clip.
+
+## 2026-12-03 — Faction paint bands and shot impacts
+- Faction paint bands:
+  - each hull vertex carries its position normalised to the model's bounds (`nvu`, built in `buildModel`);
+  - the hull shader lays large matte paint areas per faction style (`uBand`), with anti-aliased edges, and paint counts as faction accent (matte dielectric, roughness 0.86, little reflection);
+  - Novara: nose ring, dorsal spine and a flank band;
+  - Orion: twin flank stripes, twin dorsal stripes and a painted nose;
+  - Vael: dorsal chevron and tail band;
+  - Nyx: a wide rising flank slash, a slash across the back, a nose ring and a painted bow;
+  - the Swarm and the Architects' ship get no bands; bare steel keeps only 3 % of the faction tint.
+  - Critic: 3 → 6.5/10, NON (Nyx barely visible, Novara grey in profile). Both were fixed after the critic and not reviewed again.
+- Shot impacts (player: "the impact of shots is not felt on the ships"):
+  - the sim 'hit' event now carries `shipId`, `power` (damage over total health), the shot direction and whether the hull was touched;
+  - a per-instance `aHit` attribute on hull meshes holds the flash, a shield flag and the shot direction in the hull's frame;
+  - the struck side flashes as a localised hot spot (white core, orange rim) placed in model space toward the shooter; a shield hit only shimmers the outline in cyan;
+  - the hull jolts along the shot and rolls a little on a damped spring: light craft are thrown about, capital ships barely shiver;
+  - heavy hull hits (power above about 4 %) throw sparks, a few hull chips, a small flash and a puff of fire and smoke out of the struck side ('fx:chips');
+  - previews and wreck halves skip the per-instance attribute.

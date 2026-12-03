@@ -50,6 +50,7 @@ export function shipGeometry(type, style = 0) {
   if (!MERGED[key]) {
     const md = modelAt(TI[type] * NSTYLE + style);
     const hull = md.hull.clone();
+    if (hull.attributes.aHit) hull.deleteAttribute('aHit');
     const nv = hull.attributes.nvs;
     const pc = new THREE.Color(PAINT_HEX[style] || PAINT_HEX[0]);
     const col = new Float32Array(nv.count * 3);
@@ -124,8 +125,8 @@ function makeGlowTexture() {
 
 /** Instanced mesh with geometric growth (x2). Recreated on grow; matrices rewritten every frame. */
 class Inst {
-  constructor(parent, geo, mat, withColor, layer = 0) {
-    this.parent = parent; this.geo = geo; this.mat = mat; this.withColor = withColor; this.layer = layer;
+  constructor(parent, geo, mat, withColor, layer = 0, withHit = false) {
+    this.parent = parent; this.geo = geo; this.mat = mat; this.withColor = withColor; this.layer = layer; this.withHit = withHit; this.hit = null;
     this.mesh = null; this.cap = 0; this.n = 0;
   }
   reserve(n) {
@@ -143,14 +144,20 @@ class Inst {
       m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(c * 3), 3);
       m.instanceColor.setUsage(THREE.DynamicDrawUsage);
     }
+    if (this.withHit) {   // impact pass: (flash, shield, local shot dir x, z) per instance
+      this.hit = new THREE.InstancedBufferAttribute(new Float32Array(c * 4), 4);
+      this.hit.setUsage(THREE.DynamicDrawUsage);
+      this.geo.setAttribute('aHit', this.hit);
+    }
     this.parent.add(m);
     this.mesh = m; this.cap = c;
   }
   begin() { this.n = 0; }
-  push(mat, col) {
+  push(mat, col, h0 = 0, h1 = 0, h2 = 0, h3 = 0) {
     const i = this.n++;
     this.mesh.setMatrixAt(i, mat);
     if (col) this.mesh.setColorAt(i, col);
+    if (this.hit) { const a = this.hit.array; a[i * 4] = h0; a[i * 4 + 1] = h1; a[i * 4 + 2] = h2; a[i * 4 + 3] = h3; }
   }
   end() {
     const m = this.mesh;
@@ -158,6 +165,7 @@ class Inst {
     m.visible = this.n > 0;
     m.instanceMatrix.needsUpdate = true;
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    if (this.hit) this.hit.needsUpdate = true;
   }
   dispose() {
     if (this.mesh) { this.parent.remove(this.mesh); this.mesh.dispose(); this.mesh = null; }
@@ -335,6 +343,7 @@ function makeHullMaterial(ctx, ao = null, SHU = null, ground = false) {
     uKeyCol: SHU ? SHU.uKeyCol : { value: new THREE.Color(1, 1, 1) },
     uKeyCS: SHU ? SHU.uKeyCS : { value: new THREE.Vector2(1, 0) },
     uSteelK: { value: 1 },
+    uBand: { value: -1 },   // paint-band pattern = faction style (0-3); -1 none (the Swarm, ground structures)
     uRim: SHU && SHU.uRim ? SHU.uRim : { value: new THREE.Color(0, 0, 0) },
   };
   mat.userData.U = U;
@@ -344,6 +353,10 @@ function makeHullMaterial(ctx, ao = null, SHU = null, ground = false) {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute vec4 nvs;
+attribute vec3 nvu;
+attribute vec4 aHit;
+varying vec4 vHit;
+varying vec3 vNu;
 varying vec3 vLP;
 varying vec3 vLN;
 varying vec4 vNvs;
@@ -354,6 +367,8 @@ varying vec3 vWp;
 varying vec3 vUp;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vLP = position;
+vNu = nvu;
+vHit = aHit;
 vLN = normal;
 vNvs = nvs;`)
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -401,6 +416,32 @@ vec2 nvPlanar(){ vec3 a = abs(vLN); return (a.x > a.y && a.x > a.z) ? vLP.zy : (
 float nvNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(nvHash(i), nvHash(i + vec2(1.0, 0.0)), f.x), mix(nvHash(i + vec2(0.0, 1.0)), nvHash(i + vec2(1.0, 1.0)), f.x), f.y); }
 uniform float uSteelK;
+uniform float uBand;
+varying vec3 vNu;
+varying vec4 vHit;
+float nvB(float x, float a, float b) { float e = max(fwidth(x), 1e-4) * 0.9; return smoothstep(a - e, a + e, x) * (1.0 - smoothstep(b - e, b + e, x)); }
+/** faction paint bands (paint-band pass): large readable areas laid in model space, one pattern per faction style */
+float nvBands() {
+  if (uBand < -0.5 || vNvs.z > 1.5) return 0.0;
+  vec3 n = normalize(vLN);
+  float u = vNu.x, h = vNu.y, z = abs(vNu.z);
+  float top = smoothstep(0.45, 0.7, n.y), side = smoothstep(0.5, 0.75, abs(n.z));
+  float m = 0.0;
+  if (uBand < 0.5) {            // Novara: nose ring + dorsal spine
+    m = max(nvB(u, 0.79, 0.86), nvB(u, 0.18, 0.76) * top * nvB(z, -1.0, 0.15));
+    m = max(m, nvB(u, 0.48, 0.86) * side * nvB(h, 0.4, 0.58));   // and a flank band: the profile stays blue
+  } else if (uBand < 1.5) {     // Orion: twin flank stripes + painted nose tip
+    m = max(nvB(u, 0.14, 0.82) * side * max(nvB(h, 0.36, 0.45), nvB(h, 0.5, 0.55)), nvB(u, 0.91, 1.01));
+    m = max(m, nvB(u, 0.22, 0.8) * top * nvB(z, 0.2, 0.3));          // and twin dorsal stripes (seen from the game camera)
+  } else if (uBand < 2.5) {     // Vael: dorsal chevron + tail band
+    m = max(nvB(u, 0.3, 0.84) * top * nvB(z, -1.0, (u - 0.3) * 0.75), nvB(u, 0.07, 0.14));
+  } else {                      // Nyx: rising flank slash + nose ring
+    m = max(nvB(u, 0.15, 0.88) * side * nvB(h - (0.2 + 0.42 * u), -0.13, 0.13), nvB(u, 0.8, 0.88));
+    m = max(m, nvB(u, 0.25, 0.95) * top * nvB(z - (0.9 - 1.1 * (u - 0.25)), -0.16, 0.16));   // and a wide slash across the back
+    m = max(m, nvB(u, 0.88, 1.01) * top);                                                     // painted bow
+  }
+  return clamp(m, 0.0, 1.0);
+}
 uniform vec3 uRim;
 vec3 diffuseColorTeam = vec3(1.0);
 float nvSeam = 1.0; float nvPanel = 0.5; float nvDet = 1.0; float nvAcc = 0.0; float nvWear = 0.5; vec2 nvCell = vec2(0.0);`)
@@ -411,8 +452,8 @@ diffuseColorTeam = diffuseColor.rgb;
   float pm = max(max(paint.r, paint.g), paint.b);
   vec3 tint = paint / max(pm, 1e-3);
   // critic r1 #1 (toy materials): darker gunmetal, irregular plate sizes, tonal patches, grime and streaks, worn paint
-  vec3 steel = mix(vec3(0.6, 0.62, 0.65), vec3(0.62) * tint, 0.1) * uSteelK;   // metal pass: F0 of steel (was 0.34)   // uSteelK < 1: the Swarm's black chitin
-  nvAcc = step(0.97, vNvs.x);
+  vec3 steel = mix(vec3(0.6, 0.62, 0.65), vec3(0.62) * tint, 0.03) * uSteelK;   // paint bands carry the faction: bare steel stays neutral   // metal pass: F0 of steel (was 0.34)   // uSteelK < 1: the Swarm's black chitin
+  nvAcc = max(step(0.97, vNvs.x), nvBands());
   vec2 uv = nvPlanar() * vNvs.w;                                  // w = plating density per class
   float grp = nvNoise(uv * vec2(0.16, 0.3) + 31.0);               // large plate groups: other alloy / refits
   steel *= mix(0.8, 1.07, smoothstep(0.2, 0.8, grp));
@@ -447,7 +488,7 @@ diffuseColorTeam = diffuseColor.rgb;
   vec3 metal = steel * vNvs.x * 1.25 * mix(1.0, tone, 0.35 + 0.65 * nvDet);
   // worn paint: desaturated, darker, chipped to bare metal on noisy edges of the paint
   float lum = dot(paint, vec3(0.299, 0.587, 0.114));
-  vec3 pc = mix(vec3(lum), paint, 0.8) * 0.55 * (0.95 + 0.1 * nvPanel);   // round 4: the faction colour reads
+  vec3 pc = mix(vec3(lum), paint, 0.88) * 0.68 * (0.95 + 0.1 * nvPanel);   // paint bands: brighter, saturated faction colour
   float chip = smoothstep(0.86, 0.9, nvNoise(uv * 4.3 + 11.0)) * 0.25 * nvDet;   // critic b1 #1: no camo blotches
   vec3 col = mix(metal, mix(pc, metal, chip * 0.8), nvAcc);
   col *= mix(0.86, 1.03, n1);                                     // critic r6 #2: grime calmer, no camo blotches
@@ -461,7 +502,7 @@ diffuseColorTeam = diffuseColor.rgb;
 // graphics pass: polished plates (0.3-0.45) with rougher seams, grime and paint — real metal reflections
 // metal pass: bare plates 0.18-0.34 (sharp studio streaks), each plate its own finish; paint, seams and grime rougher
 // round 4: bare metal 0.36 +-0.08 per plate (broad reflections that cross plates), matte faction paint 0.6
-roughnessFactor = clamp(mix(0.3, 0.6, nvAcc) + (nvPanel - 0.5) * 0.1 + (0.5 - nvWear) * 0.08 + (1.0 - nvSeam) * 0.35, 0.26, 1.0);
+roughnessFactor = clamp(mix(0.3, 0.86, nvAcc) + (nvPanel - 0.5) * 0.1 + (0.5 - nvWear) * 0.08 + (1.0 - nvSeam) * 0.35, 0.26, 1.0);
 // round 3 (critic: small ships flash white): far away a facet cannot be a sharp mirror
 roughnessFactor = max(roughnessFactor, mix(0.5, 0.18, nvDet));`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
@@ -493,6 +534,24 @@ if (vNvs.z > 1.5) { metalnessFactor = 0.95; roughnessFactor = 0.1; }`)
   totalEmissiveRadiance += nvTeam * nvFr * 0.3;
   // close-up pass (critic r2: no back-light): a cool edge light that carves the silhouette out of the dark
   totalEmissiveRadiance += vec3(0.32, 0.5, 0.8) * nvFr * 0.16 * (1.0 - nvAcc * 0.5);
+}
+if (vHit.x > 0.002) {
+  // impact pass: the faces turned towards the shot flash (hot orange on the hull, cyan when the shield takes it)
+  // localised: a hot spot where the shot lands (model space: the side and end facing the shooter), white core, orange rim
+  vec2 ld = vec2(vHit.z, vHit.w);
+  float ll = length(ld);
+  vec2 dn = ll > 0.1 ? ld / ll : vec2(0.0);
+  vec2 cen = vec2(0.5 - 0.32 * dn.x, -0.85 * dn.y);              // (along the length 0..1, lateral -1..1)
+  vec2 dd = vec2((vNu.x - cen.x) * 2.6, (vNu.z - cen.y) * 0.9);
+  float spot = exp(-dot(dd, dd) * 4.0);
+  float face = ll > 0.1 ? smoothstep(-0.2, 0.6, dot(normalize(vLN), -vec3(dn.x, 0.0, dn.y))) : 0.6;
+  float rimH = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 3.0);
+  if (vHit.y > 0.5) {
+    totalEmissiveRadiance += vec3(0.35, 0.85, 1.2) * vHit.x * rimH * 0.9;            // shield: only the outline shimmers
+  } else {
+    vec3 hc = mix(vec3(1.0, 0.42, 0.12), vec3(1.25, 1.1, 0.9), spot * spot);
+    totalEmissiveRadiance += hc * vHit.x * (spot * (0.4 + 0.8 * face) * 1.5 + 0.025);
+  }
 }
 if (vNvs.z > 0.5 && vNvs.z < 1.5) {
   vec3 a = abs(vLN);
@@ -546,7 +605,7 @@ if (vNvs.z > 0.5 && vNvs.z < 1.5) {
     float big = nvNoise(vLP.xz * 0.16 + vLP.y * 0.27 + 3.0);
     float brush = nvNoise(vec2(vLP.x * 0.3, (vLP.y + vLP.z) * 9.0));
     float nvRef = mix(0.85, 1.1, big) * mix(0.96, 1.03, brush);   // round 4: gentle (was a per-plate mosaic)
-    reflectedLight.indirectSpecular *= mix(nvRef, 1.0, nvAcc * 0.6);
+    reflectedLight.indirectSpecular *= mix(nvRef, 0.35, nvAcc);   // matte paint: little environment reflection
     reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular, vec3(0.62));
   }
   reflectedLight.indirectDiffuse *= 0.55;
@@ -579,7 +638,7 @@ if (vNvs.z > 0.5 && vNvs.z < 1.5) {
   }
 }`);
   };
-  mat.customProgramCacheKey = () => 'nv-hull-v15';
+  mat.customProgramCacheKey = () => 'nv-hull-v20';
   return mat;
 }
 
@@ -668,6 +727,8 @@ export function createShipViews(ctx, world) {
   const hullMats = AO.map((ao, mi) => {
     const m = makeHullMaterial(ctx, ao, SHU);
     // the Swarm (critic: "gris-vert clair, pas de la chitine noire"): near-black, glossy, strong reflections
+    const swarmOrArch = SHIPS[SHIP_IDS[Math.floor(mi / NSTYLE)]].swarm || SHIPS[SHIP_IDS[Math.floor(mi / NSTYLE)]].arch;
+    m.userData.U.uBand.value = swarmOrArch ? -1 : mi % NSTYLE;   // paint bands per faction style
     if (SHIPS[SHIP_IDS[Math.floor(mi / NSTYLE)]].swarm) { m.userData.U.uSteelK.value = 0.32; m.roughness = 0.3; m.metalness = 0.3; m.envMapIntensity = 0.7; }   // dark diffuse + sharp highlights (high metalness only mirrored the bright sky)
     return m;
   });
@@ -710,7 +771,7 @@ export function createShipViews(ctx, world) {
   const MIS = Array.from({ length: NMODEL }, (_, i) => i);
   for (const mi of MIS) {
     const md = modelAt(mi);
-    hulls.push(new Inst(group, md.hull, hullMats[mi], true, SH_LAYER));
+    hulls.push(new Inst(group, md.hull, hullMats[mi], true, SH_LAYER, true));
     glows.push(new Inst(group, md.glow, glowMat, true));
   }
   const ENG_N = MIS.map((mi) => modelAt(mi).eng.length / 4);
@@ -888,6 +949,7 @@ export function createShipViews(ctx, world) {
       const n = (h ? nf : tri - nf) * 3;
       const out = new THREE.BufferGeometry();
       for (const name of Object.keys(g.attributes)) {
+        if (name === 'aHit') continue;   // per-instance, not per-vertex
         const a = g.attributes[name], sz = a.itemSize, arr = new a.array.constructor(Math.max(3, n) * sz);
         let o = 0;
         for (let t = 0; t < tri; t++) {
@@ -906,15 +968,37 @@ export function createShipViews(ctx, world) {
   const wreckMats = new Map();   // scorched steel: darker, matte
   function wreckMat(mi) {
     let m = wreckMats.get(mi);
-    if (!m) { m = makeHullMaterial(ctx, AO[mi], SHU); m.userData.U.uSteelK.value = 0.42; m.roughness = 0.8; m.metalness = 0.35; wreckMats.set(mi, m); }
+    if (!m) { m = makeHullMaterial(ctx, AO[mi], SHU); m.userData.U.uBand.value = hullMats[mi].userData.U.uBand.value; m.userData.U.uSteelK.value = 0.42; m.roughness = 0.8; m.metalness = 0.35; wreckMats.set(mi, m); }
     return m;
   }
   const _wq = new THREE.Quaternion(), _wq2 = new THREE.Quaternion(), _wv = new THREE.Vector3(), _wc = new THREE.Color();
   /** sim 'kill' events -> wrecks */
   function consume(events) {
     for (const e of events) {
+      if (e.type === 'hit' && e.shipId != null) {
+        const info = state.get(e.shipId);
+        const sh = info && info.ref;
+        if (!sh || sh.dead) continue;
+        const def = SHIPS[sh.type], sz = def ? def.size : 2, pw = Math.min(1, (e.power || 0) * 6);
+        if (info.kvx === undefined) { info.kx = info.kz = info.kr = info.kvx = info.kvz = info.kvr = 0; info.hit = 0; }
+        info.hit = Math.min(1.6, info.hit + 0.35 + pw * 1.4);
+        info.hitSh = e.shield && !e.hull ? 1 : 0;
+        const d = e.dir || { x: 0, z: 0 }, cy = Math.cos(sh.yaw || 0), sy = Math.sin(sh.yaw || 0);
+        info.hdx = d.x * cy + d.z * sy;            // shot direction in the hull's frame (x forward, z lateral)
+        info.hdz = -d.x * sy + d.z * cy;
+        // jolt: light craft are thrown about, capital ships barely shiver
+        const imp = (0.6 + pw * 9) / Math.sqrt(sz);
+        info.kvx += d.x * imp; info.kvz += d.z * imp;
+        info.kvr += (info.hdz >= 0 ? 1 : -1) * imp * 0.18;
+        // heavy hull hits blow chips and a puff of fire out of the side that was struck
+        if (e.hull && pw > 0.25) {
+          const r = sz * RENDER.shipScale * 0.45;
+          bus.emit('fx:chips', { x: sh.pos.x - d.x * r, y: (sh.pos.y || 0) + 0.3 * sz, z: sh.pos.z - d.z * r, s: sz, power: pw, dx: -d.x, dz: -d.z });
+        }
+        continue;
+      }
       if (e.type !== 'kill' || !e.pos || TI[e.victimType] === undefined) continue;
-      if (wrecks.length >= WRECK_MAX) break;
+      if (wrecks.length >= WRECK_MAX) continue;
       const def = SHIPS[e.victimType];
       if (!def || def.size >= 12) continue;   // nests and dreadnoughts keep their own death
       const mi = modelIndex(e.victimType, e.victimOwner);
@@ -1084,8 +1168,16 @@ export function createShipViews(ctx, world) {
       // hull + glow instance matrix
       const bob = Math.sin(t * 1.6 + s.id * 0.91) * (0.12 + size * 0.02);
       const py2 = py + bob;
-      _q.setFromEuler(_e.set(info.bank, -s.yaw, 0, 'YXZ'));
-      _p.set(px, py2, pz);
+      // impact pass: the hull jolts along the shot and rolls a little, on a damped spring; the hit flash decays fast
+      if (info.kvx !== undefined) {
+        const k = Math.min(dt, 0.05);
+        info.kvx += (-140 * info.kx - 16 * info.kvx) * k; info.kvz += (-140 * info.kz - 16 * info.kvz) * k; info.kvr += (-120 * info.kr - 12 * info.kvr) * k;
+        info.kx += info.kvx * k; info.kz += info.kvz * k; info.kr += info.kvr * k;
+        info.hit *= Math.exp(-11 * dt);
+      }
+      const kx = info.kx || 0, kz = info.kz || 0, kr = info.kr || 0;
+      _q.setFromEuler(_e.set(info.bank + kr, -s.yaw, kr * 0.5, 'YXZ'));
+      _p.set(px + kx, py2, pz + kz);
       _sv.set(sc, sc, sc);
       _mm.compose(_p, _q, _sv);
       const fc = factionCols(s.owner);
@@ -1093,7 +1185,8 @@ export function createShipViews(ctx, world) {
       _cP.r *= 1 + 0.07 * (h1 * 2 - 1);
       _cP.g *= 1 + 0.07 * (h2 * 2 - 1);
       _cP.b *= 1 + 0.07 * (h3 * 2 - 1);
-      hulls[ti].push(_mm, _cP);
+      const hf0 = info.hit || 0;
+      hulls[ti].push(_mm, _cP, hf0 > 0.01 ? Math.min(1.6, hf0) : 0, info.hitSh || 0, info.hdx || 0, info.hdz || 0);
       // battle damage: below 60 % hull a ship trails smoke, then fire, from a few points of its hull (close to the camera only)
       const hf = s.hullMax > 0 ? s.hull / s.hullMax : 1;
       if (hf < 0.6 && !s.piloted) {

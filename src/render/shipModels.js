@@ -917,6 +917,15 @@ export function buildModel(type, style = 0) {
   for (const g of M.glow) g.dispose();
   md.hull.computeBoundingBox();
   md.len = md.hull.boundingBox.max.x - md.hull.boundingBox.min.x;
+  // paint-band pass (2026-12-03): each vertex's position normalised to the model's bounds (x along the length 0..1,
+  // y up 0..1, z lateral -1..1), so the hull shader can lay faction paint bands (nose ring, spine, flank stripes)
+  {
+    const bb = md.hull.boundingBox, P = md.hull.attributes.position, n = P.count;
+    const lx = Math.max(1e-3, bb.max.x - bb.min.x), ly = Math.max(1e-3, bb.max.y - bb.min.y), lz = Math.max(1e-3, Math.max(-bb.min.z, bb.max.z));
+    const u = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { u[i * 3] = (P.getX(i) - bb.min.x) / lx; u[i * 3 + 1] = (P.getY(i) - bb.min.y) / ly; u[i * 3 + 2] = P.getZ(i) / lz; }
+    md.hull.setAttribute('nvu', new THREE.BufferAttribute(u, 3));
+  }
   return md;
 }
 

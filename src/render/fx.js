@@ -1572,6 +1572,21 @@ export function createFx(ctx, world) {
       emitPart(x, y, z, _rnd.x * sp, _rnd.y * sp, _rnd.z * sp, rr(0.3, 0.5), rr(0.3, 0.5), 0, SPARK_HOT[0], SPARK_HOT[1], SPARK_HOT[2]);
     }
   });
+  // 'fx:chips' (impact pass): a heavy hull hit throws hull chips, hot sparks and a puff of fire out of the struck side
+  const offChips = bus.on('fx:chips', ({ x, y, z, s = 2, power = 0.5, dx = 0, dz = 0 }) => {
+    const S3 = Math.min(8, s * RENDER.shipScale * 0.5);
+    const nS = 6 + Math.round(14 * power);
+    for (let k = 0; k < nS; k++) {
+      randDir();
+      const sp = rr(8, 26) * (0.6 + power);
+      emitPart(x, y, z, dx * sp * 0.8 + _rnd.x * sp * 0.6, _rnd.y * sp * 0.5, dz * sp * 0.8 + _rnd.z * sp * 0.6, rr(0.25, 0.55), rr(0.3, 0.6), 0, SPARK_HOT[0], SPARK_HOT[1], SPARK_HOT[2]);
+    }
+    for (let k = 0; k < 1 + Math.round(power * 2); k++) spawnShard(x, y, z, S3 * 0.5);
+    flash(flashPool, x, y, z, 0.18, 0.6 + S3 * 0.4, 1.4 + S3 * 0.8, 1.0, 0.55, 0.2, 0.9);
+    randDir();
+    emitPart(x, y, z, dx * 3 + _rnd.x, _rnd.y + 0.6, dz * 3 + _rnd.z, rr(0.4, 0.7), rr(0.8, 1.4) * (0.5 + S3 * 0.3), 1, 0, 0, 0);
+    emitPart(x, y, z, dx * 2, 0.8, dz * 2, rr(1.4, 2.2), rr(1.2, 2.0) * (0.5 + S3 * 0.35), 2, 0.2, 0.19, 0.18);
+  });
   // 'fx:blast': a wreck half blows up
   const offBlast = bus.on('fx:blast', ({ x, y, z, size = 2 }) => { explode(x, y, z, size, true); if (size >= 3) shakeAt(x, y, z, 0.25, 0.3); });
   /** two hulls rammed each other: a sheet of sparks along the contact, a hot flash, a short shake when close */
@@ -1591,7 +1606,7 @@ export function createFx(ctx, world) {
   }
 
   function dispose() {
-    offBurn(); offBlast();
+    offBurn(); offBlast(); offChips();
     if (disposed) return;
     disposed = true;
     for (const o of owned) {

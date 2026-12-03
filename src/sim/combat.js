@@ -153,7 +153,12 @@ function hurtShip(w, t, dmg, killerOwner, killer) {
   if (dmg > 0) t.hull -= dmg;
   t.lastHitT = w.t;
   if (w.events.length <= HIT_EVENT_CAP) {
-    addEvent(w, { type: 'hit', pos: copyV(t.pos), owner: t.owner, shield: absorbed > 0 });
+    // impact pass (2026-12-03, player: "the impact of shots is not felt on the ships"): which ship, how hard
+    // (share of its total health) and from where, so the renderer can flash, jolt and chip the right hull
+    const tot = absorbed + Math.max(0, dmg), cap = (t.hullMax || 1) + (t.shieldMax || 0);
+    let fx = 0, fz = 0;
+    if (killer && killer.pos) { const dx = t.pos.x - killer.pos.x, dz = t.pos.z - killer.pos.z, l = Math.hypot(dx, dz) || 1; fx = dx / l; fz = dz / l; }
+    addEvent(w, { type: 'hit', pos: copyV(t.pos), owner: t.owner, shield: absorbed > 0, shipId: t.id, power: tot / cap, dir: { x: fx, z: fz }, hull: dmg > 0 });
   }
   if (t.hull <= 0) killShip(w, t, killerOwner, killer);
 }
