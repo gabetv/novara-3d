@@ -10,6 +10,7 @@ import { PLANET_TYPES } from '../data.js';
 import { buildModel } from './shipModels.js';
 import { MODELS } from './surfaceModels.js';
 import { makeMats } from './surfaceModels.js';
+import { envTexture } from './ships.js';
 
 const BERTHS = [-16, 0, 16];
 
@@ -19,9 +20,13 @@ export function createDockView(renderer) {
   const camera = new THREE.PerspectiveCamera(42, window.innerWidth / Math.max(1, window.innerHeight), 0.5, 4000);
   renderer.localClippingEnabled = true;
   const SM = makeMats();
+  // audit pass (critic: "a test object, grey boxes"): reflective steel lit by the ships' space studio environment
+  scene.environment = envTexture(renderer);
   const mats = {
-    frame: new THREE.MeshStandardMaterial({ color: 0x9aa6b4, roughness: 0.5, metalness: 0.3, flatShading: true }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x4a5463, roughness: 0.6, metalness: 0.3, flatShading: true }),
+    frame: new THREE.MeshStandardMaterial({ color: 0x9aa6b4, roughness: 0.32, metalness: 0.75, flatShading: true, envMapIntensity: 0.9 }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x3a4250, roughness: 0.45, metalness: 0.7, flatShading: true, envMapIntensity: 0.8 }),
+    plate: new THREE.MeshStandardMaterial({ color: 0x5c6676, roughness: 0.55, metalness: 0.6, flatShading: true, envMapIntensity: 0.7 }),
+    beam: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 0.45, 0.32), transparent: true, opacity: 0.09, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
     stripe: new THREE.MeshStandardMaterial({ color: 0xf2b134, roughness: 0.5, metalness: 0.2, flatShading: true }),
     lamp: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.6, 1.2) }),
     cyan: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 1.4, 1.6) }),
@@ -86,6 +91,18 @@ export function createDockView(renderer) {
       const tip = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), mats.lamp); tip.position.y = -4.2; arm.add(tip);
       return { g, arm, tip, x };
     });
+    // berth decks: grated plates under each berth with a cyan edge, maintenance gantries on the sides
+    for (const x of BERTHS) {
+      box(11, 0.4, 16, mats.plate, x, -4.6, 0);
+      for (const zz of [-8.1, 8.1]) { const e = box(11, 0.12, 0.12, mats.cyan, x, -4.35, zz); e.scale.x = 1; }
+      for (const sx of [-5.2, 5.2]) { box(0.5, 7, 0.5, mats.dark, x + sx, -1, -6); box(0.5, 7, 0.5, mats.dark, x + sx, -1, 6); box(0.4, 0.4, 12.5, mats.dark, x + sx, 2.4, 0); }
+      for (let k = -2; k <= 2; k++) box(0.25, 0.25, 0.25, mats.lamp, x + (k % 2 ? 5.2 : -5.2), -4.2, k * 3);
+    }
+    // floodlight cones from the upper rail lamps down onto the berths (faint additive volumes)
+    const coneGeo = new THREE.ConeGeometry(4.5, 11, 20, 1, true);
+    for (const x of BERTHS) for (const zz of [-9, 9]) {
+      const cone = new THREE.Mesh(coneGeo, mats.beam); cone.position.set(x, 1.2, zz * 0.62); cone.rotation.x = (zz > 0 ? -1 : 1) * 0.55; dock.add(cone);
+    }
     // the defence platform beside the dock
     const plat = new THREE.Group(); plat.position.set(40, -6, 8); root.add(plat);
     { const d = new THREE.Mesh(new THREE.CylinderGeometry(7, 7.5, 1.4, 6), mats.frame); plat.add(d); const r = new THREE.Mesh(new THREE.TorusGeometry(7.1, 0.15, 4, 6), mats.cyan); r.rotation.x = Math.PI / 2; r.position.y = 0.75; plat.add(r); }
@@ -96,14 +113,21 @@ export function createDockView(renderer) {
     sparkGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
     const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ color: new THREE.Color(2.2, 1.6, 0.8), size: 3, sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     root.add(sparks);
-    st = { p, berths: BERTHS.map(() => ({ item: null, model: null })), cranes, leaving: [], turret, turretHolo, sparks, sp, sv, sl, spHead: 0 };
-    cam.yaw = 0.9; cam.pitch = 0.5; cam.goal = window.innerWidth < 900 ? 70 : 62; cam.dist = cam.goal + 40;
+    st = { p, berths: BERTHS.map(() => ({ item: null, model: null, moored: null })), cranes, leaving: [], turret, turretHolo, sparks, sp, sv, sl, spHead: 0 };
+    const MOOR = ['cruiser', 'frigate', 'bomber'];
+    st.berths.forEach((b, i) => {
+      const m = shipModel(MOOR[i], p.owner);
+      m.plane.constant = 1e6; m.holo.visible = false;
+      m.g.position.set(BERTHS[i], 1, 0); m.g.rotation.y = Math.PI / 2;
+      root.add(m.g); b.moored = m;
+    });
+    cam.yaw = 0.32; cam.pitch = 0.46; cam.goal = window.innerWidth < 900 ? 58 : 50; cam.dist = cam.goal + 30;   // audit: closer, oblique, looking down into the berths
   }
 
   function shipModel(type, owner) {
     const md = buildModel(type, owner >= 0 && owner < 4 ? owner : 0);
     const plane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
-    const hullMat = new THREE.MeshStandardMaterial({ color: 0xb8c2ce, roughness: 0.45, metalness: 0.3, flatShading: true, clippingPlanes: [plane], clipShadows: true });
+    const hullMat = new THREE.MeshStandardMaterial({ color: 0xb8c2ce, roughness: 0.3, metalness: 0.7, flatShading: true, envMapIntensity: 1.0, clippingPlanes: [plane], clipShadows: true });
     const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, clippingPlanes: [plane] });
     const g = new THREE.Group();
     const hull = new THREE.Mesh(md.hull, hullMat), glow = new THREE.Mesh(md.glow, glowMat), holo = new THREE.Mesh(md.hull, mats.holo);
@@ -132,6 +156,7 @@ export function createDockView(renderer) {
         b.model = null;
       }
       b.item = it;
+      if (b.moored) b.moored.g.visible = !it;   // a moored ship waits in an idle berth
       if (it && !b.model) {
         b.model = shipModel(it.ship, p.owner);
         b.model.g.position.set(BERTHS[i], 1, 0); b.model.g.rotation.y = Math.PI / 2;
@@ -176,12 +201,12 @@ export function createDockView(renderer) {
     cam.dist += (cam.goal - cam.dist) * Math.min(1, dt * 3);
     const cp = Math.cos(cam.pitch);
     camera.position.set(Math.sin(cam.yaw) * cp * cam.dist, 2 + Math.sin(cam.pitch) * cam.dist, Math.cos(cam.yaw) * cp * cam.dist);
-    camera.lookAt(4, -1, 0);
+    camera.lookAt(2, 0, 0);
   }
 
   function close() {
     if (!root) return;
-    for (const b of (st ? st.berths : [])) if (b.model) disposeModel(b.model);
+    for (const b of (st ? st.berths : [])) { if (b.model) disposeModel(b.model); if (b.moored) disposeModel(b.moored); }
     for (const L of (st ? st.leaving : [])) disposeModel(L.m);
     scene.remove(root);
     root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });   // (shared ship geometries were disposed above; a second dispose is harmless)

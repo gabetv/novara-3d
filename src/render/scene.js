@@ -890,8 +890,9 @@ export function createScene(container) {
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       mainPass.scene = sc; mainPass.camera = cam;
       const exp = renderer.toneMappingExposure;
-      renderer.toneMappingExposure = 0.95;
-      if (bloom) { bloom.strength = 0.32; bloom.threshold = 0.92; }   // daylight: glow only on lamps, flames and crystals
+      const bs = sc.userData && sc.userData.bloom;   // a scene may ask for its own glow (the hologram room)
+      renderer.toneMappingExposure = bs && bs.exposure ? bs.exposure : 0.95;
+      if (bloom) { bloom.strength = bs ? bs.strength : 0.32; bloom.threshold = bs ? bs.threshold : 0.92; }   // daylight: glow only on lamps, flames and crystals
       composer.render(d);
       if (bloom) { bloom.strength = QUALITY.bloomStrength; bloom.threshold = QUALITY.bloomThreshold; }
       renderer.toneMappingExposure = exp;

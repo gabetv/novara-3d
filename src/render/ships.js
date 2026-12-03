@@ -7,6 +7,7 @@ import { techMult } from '../sim/tech.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { FEATURES, RENDER } from '../config.js';
+import { bus } from '../core/util.js';
 import { SHIPS, SHIP_IDS, FACTIONS, NEUTRAL, SWARM } from '../data.js';
 import { buildModel, STYLE_IDS } from './shipModels.js';
 
@@ -197,7 +198,7 @@ function spaceEnvScene() {
   box(28, 14, -26, 10, 6, 2.2, 2.6, 3.4);
   return sc;
 }
-function envTexture(renderer) {
+export function envTexture(renderer) {
   if (ENV_TEX) return ENV_TEX;
   const pmrem = new THREE.PMREMGenerator(renderer);
   const room = new URLSearchParams(location.search).get('env') === 'room';
@@ -818,13 +819,135 @@ export function createShipViews(ctx, world) {
   }
 
   let rimLook = null;
+  /* ---------- wrecks (2026-12-03, player: "ship explosions"): a dying hull breaks in two burning halves ----------
+   * Each model's hull is split once across its length (triangles sorted by centroid x). The halves drift apart,
+   * tumble, trail fire and smoke from the torn face (fx 'fx:burn'), then blow up ('fx:blast'). Small craft tumble
+   * whole for a moment. Scorched paint through the instance colour; they cast shadows like the ships. */
+  const WRECK_MAX = 48;
+  const wrecks = [];
+  const halfCache = new Map();   // mi -> [back, front] geometries
+  const wreckInst = new Map();   // mi * 2 + half -> Inst
+  function halves(mi) {
+    let hv = halfCache.get(mi);
+    if (hv) return hv;
+    const src = modelAt(mi).hull;
+    const g = src.index ? src.toNonIndexed() : src;
+    g.computeBoundingBox();
+    const bb = g.boundingBox, cut = bb.min.x + (bb.max.x - bb.min.x) * (0.42 + 0.16 * hsh(mi + 0.5));
+    const P = g.attributes.position, tri = P.count / 3;
+    const side = new Uint8Array(tri);
+    let nf = 0;
+    for (let t = 0; t < tri; t++) { const cx = (P.getX(t * 3) + P.getX(t * 3 + 1) + P.getX(t * 3 + 2)) / 3; side[t] = cx > cut ? 1 : 0; nf += side[t]; }
+    hv = [0, 1].map((h) => {
+      const n = (h ? nf : tri - nf) * 3;
+      const out = new THREE.BufferGeometry();
+      for (const name of Object.keys(g.attributes)) {
+        const a = g.attributes[name], sz = a.itemSize, arr = new a.array.constructor(Math.max(3, n) * sz);
+        let o = 0;
+        for (let t = 0; t < tri; t++) {
+          if (side[t] !== h) continue;
+          for (let v = 0; v < 3; v++) for (let c = 0; c < sz; c++) arr[o++] = a.array[(t * 3 + v) * sz + c];
+        }
+        out.setAttribute(name, new THREE.BufferAttribute(arr, sz, a.normalized));
+      }
+      out.userData.cut = cut;
+      return out;
+    });
+    if (g !== src) g.dispose();
+    halfCache.set(mi, hv);
+    return hv;
+  }
+  const wreckMats = new Map();   // scorched steel: darker, matte
+  function wreckMat(mi) {
+    let m = wreckMats.get(mi);
+    if (!m) { m = makeHullMaterial(ctx, AO[mi], SHU); m.userData.U.uSteelK.value = 0.42; m.roughness = 0.8; m.metalness = 0.35; wreckMats.set(mi, m); }
+    return m;
+  }
+  const _wq = new THREE.Quaternion(), _wq2 = new THREE.Quaternion(), _wv = new THREE.Vector3(), _wc = new THREE.Color();
+  /** sim 'kill' events -> wrecks */
+  function consume(events) {
+    for (const e of events) {
+      if (e.type !== 'kill' || !e.pos || TI[e.victimType] === undefined) continue;
+      if (wrecks.length >= WRECK_MAX) break;
+      const def = SHIPS[e.victimType];
+      if (!def || def.size >= 12) continue;   // nests and dreadnoughts keep their own death
+      const mi = modelIndex(e.victimType, e.victimOwner);
+      const big = def.size >= 2.8, yaw = e.yaw || 0;
+      const fx = Math.cos(yaw), fz = Math.sin(yaw);
+      const v = e.vel || { x: 0, y: 0, z: 0 };
+      halves(mi);
+      for (let h = 0; h < 2; h++) {
+        const dir = h ? 1 : -1;
+        const sep = big ? 3 + def.size * 0.9 : 0.6;   // the halves fly clearly apart (drag slows them)
+        const ax = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+        const life = big ? (h ? 2.2 : 3.2) + Math.random() * 1.4 + def.size * 0.15 : 0.7 + Math.random() * 0.6;
+        wrecks.push({
+          mi, h, owner: e.victimOwner, size: def.size, big,
+          pos: new THREE.Vector3(e.pos.x, e.pos.y || 0, e.pos.z),
+          vel: new THREE.Vector3(v.x * 0.55 + fx * dir * sep, (Math.random() - 0.3) * (big ? 1.2 : 3), v.z * 0.55 + fz * dir * sep),
+          q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -yaw, 0, 'YXZ')),
+          axis: ax, spin: (big ? 0.5 + Math.random() * 0.7 : 2.5 + Math.random() * 3) * (Math.random() < 0.5 ? -1 : 1) / Math.sqrt(def.size * 0.6),
+          t: 0, life, burn: 0,
+        });
+        if (!big && h === 0) { wrecks[wrecks.length - 1].solo = true; }   // a fighter tumbles whole: its two halves move as one
+      }
+      if (!big) { const a = wrecks[wrecks.length - 2], b = wrecks[wrecks.length - 1]; b.vel.copy(a.vel); b.spin = a.spin; b.axis = a.axis; b.life = a.life; }
+      else {
+        // the hull bursts open: fireballs along the length (outside the halves, so they are not hidden inside the hull)
+        const L = (modelAt(mi).len || 4) * RENDER.shipScale;
+        for (let k = 0; k < 3; k++) {
+          const u = (k - 1) * 0.32 * L, up = 0.25 * def.size;
+          bus.emit('fx:blast', { x: e.pos.x + fx * u, y: (e.pos.y || 0) + up, z: e.pos.z + fz * u, size: def.size * (k === 1 ? 0.5 : 0.32) });
+        }
+      }
+    }
+  }
+  function stepWrecks(dt) {
+    const used = new Set();
+    for (const k of wreckInst.keys()) wreckInst.get(k).begin();
+    for (let i = wrecks.length - 1; i >= 0; i--) {
+      const r = wrecks[i];
+      r.t += dt;
+      r.pos.addScaledVector(r.vel, dt);
+      r.vel.multiplyScalar(Math.exp(-(r.big ? 0.45 : 0.15) * dt));
+      _wq2.setFromAxisAngle(r.axis, r.spin * dt);
+      r.q.premultiply(_wq2);
+      const sc = RENDER.shipScale;
+      const cut = halves(r.mi)[r.h].userData.cut;
+      // the torn face, in world space
+      _wv.set(cut, 0, 0).multiplyScalar(sc).applyQuaternion(r.q).add(r.pos);
+      r.burn -= dt;
+      if (r.burn <= 0) {
+        r.burn = r.big ? 0.05 + 0.05 * Math.random() : 0.08;
+        bus.emit('fx:burn', { x: _wv.x, y: _wv.y, z: _wv.z, s: r.size, heat: 1 - r.t / r.life });
+      }
+      if (r.t >= r.life) {
+        bus.emit('fx:blast', { x: r.big ? _wv.x : r.pos.x, y: r.big ? _wv.y : r.pos.y, z: r.big ? _wv.z : r.pos.z, size: r.big ? r.size * 0.75 : r.size * 0.6 });
+        wrecks.splice(i, 1);
+        continue;
+      }
+      const key = r.mi * 2 + r.h;
+      let inst = wreckInst.get(key);
+      if (!inst) { inst = new Inst(group, halves(r.mi)[r.h], wreckMat(r.mi), true, SH_LAYER); wreckInst.set(key, inst); inst.reserve(WRECK_MAX); inst.begin(); }
+      if (!used.has(key)) used.add(key);
+      if (inst.n >= inst.cap) continue;
+      _sv.set(sc, sc, sc);
+      _mm.compose(r.pos, r.q, _sv);
+      // scorched: the paint darkens as it burns
+      const fc = factionCols(r.owner);
+      const k = 0.55 - 0.3 * Math.min(1, r.t / 1.5);
+      inst.push(_mm, _wc.copy(fc.paint).multiplyScalar(k));
+    }
+    for (const inst of wreckInst.values()) inst.end();
+  }
+
   function update(w, dt) {
     if (!w) return;
     if (ctx.look && ctx.look !== rimLook) { rimLook = ctx.look; SHU_ALL.uRim.value.set(ctx.look.a).lerp(new THREE.Color(0.7, 0.8, 1.0), 0.45).multiplyScalar(0.3); }
     const alpha = w.alpha ?? 1;
     const t = w.t;
     frame++;
-    if (w !== lastWorld) { state.clear(); lastWorld = w; lastRec = -1e9; }
+    if (w !== lastWorld) { state.clear(); lastWorld = w; lastRec = -1e9; wrecks.length = 0; }
     const ships = w.ships;
     const engOn = FEATURES.engineTrails;
 
@@ -925,6 +1048,22 @@ export function createShipViews(ctx, world) {
       _cP.g *= 1 + 0.07 * (h2 * 2 - 1);
       _cP.b *= 1 + 0.07 * (h3 * 2 - 1);
       hulls[ti].push(_mm, _cP);
+      // battle damage: below 60 % hull a ship trails smoke, then fire, from a few points of its hull (close to the camera only)
+      const hf = s.hullMax > 0 ? s.hull / s.hullMax : 1;
+      if (hf < 0.6 && !s.piloted) {
+        const ddx = px - cp.x, ddy = py2 - cp.y, ddz = pz - cp.z;
+        if (ddx * ddx + ddy * ddy + ddz * ddz < 650 * 650) {
+          info.smk = (info.smk ?? hsh(s.id) * 0.3) - dt;
+          if (info.smk <= 0) {
+            const dmg = 1 - hf / 0.6;
+            info.smk = 0.16 - 0.1 * dmg;
+            const L = modelAt(ti).len || 1, pick = (info.smkN = ((info.smkN || 0) + 1) % 3);
+            const hp = hsh(s.id * 3.1 + pick);
+            _wv.set((hp - 0.5) * L * 0.7, 0.15 * L * hsh(s.id + pick), (hsh(s.id * 1.7 + pick) - 0.5) * L * 0.25).multiplyScalar(sc).applyQuaternion(_q).add(_p);
+            bus.emit('fx:burn', { x: _wv.x, y: _wv.y, z: _wv.z, s: size * 1.1, heat: dmg, dmg: true });
+          }
+        }
+      }
 
       // status: disabled (IEM) ships blink their glow at x0.2 and their engines with it; afterburner or pilot boost
       const disabled = (s.disabledUntil ?? -1e9) > t;
@@ -1054,7 +1193,8 @@ export function createShipViews(ctx, world) {
 
     // flush
     for (let k = 0; k < NMODEL; k++) { hulls[k].end(); glows[k].end(); }
-    renderShadow(total > 0);
+    stepWrecks(dt);
+    renderShadow(total > 0 || wrecks.length > 0);
     flames.end();
     plumes.end(); navs.end(); chev.end(); pHalo.end(); pRing.end(); teamRings.end();
     rings.end(); barBg.end(); barFill.end();
@@ -1107,6 +1247,10 @@ export function createShipViews(ctx, world) {
   }
 
   function dispose() {
+    for (const i of wreckInst.values()) i.dispose();
+    for (const m of wreckMats.values()) m.dispose();
+    for (const hv of halfCache.values()) for (const g of hv) g.dispose();
+    wrecks.length = 0;
     for (const i of hulls) i.dispose();
     for (const i of glows) i.dispose();
     flames.dispose(); rings.dispose(); barBg.dispose(); barFill.dispose();
@@ -1125,5 +1269,5 @@ export function createShipViews(ctx, world) {
     lastWorld = null;
   }
 
-  return { update, dispose, pick, positionOf };
+  return { update, dispose, pick, positionOf, consume };
 }

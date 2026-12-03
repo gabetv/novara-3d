@@ -277,6 +277,7 @@ function advance(dt, skipRender) {
       else if (ev.type === 'happening' && ev.kind === 'architects' && ev.pos) cinema.architects(ev.pos, world.planets[ev.planetId] ? world.planets[ev.planetId].name : '');
     }
     if (bcam && mode === 'play' && !surfaceOn && !dockOn) bcam.consume(world.events);
+    if (views.ships.consume && !surfaceOn && !dockOn) views.ships.consume(world.events);   // wrecks
     views.fx.consume(world.events);
     hud.consume(world.events);
     if (audio) { try { audio.consume(world.events, world); audio.update(dt, ctx.camera, world); } catch (e) { console.error('[audio]', e); } }

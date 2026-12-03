@@ -623,7 +623,7 @@ export function createFx(ctx, world) {
     if (!secondary && (size || 0) >= 4) shakeFor(x, y, z, size);
     // orange fireball flash and a faint orange shock ring (no white veil)
     // readability pass: smaller fireball flash, faint shock ring (the fight must stay readable through it)
-    flash(flashPool, x, y, z, 0.4, 1.4 + s * 1.0, 3 + s * 1.5, 1.0, 0.5, 0.16, 1.2);
+    flash(flashPool, x, y, z, 0.4, 1.4 + s * 1.0, 3 + s * 1.5, 1.0, 0.45, 0.12, 0.85);   // audit: orange core, no white-out
     ring(x, y, z, 0.5, 0.5 + s * 0.3, 2 + s * 1.6, 1.0, 0.5, 0.2, 0.3, false);
     // dense fireball: particles that start orange, turn red, then become smoke
     const nFire = Math.min(60, 10 + Math.round(s * 3));
@@ -1324,6 +1324,7 @@ export function createFx(ctx, world) {
           break;
         }
         case 'hit': hit(e); break;
+        case 'collide': onCollide(e); break;
         case 'explode': if (e.pos) explode(e.pos.x, e.pos.y, e.pos.z, e.size || 2, false); break;
         case 'spawn': onSpawn(e); break;
         case 'captured': onCaptured(e); break;
@@ -1552,7 +1553,45 @@ export function createFx(ctx, world) {
     pMat.uniforms.uScale.value = canvas.height * 0.5 / Math.tan(THREE.MathUtils.degToRad(camera.fov) * 0.5);
   }
 
+  /* ---------- wrecks, battle damage and collisions (2026-12-03) ---------- */
+  // 'fx:burn': one puff from a burning wreck face or a damaged hull (render/ships.js); heat 1 = fresh fire, 0 = smoke
+  const offBurn = bus.on('fx:burn', ({ x, y, z, s = 2, heat = 1, dmg = false }) => {
+    const S2 = Math.min(10, s * RENDER.shipScale * 0.35);
+    if (heat > 0.15 || !dmg) {
+      for (let k = 0; k < (dmg ? 1 : 2); k++) {
+        randDir();
+        emitPart(x + _rnd.x * S2 * 0.2, y + _rnd.y * S2 * 0.2, z + _rnd.z * S2 * 0.2,
+          _rnd.x * 1.5, _rnd.y * 1.5 + 0.6, _rnd.z * 1.5, rr(0.35, 0.6), rr(0.6, 1.1) * (0.5 + S2 * 0.35) * (0.5 + 0.5 * heat), 1, 0, 0, 0);
+      }
+    }
+    randDir();
+    emitPart(x, y, z, _rnd.x * 1.2, _rnd.y * 1.2 + 0.8, _rnd.z * 1.2, rr(1.6, 2.8), rr(1.5, 2.4) * (0.6 + S2 * 0.45), 2, 0.2, 0.19, 0.18);
+    if (!dmg && Math.random() < 0.25) {   // a few hot sparks from the torn metal
+      randDir();
+      const sp = rr(6, 14);
+      emitPart(x, y, z, _rnd.x * sp, _rnd.y * sp, _rnd.z * sp, rr(0.3, 0.5), rr(0.3, 0.5), 0, SPARK_HOT[0], SPARK_HOT[1], SPARK_HOT[2]);
+    }
+  });
+  // 'fx:blast': a wreck half blows up
+  const offBlast = bus.on('fx:blast', ({ x, y, z, size = 2 }) => { explode(x, y, z, size, true); if (size >= 3) shakeAt(x, y, z, 0.25, 0.3); });
+  /** two hulls rammed each other: a sheet of sparks along the contact, a hot flash, a short shake when close */
+  function onCollide(e) {
+    const p = e.pos;
+    if (!p) return;
+    const s = Math.min(8, (e.size || 2) * RENDER.shipScale * 0.5), pw = Math.min(1, (e.power || 10) / 40);
+    flash(flashPool, p.x, p.y, p.z, 0.25, 1 + s * 0.6, 2.5 + s * 1.5, 1.0, 0.7, 0.35, 1.3);
+    const n = 14 + Math.round(26 * pw);
+    for (let k = 0; k < n; k++) {
+      randDir();
+      const sp = rr(10, 34) * (0.6 + pw);
+      emitPart(p.x, p.y, p.z, _rnd.x * sp, _rnd.y * sp * 0.5, _rnd.z * sp, rr(0.25, 0.7), rr(0.3, 0.7), 0, SPARK_HOT[0], SPARK_HOT[1] * 1.1, SPARK_HOT[2]);
+    }
+    for (let k = 0; k < 3; k++) spawnShard(p.x, p.y, p.z, s * 0.6);
+    if (pw > 0.3) shakeAt(p.x, p.y, p.z, 0.15 + 0.3 * pw, 0.3);
+  }
+
   function dispose() {
+    offBurn(); offBlast();
     if (disposed) return;
     disposed = true;
     for (const o of owned) {

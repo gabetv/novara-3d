@@ -408,7 +408,7 @@ export function createSurfaceView(renderer) {
       for (let i = LM.smoke.length - 1; i >= 0; i--) { const s = LM.smoke[i]; s.position.addScaledVector(s.userData.v, dt); s.scale.multiplyScalar(1 + dt * 0.35); if (s.position.y > LM.at.y + 16) { root.remove(s); s.geometry.dispose(); LM.smoke.splice(i, 1); } }
     } else if (LM && LM.kind === 'float') LM.g.position.y = LM.y0 + 0.6 * Math.sin(time * 0.8);
     else if (LM && LM.kind === 'tree') LM.firefly.position.set(1.5 * Math.cos(time * 0.7), 5 + Math.sin(time * 1.3), 1.5 * Math.sin(time * 0.7));
-    if (descent > 0) { descent = Math.max(0, descent - dt); cam.pitch = (cityView ? 0.5 : 0.63) + 0.75 * Math.pow(descent / DESCENT, 2); }
+    if (descent > 0) { descent = Math.max(0, descent - dt); cam.pitch = (cityView ? 0.38 : 0.63) + 0.75 * Math.pow(descent / DESCENT, 2); }
     for (let i = built.puffs.length - 1; i >= 0; i--) {
       const P2 = built.puffs[i]; P2.t += dt;
       for (const s of P2.g.children) { const v = s.userData.v; s.position.x += v[0] * dt; s.position.y += v[1] * dt; s.position.z += v[2] * dt; s.scale.setScalar(1 + P2.t * 1.5); }
@@ -431,7 +431,7 @@ export function createSurfaceView(renderer) {
     const cp = Math.cos(cam.pitch);
     camera.position.set(cam.tx + Math.sin(cam.yaw) * cp * cam.dist, Math.sin(cam.pitch) * cam.dist, cam.tz + Math.cos(cam.yaw) * cp * cam.dist);
     if (landing && landing.look) camera.lookAt(landing.look);
-    else if (launch && launch.look) camera.lookAt(launch.look); else camera.lookAt(cam.tx, cityView ? 25 : -2.5, cam.tz);   // the city's spire fits in the frame   // aim a little below the deck: the island sits mid-frame
+    else if (launch && launch.look) camera.lookAt(launch.look); else camera.lookAt(cam.tx, cityView ? 31 : -2.5, cam.tz);   // the city's spire fits in the frame   // aim a little below the deck: the island sits mid-frame
     if (!launch && !landing) cam.yaw += dt * 0.012;   // a slow drift: the colony is alive
   }
 
@@ -541,7 +541,7 @@ export function createSurfaceView(renderer) {
   /* -- camera input from the UI -- */
   function orbit(dx, dy) { cam.yaw -= dx * 0.006; cam.pitch = Math.max(0.28, Math.min(1.35, cam.pitch + dy * 0.004)); }
   function zoom(k) { cam.goalDist = Math.max(22, Math.min(110, cam.goalDist * k)); }
-  function focusTile(i) { if (!built || i == null) return; if (i < 0) { cam.tx = CITY_AT.x + 6; cam.tz = CITY_AT.z + 8; cam.goalDist = 88; cam.pitch = 0.5; cityView = true; return; } if (cityView) { cityView = false; cam.goalDist = window.innerWidth < 900 ? 54 : 57; cam.pitch = 0.63; }   // back from the city to the island
+  function focusTile(i) { if (!built || i == null) return; if (i < 0) { cam.tx = CITY_AT.x + 6; cam.tz = CITY_AT.z + 8; cam.goalDist = 112; cam.pitch = 0.38; cityView = true; return; } if (cityView) { cityView = false; cam.goalDist = window.innerWidth < 900 ? 54 : 57; cam.pitch = 0.63; }   // back from the city to the island
     const c = tileCentre(i); cam.tx += (c.x - cam.tx) * 0.5; cam.tz += (c.z - cam.tz) * 0.5; }
   // phase 2: arriving from orbit, the camera falls from high above the clouds down to the colony
   const DESCENT = 2.6;
@@ -551,7 +551,7 @@ export function createSurfaceView(renderer) {
   return {
     scene, camera,
     get planetId() { return built ? built.p.id : null; },
-    open(w, p, fromOrbit) { build(w, surfaceOf(w, p) && p); reset(fromOrbit); if (built && built.city) { cam.tx = -32; cam.tz = -44; cam.goalDist = 90; cam.pitch = 0.5; cityView = true; } },
+    open(w, p, fromOrbit) { build(w, surfaceOf(w, p) && p); reset(fromOrbit); if (built && built.city) { cam.tx = -32; cam.tz = -44; cam.goalDist = 112; cam.pitch = 0.38; cityView = true; } },   // audit: the whole spire in frame
     get descending() { return descent > 0; },
     close() { clear(); launch = null; },
     update, pick, select, hint, orbit, zoom, focusTile, startLaunch, startLanding,

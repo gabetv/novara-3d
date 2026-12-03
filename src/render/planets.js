@@ -1289,8 +1289,8 @@ uniform float uNear;`)
     const camD = clamp(_camDir.y < -1e-3 ? -ctx.camera.position.y / _camDir.y : 800, 30, 3000);
     BELT_NEAR.value = Math.max(25, camD * 0.6);
     ringK = 0.4 + 0.6 * sstep(150, 700, camD);
-    const lk = 2.0 + 0.5 * Math.sin(time * 1.6); // HDR lava pulse (blooms)
-    mats.lava.color.setRGB(lk, 0.48 * lk, 0.16 * lk);
+    const lk = 1.2 + 0.25 * Math.sin(time * 1.6); // lava pulse (audit: was 2-2.5, clipped 40 % of the disc to white)
+    mats.lava.color.setRGB(lk, 0.4 * lk, 0.1 * lk);
     for (const v of views) updateView(v, w, dt, alpha);
     // exploration pass: the belt holds solid sim rocks now, so the decorative rocks stay put (no drift through them)
   }

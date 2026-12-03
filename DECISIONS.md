@@ -402,3 +402,32 @@ intéressant, une zone 3D où l'on construit vaisseaux et tourelles en vue proch
   - capital ships die in a chain of 3 (cruisers, frigates) to 5 (destroyers) blasts.
 - Setting in the help panel: "Caméra de combat : automatique / sur demande".
 - Dev rig: `tools/battle-test.js` (`setup`, `gallery`, `sheet`) plays a seeded fight and saves one frame per shot to `tools/shots/`.
+
+## 2026-12-03 — Wrecks, ramming, battle damage, diplomacy room, 3D audit
+- Wrecks (`render/ships.js`, fed by the sim 'kill' event, which now carries the ship's yaw and velocity):
+  - each model's hull is split once across its length (triangles sorted by centroid);
+  - a dying hull of size 2.8 or more breaks into two scorched halves (darker, matte steel) that fly apart, tumble, and trail fire, smoke and sparks from the torn face;
+  - they blow up after 2 to 5 s;
+  - at the moment of death, three fireballs burst along the hull, outside the halves so they are not hidden inside it;
+  - small craft tumble whole for a moment, then pop;
+  - at most 48 wrecks, and they cast shadows like the ships.
+- Battle damage: below 60 % hull a ship trails smoke and then fire from a few points of its hull (fx 'fx:burn'), only within 650 units of the camera.
+- Ramming (`sim/combat.js`):
+  - hostile hulls that overlap while closing at more than 3 u/s both take damage: 1.6 × closing speed × the other's mass share (size²) × the other's size;
+  - they are pushed apart, the lighter hull moving more, and each ship can be bumped once every 0.8 s;
+  - contact radius is 0.72 × the sum of the sizes (hulls are drawn ×1.8), found through a fine 13-unit hash;
+  - a 'collide' event shows a sheet of sparks, a hot flash, a few plates and a short shake;
+  - measured cost: 0.85 ms per step with 600 ships packed (combat perf test: under 3 ms).
+  - A fighter ramming a cruiser at 37 u/s dies and the cruiser loses 12 hull. In normal fights ships keep weapon range, so rams stay rare.
+- Battle camera fixes: wider berth around capital hulls; a shot is cut when a hull hides the hero or the sun fills the lens for half a second; the title counts both fleets within 150 units.
+- Diplomacy room rebuilt (`render/hologram.js`):
+  - the room: a command deck in front of a curved viewport on open space (the empire's star and a planet with an atmosphere rim), two banks of slanted consoles with living screens, a floor with glowing seams and a light pool, and a hexagonal holo-table with a turning map of the system;
+  - the leaders: rounder busts with upper arms, a skull and jaw, nose and eyes; each one scans in from the table up inside a projection beam, with slice glitches and rising motes; the alliance bridge is a braided arc;
+  - a scene may now set its own bloom and exposure for `ctx.renderOther` (`scene.userData.bloom`).
+- 3D audit (fresh critic, 21 captures): verdict "non". Fixed after it:
+  - the volcanic lava pulse was 2 to 2.5 and clipped about 40 % of the disc to white; it is now 1.2 ± 0.25;
+  - explosion flashes are orange instead of white;
+  - the Architects' city camera (distance 112, pitch 0.38) shows the whole spire;
+  - the shipyard has reflective steel lit by the ships' environment, berth decks with lit edges, floodlight cones, and a moored ship in each idle berth; its camera is closer and oblique;
+  - the hologram busts are rounder.
+- Still open from the audit: hulls read as matte plastic up close; the strategic view (planets about 4.5 % of the width, the fog of war a black blob); planets seen from orbit (washed-out facets, no night side); the shipyard is still a truss cage without robot arms; the city towers have no lit windows; the desert colours.

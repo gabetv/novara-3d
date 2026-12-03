@@ -135,7 +135,8 @@ function killShip(w, t, killerOwner, killer) {
   addEvent(w, { type: 'explode', pos: copyV(t.pos), size: def ? def.size : 2, owner: t.owner });
   // lead (ENGAGE.md): kill credit for veterancy, command energy, objectives and the kill feed
   addEvent(w, { type: 'kill', killerId: killer ? killer.id : null, killerOwner, killerType: killer ? killer.type : null,
-    victimId: t.id, victimType: t.type, victimOwner: t.owner, pos: copyV(t.pos), piloted: !!(killer && killer.piloted) });
+    victimId: t.id, victimType: t.type, victimOwner: t.owner, pos: copyV(t.pos), piloted: !!(killer && killer.piloted),
+    yaw: t.yaw || 0, vel: copyV(t.vel || { x: 0, y: 0, z: 0 }) });   // the wreck keeps the ship's heading and drift
   if (killerOwner === 0 && t.owner !== 0) w.stats.kills++;
   if (t.owner === 0) w.stats.shipsLost++;
 }
@@ -432,10 +433,68 @@ function updateOutcome(w) {
 /* ---------- public API ---------- */
 
 /** Advance combat by dt seconds. Ships must already be moved (units.js) for this step. */
+/* ---------- collisions (2026-12-03, player: "collision damage") ----------
+ * Hostile hulls that overlap while closing in ram each other: both take damage scaled by the closing speed and by the
+ * other's mass (size²), they are pushed apart, and a 'collide' event shows the sparks. Same-owner ships never touch
+ * (units.js keeps them apart). One bump per ship per 0.8 s. */
+const BUMP_K = 1.6;
+const BC = 13, BB = 4096;                      // fine hash for contacts (cell >= the largest contact radius, ~12.2)
+const bHead = new Int32Array(BB);
+let bNext = new Int32Array(1024);
+const bKey = (cx, cz) => ((cx * 73856093) ^ (cz * 19349663)) & (BB - 1);
+function collisions(w) {
+  const ships = w.ships, n = ships.length;
+  if (bNext.length < n) bNext = new Int32Array(n * 2);
+  bHead.fill(-1);
+  for (let i = 0; i < n; i++) {
+    const s = ships[i];
+    if (s.dead) continue;
+    const k = bKey(Math.floor(s.pos.x / BC), Math.floor(s.pos.z / BC));
+    bNext[i] = bHead[k]; bHead[k] = i;
+  }
+  for (let i = 0; i < n; i++) {
+    const a = ships[i];
+    if (a.dead || (a.bumpT || -1e9) > w.t) continue;
+    const da = SHIPS[a.type];
+    if (!da || da.size >= 12) continue;
+    const cx = Math.floor(a.pos.x / BC), cz = Math.floor(a.pos.z / BC);
+    let hit = false;
+    for (let ci = -1; ci <= 1 && !hit; ci++) for (let cj = -1; cj <= 1 && !hit; cj++) {
+      for (let j = bHead[bKey(cx + ci, cz + cj)]; j !== -1; j = bNext[j]) {
+        if (j <= i) continue;
+        const b = ships[j];
+        if (b.dead || b.owner === a.owner || !isEnemy(a.owner, b.owner) || (b.bumpT || -1e9) > w.t) continue;
+        const db = SHIPS[b.type];
+        if (!db || db.size >= 12) continue;
+        const r = (da.size + db.size) * 0.72;   // the hulls are drawn x1.8: contact about where they visibly touch
+        const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, dz = b.pos.z - a.pos.z;
+        const d2v = dx * dx + dy * dy + dz * dz;
+        if (d2v >= r * r) continue;
+        const d = Math.sqrt(d2v) || 1e-3, nx = dx / d, ny = dy / d, nz = dz / d;
+        const va = a.vel || { x: 0, y: 0, z: 0 }, vb = b.vel || { x: 0, y: 0, z: 0 };
+        const closing = -((vb.x - va.x) * nx + (vb.y - va.y) * ny + (vb.z - va.z) * nz);
+        if (closing < 3) continue;
+        const ma = da.size * da.size, mb = db.size * db.size, mt = ma + mb;
+        hurtShip(w, a, BUMP_K * closing * (mb / mt) * db.size, b.owner, b);
+        hurtShip(w, b, BUMP_K * closing * (ma / mt) * da.size, a.owner, a);
+        // push apart by the overlap, the lighter hull moves more
+        const over = r - d;
+        a.pos.x -= nx * over * (mb / mt); a.pos.z -= nz * over * (mb / mt);
+        b.pos.x += nx * over * (ma / mt); b.pos.z += nz * over * (ma / mt);
+        a.bumpT = b.bumpT = w.t + 0.8;
+        addEvent(w, { type: 'collide', pos: { x: a.pos.x + nx * d * 0.5, y: a.pos.y + ny * d * 0.5, z: a.pos.z + nz * d * 0.5 }, size: Math.min(da.size, db.size), power: closing, a: a.id, b: b.id });
+        hit = true;
+        break;
+      }
+    }
+  }
+}
+
 export function stepCombat(w, dt) {
   PACT = 0;
   for (const f of w.factions) if (f.id > 0 && f.alive && f.ai && f.ai.pact) PACT |= 1 << f.id;
   buildGrid(w);
+  collisions(w);
   const ships = w.ships;
   for (let i = 0; i < ships.length; i++) {
     const s = ships[i];

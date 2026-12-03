@@ -152,7 +152,7 @@ export function createBattleCam({ hudRoot, ctx, getWorld, getControls }) {
       }
       // the title counts every ship of both sides around the fight, not only those already in a duel
       let nA = 0, nB = 0;
-      const R2 = (battle.R + 60) ** 2;
+      const R2 = Math.max(150, battle.R * 2.2) ** 2;
       for (const s of w.ships) {
         if (s.dead || (s.pos.x - battle.c.x) ** 2 + (s.pos.z - battle.c.z) ** 2 > R2) continue;
         if (s.owner === 0) nA++; else if (s.owner >= 0) nB++;
@@ -310,6 +310,12 @@ export function createBattleCam({ hudRoot, ctx, getWorld, getControls }) {
     if (sh.type === 'chase' || sh.type === 'two' || sh.type === 'kill') {
       gLook.x += Math.sin(clock * 1.3) * 0.25; gLook.y += Math.sin(clock * 1.7 + 1) * 0.18;
     }
+    // guards: a hull between the lens and the hero, or the sun in the lens, for half a second -> cut
+    if (!snap && sh.type !== 'after' && sh.type !== 'kill' && sh.type !== 'establish') {
+      const bad = sunCos(eye, look) > 0.86 || ((sh.type === 'chase' || sh.type === 'two' || sh.type === 'flyby') && sh.anchor && blocked(eye.x, eye.y, eye.z, gLook.x, gLook.y, gLook.z));
+      sh.badT = bad ? (sh.badT || 0) + dt : 0;
+      if (sh.badT > 0.5 && sh.t > 0.8) sh.dur = Math.min(sh.dur, sh.t + 0.05);
+    }
     avoidBodies(gEye);
     if (snap) { eye.copy(gEye); look.copy(gLook); fov = gFov; roll = gRoll; snap = false; } else {
       eye.lerp(gEye, damp(eyeK, dt)); look.lerp(gLook, damp(lookK, dt));
@@ -360,7 +366,7 @@ export function createBattleCam({ hudRoot, ctx, getWorld, getControls }) {
   function avoidBodies(p) {
     if (battle) for (const m of battle.members) {
       if (m.dead) continue;
-      const r = size(m) * 0.9 + 2;
+      const r = size(m) * (size(m) >= 6 ? 1.35 : 0.9) + 2;   // long capital hulls need a wider berth
       const dx = p.x - m.pos.x, dy = p.y - m.pos.y, dz = p.z - m.pos.z, d = Math.hypot(dx, dy, dz);
       if (d < r && d > 1e-3) p.set(m.pos.x + dx * r / d, m.pos.y + dy * r / d, m.pos.z + dz * r / d);
     }
