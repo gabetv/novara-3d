@@ -117,7 +117,7 @@ function resolve(w, ex) {
     msg = tx('ex.lost', { p: p.name });
   } else if (roll < 0.24 && p.owner !== 0) {
     // trouble: raiders drop on the ships in orbit (the reward is still there)
-    const foe = w.factions.filter((x) => x.alive && !x.player)[0];
+    const foe = w.factions.filter((x) => x.alive && !x.player && !(x.ai && x.ai.pact))[0];   // audit: never an ally
     if (foe) {
       const ids = [];
       for (let i = 0; i < 3 + Math.floor(w.t / 300); i++) {

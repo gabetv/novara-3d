@@ -503,7 +503,7 @@ export function createSimple(hud, H) {
       else body += `<div class="sb-row"><button class="sbig attack ch-${c}" data-sact="attack">${icon('ship')}<b>${esc(t('simple.attack', { n }))}</b></button></div>`;
       body += `<button class="ss-det" data-act="surface">${esc(t('hud.visit'))}</button>`;   // phase 2: visit any discovered world
     }
-    const det = own ? `<div class="ss-foot"><button class="ss-det" data-act="surface">${esc(t('hud.surf'))}</button><button class="ss-det" data-sact="details">${esc(t('simple.details'))}</button></div>` : '';
+    const det = own ? `<div class="ss-foot"><button class="ss-det" data-act="surface">${esc(t('hud.surf'))}</button>${shipyardLevel(p) > 0 ? `<button class="ss-det" data-act="dock">${esc(t('dk.btn'))}</button>` : ''}<button class="ss-det" data-sact="details">${esc(t('simple.details'))}</button></div>` : '';
     return `<section class="hud-panel simple-sheet">${head}<div class="ss-body">${body}</div>${det}</section>`;
   }
 

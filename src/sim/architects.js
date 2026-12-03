@@ -46,7 +46,7 @@ addStrings({
 });
 
 export const ROOMS = ['control', 'shield', 'arch', 'archives', 'yard'];
-const COST = { control: 60, shield: 120, arch: 150, archives: 100, yard: 160 };
+const COST = { control: 40, shield: 80, arch: 100, archives: 70, yard: 110 };   // audit: deuterium was a wall (590 -> 400)
 const TIME = { control: 25, shield: 35, arch: 40, archives: 30, yard: 45 };
 export const roomName = (r) => tx(`ar.r.${r}`);
 export const roomDesc = (r) => tx(`ar.r.${r}.d`);
@@ -63,6 +63,7 @@ export function initArchitects(w) {
   pool.sort((a, b) => Math.hypot(b.pos.x - home.pos.x, b.pos.z - home.pos.z) - Math.hypot(a.pos.x - home.pos.x, a.pos.z - home.pos.z));
   const p = pool[Math.floor(r() * Math.min(3, pool.length))];
   p.trait = 'architects';
+  refreshDefense(w, p, true);   // audit: a 'fortified moon' bonus must not survive the trait swap
   w.arch = { pid: p.id, rooms: Object.fromEntries(ROOMS.map((k) => [k, { state: 'sleep', t: 0, total: 0 }])), found: false, jumpCd: 0 };
 }
 

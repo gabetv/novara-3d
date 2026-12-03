@@ -330,3 +330,30 @@ dense + nuages volumétriques plein écran, atmosphère physique exacte.
   nombreuses et variées), matières (nacre froide, bronze clair, verre émissif), dôme plus discret. Après le tour 2 :
   paliers, nervures, couronne en croissant, dôme ancré, arche agrandie. Défauts restants signalés : matériaux encore
   peu brillants à distance, peu d'ombres de contact, peu de repères d'échelle (pas de vaisseaux ni de véhicules à quai).
+
+## 2026-12-03 — Audit complet, cinématiques d'événements, début de partie, chantier orbital 3D
+Demande : « audit complet, cinématiques d'événements avec l'interface cachée, le début est souvent passé car peu
+intéressant, une zone 3D où l'on construit vaisseaux et tourelles en vue proche ».
+- Audit (relecteur indépendant, lecture du code) — corrigé :
+  - fuite GPU : les lumières (carte d'ombre 2048²) de la vue au sol n'étaient jamais libérées ;
+  - les pouvoirs (frappe, missiles, ciblage de l'IA) respectent maintenant trêves et alliances (`combat.hostile`) ;
+  - tribut une fois toutes les 3 min, propositions toutes les 30 s ; un allié en orbite ne bloque plus une capture ;
+  - l'embuscade d'expédition ne vient jamais d'un allié ; la fin d'un hologramme respecte la pause ;
+  - planète de la cité : défenses recalculées après le changement de particularité ; salles moins chères (590 → 400 D) ;
+  - colonie : la pompe est un objectif ; « Passer » ne donne plus l'épargne ni la technologie du labo.
+- Performance : ciel cuit une fois par système dans une cube map (le shader à ~30 bruits par pixel ne tourne plus à
+  chaque image) ; sur écran tactile : pas d'antialias canevas, MSAA 0, bloom en demi-résolution, ombre au sol 1024 ; mer
+  sans recalcul de normales ; voile d'exploration masqué à 97 % exploré.
+- Cinématiques (`ui/cinema.js`) : capture, raid sur vos mondes, vaisseau-mère (ralenti), comète, tempête, premier gros
+  vaisseau de chaque classe ; interface masquée, bandes cinéma, retour en zoom à la vue d'avant ; réglage dans l'aide
+  (« Cinématiques : toutes / principales / aucune », « principales » par défaut sur téléphone) ; les scènes mineures
+  attendent 25 s entre elles et ne se cumulent pas.
+- Début de partie : le module d'atterrissage descend du ciel sur ses réacteurs (caméra basse, poussière au contact,
+  sous-titres) ; chantiers de la colonie plus courts, ressources de départ plus hautes, récompense à chaque objectif.
+- Chantier orbital 3D (`render/dock.js`, `ui/dockui.js`) : au-dessus de la planète (horizon et atmosphère),
+  un dock en treillis avec projecteurs, tour de contrôle et trois postes (un par file de production) ; chaque vaisseau
+  est « imprimé » de la poupe à la proue (hologramme + coque révélée par un plan de coupe, étincelles, grues), puis
+  quitte son poste ; plateforme de défense où s'assemblent les tourelles. Commandes : construire des vaisseaux, tourelle
+  et dôme. Accès : « Chantier 3D » sur les fiches des planètes avec chantier.
+- Non fait (signalé par l'audit) : décors du sol à fusionner, qualité adaptative à paliers, grâce de l'IA à 6 min,
+  victoire automatique trop facile, la victoire d'un allié compte pour vous (choix assumé).

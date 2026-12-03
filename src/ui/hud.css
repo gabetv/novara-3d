@@ -1350,3 +1350,28 @@ body.mobile .cn-sub { font-size: 14px; bottom: 12vh; }
 .su-kind.k-arch { color: #9fe8ff; letter-spacing: 0.06em; }
 .su-opt.room.awake { border-color: rgba(120, 220, 255, 0.7); background: rgba(20, 50, 80, 0.8); }
 .su-opt.room em.ok { color: #8fe6ff; }
+
+/* the orbital shipyard up close */
+body.docked .hud-left, body.docked .hud-right, body.docked .hud-fleet, body.docked .hud-power, body.docked .pilot-btn,
+body.docked .hud-fight, body.docked .hud-event, body.docked .kill-feed, body.docked .bld-labels, body.docked .advisor,
+body.docked .hud-minimap, body.docked .obj-pin, body.docked .fog-pin, body.docked .boss-bar, body.docked .hud-objectives,
+body.docked .dip-offer { display: none !important; }
+.dock-ui { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.dock-ui[hidden] { display: none; }
+.dock-ui > * { pointer-events: auto; }
+.dk-panel { position: absolute; left: 14px; top: 74px; bottom: 18px; width: min(340px, 44vw); overflow-y: auto; padding-bottom: 10px; }
+.dk-panel .ph-head { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.dk-sec { margin: 8px 12px 4px; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #8fe6ff; }
+.dk-qs { display: flex; flex-direction: column; gap: 5px; padding: 0 12px; }
+.dk-q b { font-size: 12.5px; }
+.dk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 0 12px; }
+.dk-ship { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 6px 8px; border-radius: 8px; cursor: pointer;
+  border: 1px solid rgba(94, 242, 232, 0.35); background: rgba(10, 30, 46, 0.8); color: #e8f4ff; font-size: 12px; }
+.dk-ship:hover:not([disabled]) { border-color: #5ef2e8; }
+.dk-ship.off { opacity: 0.55; } .dk-ship em { font-style: normal; color: #ffb48a; font-size: 11px; }
+.dock-ui .dk-back { position: fixed !important; right: 14px !important; bottom: 18px !important; top: auto !important; left: auto !important; }
+.pp-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+body.mobile .dk-panel { top: 58px; left: 6px; bottom: 8px; width: 48vw; }
+body.mobile .dk-grid { grid-template-columns: 1fr; }
+body.mobile .dock-ui .dk-back { right: 8px; bottom: 8px; }
+@media (max-height: 420px) { .dk-panel { width: 40vw; top: 58px; bottom: 8px; left: 6px; font-size: 12px; } .dk-grid { grid-template-columns: 1fr; } }

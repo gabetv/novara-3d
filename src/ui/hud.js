@@ -17,6 +17,7 @@ import { createSimple } from './simple.js';
 import { createResearch } from './research.js';
 import { createSurfaceUI } from './surfaceui.js';
 import { createDiplomacy } from './diplomacy.js';
+import { createDockUI } from './dockui.js';
 import { fogOn, chartedShare, FOG_N } from '../sim/fog.js';
 import { TRAITS, traitName, traitDesc } from '../sim/traits.js';
 
@@ -682,6 +683,7 @@ class Hud {
     this.research = createResearch(this, { icon, esc, costHtml, fmt });
     this.surf = createSurfaceUI(this, { icon, esc, costHtml, fmt }, this.api);
     this.diplo = createDiplomacy(this, { icon, esc });
+    this.dock = createDockUI(this, { icon, esc, costHtml, fmt }, this.api);
     if (this.k.simpleChk) {
       this.k.simpleChk.checked = this.simple.on;
       this.k.simpleChk.addEventListener('change', (e) => this.simple.set(!!e.target.checked));
@@ -976,6 +978,7 @@ class Hud {
     this.tickSubs(dt);
     if (!this.world || this.screen !== 'play') { if (this.surf) this.surf.update(); return; }
     if (this.surf) this.surf.update();
+    if (this.dock) this.dock.update();
     if (this.world.phase === 'colony') { this.animateRes(dt); this.tHeavy -= dt; if (this.tHeavy <= 0) { this.tHeavy = 0.12; this.refreshTop(); } return; }   // ground phase: only the resources
     if (this.tuto) this.tuto.update(dt);
     if (this.simple) this.simple.update(dt);
@@ -1023,7 +1026,7 @@ class Hud {
         if (ev.factionId === 0 && !autoNoise && !objTexts.some((x) => String(ev.text || '').includes(x))) this.toast(ev.text, ev.kind || 'info');
       } else if (ev.type === 'captured') {
         const p = w.planets[ev.planetId];
-        if (p && ev.owner === 0) this.captureCine(p);
+        if (p && ev.owner === 0 && !this.scenes) this.captureCine(p);   // the cinema module plays its own capture scene
         if (!p || texts.includes(p.name)) continue;
         if (ev.owner === 0) this.toast(t('hud.toast.captured', { name: p.name }), 'good');
         else if (ev.prev === 0) this.toast(t('hud.toast.lost', { name: p.name }), 'bad');
@@ -1253,7 +1256,7 @@ class Hud {
   buildHelp() {
     const tips = `<div class="help-sec">${esc(t('hud.tips.title'))}</div><ul class="help-tips">${[1, 2, 3, 4, 5].map((i) => `<li>${esc(t(`hud.tips.${i}`))}</li>`).join('')}</ul><div class="help-sec">${esc(t('hud.helpTitle'))}</div>`;
     const replay = this.tuto && this.screen === 'play' ? `<button class="btn-primary tuto-replay" data-act="tuto">${esc(t('tuto.replay'))}</button>` : '';
-    const fps = `<button class="btn-ghost fps-btn" data-act="fps">${esc(t('hud.fps'))}</button>`;
+    const fps = `<button class="btn-ghost fps-btn" data-act="fps">${esc(t('hud.fps'))}</button>` + (this.scenes ? `<button class="btn-ghost fps-btn" data-act="cine-level">${esc(this.scenes.levelLabel())}</button>` : '');
     this.k.helpList.innerHTML = replay + fps + tips + helpRows()
       .map((r) => `<div class="help-row">${r.k ? `<kbd>${esc(r.k)}</kbd>` : '<span></span>'}<span>${esc(r.d)}</span></div>`)
       .join('');
@@ -1365,6 +1368,7 @@ class Hud {
       case 'tuto-next': if (this.tuto) this.tuto.next(); break;
       case 'research': if (this.research) this.research.toggle(); break;
       case 'diplomacy': if (this.diplo) this.diplo.toggle(); break;
+      case 'dock': { const p = this.selPlanet(); if (p && p.owner === 0 && this.api.enterDock) { this.closePop(); this.api.enterDock(p.id); } break; }
       case 'surface': { const p = this.selPlanet(); if (p && (p.owner === 0 || !fogOn(this.world) || p.known) && this.api.enterSurface) { this.closePop(); this.api.enterSurface(p.id); } break; }   // phase 2: any discovered world can be visited
       case 'install':
         if (this.installEv) {
@@ -1374,6 +1378,7 @@ class Hud {
         }
         break;
       case 'fps': if (window.NV3 && window.NV3.perf) window.NV3.perf.toggleOverlay(); break;
+      case 'cine-level': if (this.scenes) { this.scenes.cycleLevel(); this.buildHelp(); } break;
       case 'tuto-skip': if (this.tuto) this.tuto.skip(); break;
       case 'tuto': if (this.tuto && this.screen === 'play') { this.k.help.hidden = true; this.tuto.start(); } break;
       case 'ev-min': if (this.k.event) this.k.event.classList.toggle('min'); break;
@@ -2385,7 +2390,7 @@ class Hud {
           <div class="pp-owner"><i class="dot" style="background:${ownerColor(w, p.owner)}"></i>${esc(ownerName(w, p.owner))}</div>
         </div>
         <button class="x" data-act="close-planet" title="${esc(t('hud.close'))}">${icon('close')}</button>
-      </header>${traitHtml(p)}<button class="btn-sm pp-surf" data-act="surface">${icon('planet')} ${esc(t(own ? 'hud.surf' : 'hud.visit'))}</button>
+      </header>${traitHtml(p)}<div class="pp-btns"><button class="btn-sm pp-surf" data-act="surface">${icon('planet')} ${esc(t(own ? 'hud.surf' : 'hud.visit'))}</button>${own && sy > 0 ? `<button class="btn-sm pp-surf" data-act="dock">${icon('ship')} ${esc(t('dk.btn'))}</button>` : ''}</div>
       <div class="pp-inc"><span class="lbl">${esc(t('hud.revenue'))}</span><b class="inc" data-inc></b></div>
       <div class="bars">
         <div class="bar-row"><span class="lbl">${icon('dome')}${esc(t('hud.dome'))}</span><div class="bar"><i data-dome></i></div><b class="val" data-domet></b></div>
@@ -2762,5 +2767,6 @@ export function createHud(root, api) {
     onLaunch: () => h.onLaunch(),
     setScenes: (c) => { h.scenes = c; },
     surfaceReset: () => h.surfaceReset(),
+    dockReset: () => { if (h.dock) h.dock.reset(); },
   };
 }

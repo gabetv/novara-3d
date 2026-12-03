@@ -90,14 +90,16 @@ function reply(w, fid, yes, key) {
 /* ---------- player actions ---------- */
 export function proposeTruce(w, fid) {
   const d = D(w, fid);
-  if (!d || d.state !== 'war') return { ok: false, text: '' };
+  if (!d || d.state !== 'war' || (d.askT || 0) > w.t) return { ok: false, text: '' };
+  d.askT = w.t + 30;
   const yes = mood(w, fid) >= 5;
   if (yes) setState(w, fid, 'truce'); else d.att -= 3;
   return reply(w, fid, yes, yes ? 'dip.truce.ok' : 'dip.truce.no');
 }
 export function proposeAlliance(w, fid) {
   const d = D(w, fid);
-  if (!d || d.state !== 'truce') return { ok: false, text: '' };
+  if (!d || d.state !== 'truce' || (d.askT || 0) > w.t) return { ok: false, text: '' };
+  d.askT = w.t + 30;
   const yes = mood(w, fid) >= 45 && w.t - d.since > 30;
   if (yes) setState(w, fid, 'ally'); else d.att -= 2;
   return reply(w, fid, yes, yes ? 'dip.ally.ok' : 'dip.ally.no');
@@ -126,7 +128,8 @@ export function trade(w, fid, m = 200) {
 }
 export function demandTribute(w, fid) {
   const d = D(w, fid);
-  if (!d) return { ok: false, text: '' };
+  if (!d || (d.tributeT || 0) > w.t) return { ok: false, text: '' };
+  d.tributeT = w.t + 180;   // audit: once every 3 minutes, not a metal tap
   const ratio = power(w, 0) / Math.max(1, power(w, fid)), P = PERSONA[fid] || PERSONA[1];
   const yes = ratio > 1.6 && ratio * P.fear > 1.2 && w.factions[fid].res.metal > 200;
   if (yes) {

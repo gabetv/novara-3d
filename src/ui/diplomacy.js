@@ -48,11 +48,11 @@ export function createDiplomacy(hud, H) {
       const btn = (act, label, dis) => `<button class="btn-sm" data-dp="${act}" data-f="${f.id}"${dis ? ' disabled' : ''}>${esc(label)}</button>`;
       const r = tradeRate(w, f.id);
       const acts = [
-        st === 'war' ? btn('truce', t('dp.truce')) : '',
-        st === 'truce' ? btn('ally', t('dp.ally')) : '',
+        st === 'war' ? btn('truce', t('dp.truce'), (d.askT || 0) > w.t) : '',
+        st === 'truce' ? btn('ally', t('dp.ally'), (d.askT || 0) > w.t) : '',
         btn('gift', t('dp.gift'), w.factions[0].res.metal < 200),
         st !== 'war' ? btn('trade', t('dp.trade', { c: Math.round(200 * r) }), w.factions[0].res.metal < 200) : '',
-        st === 'war' ? btn('tribute', t('dp.tribute')) : '',
+        st === 'war' ? btn('tribute', t('dp.tribute'), (d.tributeT || 0) > w.t) : '',
         st !== 'war' ? btn('break', t('dp.break')) : '',
       ].join('');
       return `<div class="dp-row st-${st}">

@@ -60,6 +60,7 @@ export function createSurfaceView(renderer) {
     scene.remove(root);
     const keep = new Set(Object.values(M));
     root.traverse((o) => {
+      if (o.isLight && o.dispose) o.dispose();   // audit: frees the sun's shadow map (it leaked on every visit)
       if (o.geometry) o.geometry.dispose();
       const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
       for (const m of ms) if (!keep.has(m) && m !== smokeM) m.dispose();
@@ -85,7 +86,8 @@ export function createSurfaceView(renderer) {
     const sun = new THREE.DirectionalLight(0xffdcae, 2.5);
     sun.position.set(48, 34, 18);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    sun.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);   // audit: phones get a lighter shadow map
     Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 160 });
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
     root.add(sun, sun.target);
@@ -455,7 +457,7 @@ export function createSurfaceView(renderer) {
         const x = A[k * 3], z = A[k * 3 + 2];
         P.array[k * 3 + 1] = 0.22 * Math.sin(x * 0.12 + time * 1.1) + 0.16 * Math.sin(z * 0.15 - time * 0.8);
       }
-      P.needsUpdate = true; built.sea.geometry.computeVertexNormals();
+      P.needsUpdate = true;   // flat shading: normals come from screen derivatives (audit: no recompute)
     }
     // drones hop between buildings on arcs; rovers drive on the ground
     for (const d of built.drones) {
@@ -498,12 +500,14 @@ export function createSurfaceView(renderer) {
     }
     // launch cinematic
     if (launch) stepLaunch(dt);
+    if (landing) stepLanding(dt);
     // camera
     cam.dist += (cam.goalDist - cam.dist) * Math.min(1, dt * (descent > 0 ? 2.2 : 6));
     const cp = Math.cos(cam.pitch);
     camera.position.set(cam.tx + Math.sin(cam.yaw) * cp * cam.dist, Math.sin(cam.pitch) * cam.dist, cam.tz + Math.cos(cam.yaw) * cp * cam.dist);
-    if (launch && launch.look) camera.lookAt(launch.look); else camera.lookAt(cam.tx, cityView ? 29 : -2.5, cam.tz);   // the city's spire fits in the frame   // aim a little below the deck: the island sits mid-frame
-    if (!launch) cam.yaw += dt * 0.012;   // a slow drift: the colony is alive
+    if (landing && landing.look) camera.lookAt(landing.look);
+    else if (launch && launch.look) camera.lookAt(launch.look); else camera.lookAt(cam.tx, cityView ? 29 : -2.5, cam.tz);   // the city's spire fits in the frame   // aim a little below the deck: the island sits mid-frame
+    if (!launch && !landing) cam.yaw += dt * 0.012;   // a slow drift: the colony is alive
   }
 
   /* -- picking & selection -- */
@@ -541,6 +545,38 @@ export function createSurfaceView(renderer) {
   }
 
   /* -- launch cinematic: ignition, lift-off, camera follows up into the sky -- */
+  /** colony opening: the landing module comes down on its thrusters (colony phase only) */
+  let landing = null;
+  function startLanding(dur = 7) {
+    if (!built) return;
+    if (curW) sync(curW);
+    const hq = built.buildings.get(built.Sf.at.get('0,0').i);   // the landing module stands on the centre tile
+    if (!hq) return;
+    const flames = new THREE.Group();
+    const fm = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.3, 0.5), transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending });
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; const f = new THREE.Mesh(new THREE.ConeGeometry(0.42, 3.2, 10, 1, true), fm); f.rotation.x = Math.PI; f.position.set(Math.cos(a) * 0.7, -0.4, Math.sin(a) * 0.7); flames.add(f); }
+    flames.position.y = 1.4; hq.wrap.add(flames);
+    landing = { t: 0, dur, hq, flames, fm, y0: hq.wrap.position.y, dust: false };
+    hq.wrap.position.y = landing.y0 + 70;
+    cam.pitch = 0.32; cam.goalDist = 46; cam.dist = 40; descent = 0;
+  }
+  function stepLanding(dt) {
+    const L = landing; L.t += dt;
+    const k = Math.min(1, L.t / (L.dur * 0.75));
+    const e = 1 - Math.pow(1 - k, 3);                    // decelerates onto the pad
+    L.hq.wrap.position.y = L.y0 + 70 * (1 - e);
+    L.hq.wrap.rotation.y += dt * 0.25 * (1 - e);
+    for (const f of L.flames.children) f.scale.set(1, 0.8 + 0.4 * Math.random() + 1.2 * (1 - e), 1);
+    if (k >= 1 && !L.dust) { L.dust = true; puff(L.hq.wrap.position); puff(L.hq.wrap.position); }
+    if (k >= 1) L.fm.opacity = Math.max(0, L.fm.opacity - dt * 1.2);
+    // camera: low and close on the falling lander, then rises to the strategic view
+    const look = L.hq.wrap.position;
+    cam.tx += (look.x - cam.tx) * Math.min(1, dt * 3); cam.tz += (look.z - cam.tz) * Math.min(1, dt * 3);
+    if (L.t > L.dur * 0.8) { cam.goalDist = window.innerWidth < 900 ? 47 : 50; cam.pitch += (0.63 - cam.pitch) * Math.min(1, dt * 1.5); }
+    landing.look = new THREE.Vector3(look.x, look.y + 2, look.z);
+    if (L.t >= L.dur) { L.hq.wrap.remove(L.flames); L.fm.dispose(); L.hq.wrap.position.y = L.y0; landing = null; }
+  }
+
   function startLaunch(onDone) {
     if (!built) { onDone(); return; }
     if (curW) sync(curW);   // "skip" builds the colony at once: make sure the astroport model exists
@@ -589,7 +625,8 @@ export function createSurfaceView(renderer) {
     open(w, p, fromOrbit) { build(w, surfaceOf(w, p) && p); reset(fromOrbit); if (built && built.city) { cam.tx = -22; cam.tz = -32; cam.goalDist = 120; cityView = true; } },
     get descending() { return descent > 0; },
     close() { clear(); launch = null; },
-    update, pick, select, hint, orbit, zoom, focusTile, startLaunch,
+    update, pick, select, hint, orbit, zoom, focusTile, startLaunch, startLanding,
+    get landing() { return !!landing; },
     get launching() { return !!launch; },
     resize() { camera.aspect = window.innerWidth / Math.max(1, window.innerHeight); camera.updateProjectionMatrix(); },
     slotTile,

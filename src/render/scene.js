@@ -579,7 +579,9 @@ export function createScene(container) {
   const pr0 = Math.min(window.devicePixelRatio || 1, QUALITY.pixelRatioMax);
 
   // Renderer
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  // audit (phones): no canvas antialias on touch devices (the composer target does the work, or nothing)
+  const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  const renderer = new THREE.WebGLRenderer({ antialias: !COARSE, powerPreference: 'high-performance' });
   renderer.setPixelRatio(pr0);
   renderer.setSize(w, h);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -796,7 +798,7 @@ export function createScene(container) {
   }
 
   // Post-processing: MSAA render target (EffectComposer targets have no antialiasing by default).
-  const rt = new THREE.WebGLRenderTarget(w * pr0, h * pr0, { type: THREE.HalfFloatType, samples: 4 });
+  const rt = new THREE.WebGLRenderTarget(w * pr0, h * pr0, { type: THREE.HalfFloatType, samples: COARSE ? 0 : 4 });   // audit: MSAA off on phones
   const composer = new EffectComposer(renderer, rt);
   composer.setPixelRatio(pr0);
   composer.setSize(w, h);
@@ -804,7 +806,7 @@ export function createScene(container) {
   composer.addPass(mainPass);
   let bloom = null;
   if (FEATURES.bloom) {
-    bloom = new UnrealBloomPass(new THREE.Vector2(w, h), QUALITY.bloomStrength, QUALITY.bloomRadius, QUALITY.bloomThreshold);
+    bloom = new UnrealBloomPass(new THREE.Vector2(COARSE ? w / 2 : w, COARSE ? h / 2 : h), QUALITY.bloomStrength, QUALITY.bloomRadius, QUALITY.bloomThreshold);   // audit: half-res bloom on phones
     composer.addPass(bloom);
   }
   let grade = null;
@@ -878,6 +880,7 @@ export function createScene(container) {
       if (grade) { grade.uniforms.uShadowTint.value.set(P.shadow); grade.uniforms.uHighTint.value.set(P.high); }
       hemi.color.set(P.a).lerp(new THREE.Color(0x3b4f9a), 0.5);
       ctx.look = P;
+      bakeSky();
     },
     /** surface pass (2026-12-02): render another scene (planet ground) through the same post-processing chain */
     renderOther(sc, cam, dt) {
@@ -911,6 +914,22 @@ export function createScene(container) {
     },
   };
 
+  // audit (performance): the nebula sky (30 noise calls per pixel) is baked once per system into a cube map;
+  // the sphere is then hidden and the cube map is the scene background (stars stay live)
+  const skyRT = new THREE.WebGLCubeRenderTarget(COARSE ? 512 : 1024, { type: THREE.HalfFloatType });
+  const skyCam = new THREE.CubeCamera(1, SKY_RADIUS * 2, skyRT);
+  const skyScene = new THREE.Scene();
+  function bakeSky() {
+    try {
+      const parent = sky.parent;
+      skyScene.add(sky); sky.visible = true; sky.position.set(0, 0, 0);
+      skyCam.update(renderer, skyScene);
+      if (parent) parent.add(sky);
+      sky.visible = false;
+      scene.background = skyRT.texture;
+    } catch (e) { sky.visible = true; scene.background = null; console.warn('[sky bake]', e); }
+  }
+  bakeSky();
   renderer.compile(scene, camera);
   return ctx;
 }

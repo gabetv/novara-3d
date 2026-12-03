@@ -21,6 +21,15 @@ addStrings({
     'cn.you.ally': '« Alliance scellée. Que la Nuée tremble. »',
     'cn.swarm': 'Dans la ceinture, quelque chose s’éveille… et se multiplie.',
     'cn.arch': 'Sous la mer de {p}, une cité attend depuis des millénaires. Les Architectes ont laissé leur savoir.',
+    'cn.capture': '{p} rejoint l’Union de Novara.',
+    'cn.raid': 'Sortie d’hyperespace : {f} fond sur {p} !',
+    'cn.mother': 'Un vaisseau-mère approche. Sa coque masque les étoiles.',
+    'cn.comet': 'Une comète traverse le système.',
+    'cn.storm': 'Le soleil s’embrase : tempête solaire !',
+    'cn.ship': 'Premier {s} quitte le chantier.',
+    'cn.landing': 'Novara Prime. Après des siècles de voyage, la colonie touche enfin le sol.',
+    'cn.landing2': 'Construisez la colonie, puis l’astroport : les étoiles vous attendent.',
+    'cn.opt': 'Cinématiques', 'cn.opt.all': 'toutes', 'cn.opt.key': 'principales', 'cn.opt.off': 'aucune',
     'cn.win': 'Le système est à vous.', 'cn.lose': 'La dernière lumière de Novara s’éteint.',
   },
   en: {
@@ -38,6 +47,15 @@ addStrings({
     'cn.you.ally': '“Alliance sealed. Let the Swarm tremble.”',
     'cn.swarm': 'In the belt, something wakes up… and multiplies.',
     'cn.arch': 'Off the shores of {p}, a city has waited for millennia. The Architects left their knowledge behind.',
+    'cn.capture': '{p} joins the Novara Union.',
+    'cn.raid': 'Out of hyperspace: {f} dives on {p}!',
+    'cn.mother': 'A mothership approaches. Its hull blots out the stars.',
+    'cn.comet': 'A comet crosses the system.',
+    'cn.storm': 'The sun flares up: solar storm!',
+    'cn.ship': 'The first {s} leaves the shipyard.',
+    'cn.landing': 'Novara Prime. After centuries of travel, the colony finally touches the ground.',
+    'cn.landing2': 'Build the colony, then the astroport: the stars are waiting.',
+    'cn.opt': 'Cinematics', 'cn.opt.all': 'all', 'cn.opt.key': 'key ones', 'cn.opt.off': 'none',
     'cn.win': 'The system is yours.', 'cn.lose': 'The last light of Novara goes out.',
   },
 });
@@ -52,8 +70,20 @@ export function createCinema({ hudRoot, getWorld, getControls }) {
   const sub = el.querySelector('.cn-sub'), skip = el.querySelector('.cn-skip');
   let cur = null;          // { kind, t, dur, lines, onEnd, speed }
   const queue = [];
+  // player setting: all | key | off (help panel). Minor scenes (capture, raid, comet…) respect a cooldown.
+  const LEVELS = ['all', 'key', 'off'];
+  let level = 'all';
+  try { level = localStorage.getItem('novara.cine') || (document.body.classList.contains('mobile') ? 'key' : 'all'); } catch (_) { /* private mode */ }
+  let lastMinorT = -1e9;
 
   function begin(spec) {
+    const now = performance.now() / 1000;
+    if (level === 'off' || (spec.minor && level !== 'all')) { if (spec.onEnd) spec.onEnd(); return; }
+    if (spec.minor) {
+      if (cur || queue.length || now - lastMinorT < 25) return;   // never pile up small scenes
+      lastMinorT = now;
+    }
+    if (spec.kind === 'space' && (document.body.classList.contains('surface') || document.body.classList.contains('piloting') || document.body.classList.contains('tuto-on'))) { if (spec.onEnd) spec.onEnd(); return; }
     if (cur) { queue.push(spec); return; }
     const w = getWorld();
     cur = { ...spec, t: 0 };
@@ -65,13 +95,22 @@ export function createCinema({ hudRoot, getWorld, getControls }) {
       if (w) { cur.speed = w.speed; w.speed = 0; }   // the war waits during a conversation
     }
     const c = getControls();
-    if (spec.kind === 'space' && c) { c.setEnabled(false); if (spec.shot) spec.shot(c); }
+    if (spec.kind === 'space' && c) {
+      if (spec.back !== false && c.getState) cur.back = c.getState();   // return zoom at the end
+      c.setEnabled(false);
+      if (spec.slow) { try { window.dispatchEvent(new CustomEvent('nv:slowmo', { detail: spec.slow })); } catch (_) { /* ignore */ } }
+      if (spec.shot) spec.shot(c);
+    }
   }
   function end() {
     if (!cur) return;
     const w = getWorld(), c = getControls();
-    if (cur.kind === 'holo' && w && cur.speed != null && w.speed === 0) w.speed = cur.speed || 1;
-    if (cur.kind === 'space' && c) c.setEnabled(true);
+    if (cur.kind === 'holo' && w && cur.speed != null && w.speed === 0) w.speed = cur.speed;   // audit: a paused game stays paused
+    if (cur.kind === 'space' && c) {
+      c.setEnabled(true);
+      const b = cur.back;
+      if (b && b.target && c.flyTo && !cur.stay) c.flyTo({ x: b.target.x, y: 0, z: b.target.z }, b.dist, b.yaw, b.pitch, 1.3);   // zoom back to where the player was
+    }
     const cb = cur.onEnd;
     cur = null;
     el.hidden = true; sub.textContent = '';
@@ -115,8 +154,39 @@ export function createCinema({ hudRoot, getWorld, getControls }) {
       begin({ kind: 'space', dur: 4.5, lines: [{ at: 0.3, text: t('cn.swarm') }],
         shot: (c) => { if (c.flyTo) c.flyTo(pos, 260, Math.atan2(pos.z, pos.x) + 2.4, 0.45, 2.2); } });
     },
+    capture(p) {
+      begin({ kind: 'space', minor: true, dur: 3.6, slow: { scale: 0.5, duration: 1.0 }, lines: [{ at: 0.4, text: t('cn.capture', { p: p.name }) }],
+        shot: (c) => { if (c.flyTo) c.flyTo(p.pos, p.radius * 4.2, Math.atan2(p.pos.z, p.pos.x) + Math.PI - 1.1, 0.45, 2.4); } });
+    },
+    raid(pos, f, p) {
+      begin({ kind: 'space', minor: true, dur: 3.4, lines: [{ at: 0.3, text: t('cn.raid', { f, p }) }],
+        shot: (c) => { if (c.flyTo) c.flyTo(pos, 220, Math.atan2(pos.z, pos.x) + 2.2, 0.55, 1.8); } });
+    },
+    mothership(pos) {
+      begin({ kind: 'space', dur: 4.2, slow: { scale: 0.6, duration: 1.5 }, lines: [{ at: 0.3, text: t('cn.mother') }],
+        shot: (c) => { if (c.flyTo) c.flyTo(pos, 150, Math.atan2(pos.z, pos.x) + 2.8, 0.28, 2.4); } });
+    },
+    comet(pos) {
+      begin({ kind: 'space', minor: true, dur: 3.6, lines: [{ at: 0.3, text: t('cn.comet') }],
+        shot: (c) => { if (c.flyTo) c.flyTo(pos, 340, Math.atan2(pos.z, pos.x) + 1.6, 0.4, 2.0); } });
+    },
+    storm() {
+      begin({ kind: 'space', minor: true, dur: 3.2, lines: [{ at: 0.2, text: t('cn.storm') }],
+        shot: (c) => { if (c.flyTo) c.flyTo({ x: 0, y: 0, z: 0 }, 420, 0.8, 0.3, 1.8); } });
+    },
+    shipLaunch(pos, name) {
+      begin({ kind: 'space', minor: true, dur: 3.0, lines: [{ at: 0.3, text: t('cn.ship', { s: name }) }],
+        shot: (c) => { if (c.flyTo) c.flyTo(pos, 60, Math.atan2(pos.z, pos.x) + 2.0, 0.35, 1.6); } });
+    },
+    /** colony opening: subtitles over the landing (the surface view animates the lander) */
+    landing(dur) {
+      begin({ kind: 'overlay', dur, lines: [{ at: 0.6, text: t('cn.landing') }, { at: dur * 0.55, text: t('cn.landing2') }] });
+    },
+    get level() { return level; },
+    cycleLevel() { level = LEVELS[(LEVELS.indexOf(level) + 1) % LEVELS.length]; try { localStorage.setItem('novara.cine', level); } catch (_) { /* ignore */ } return level; },
+    levelLabel() { return `${t('cn.opt')} : ${t('cn.opt.' + level)}`; },
     ending(win, home, onEnd) {
-      begin({ kind: 'space', dur: 4.5, onEnd, lines: [{ at: 0.5, text: t(win ? 'cn.win' : 'cn.lose') }],
+      begin({ kind: 'space', dur: 4.5, onEnd, stay: true, lines: [{ at: 0.5, text: t(win ? 'cn.win' : 'cn.lose') }],
         shot: (c) => { if (home && c.flyTo) c.flyTo(home.pos, home.radius * (win ? 9 : 14), Math.atan2(home.pos.z, home.pos.x) + (win ? 2.6 : 0.4), win ? 0.35 : 1.1, 4.2); } });
     },
   };

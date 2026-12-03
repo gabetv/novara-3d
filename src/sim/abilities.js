@@ -3,6 +3,7 @@
 
 import { SHIPS } from '../data.js';
 import { damageShip, damagePlanet } from './combat.js';
+import { hostile } from './combat.js';
 import { spawnShip } from './units.js';
 import { techMult } from './tech.js';
 import { addStrings, t as tx } from '../core/i18n.js';
@@ -490,7 +491,7 @@ function resolveOrbital(w, e) {
   const R = e.radius, P = e.point;
   let hits = 0, pHits = 0;
   for (const s of w.ships) {
-    if (s.dead || s.owner === e.owner) continue;
+    if (s.dead || !hostile(e.owner, s.owner)) continue;   // audit: spares allies and truce partners
     const d = d3(s.pos, P);
     if (d > R) continue;
     const full = (s.hullMax || 0) + (s.shieldMax || 0);
@@ -543,7 +544,7 @@ function resolveMissiles(w, e) {
     const a = j * GOLDEN, r = e.radius * 0.8 * Math.sqrt((j + 0.5) / MISSILES);
     const lx = e.point.x + Math.cos(a) * r, lz = e.point.z + Math.sin(a) * r;
     for (const s of w.ships) {
-      if (s.dead || s.owner === e.owner) continue;
+      if (s.dead || !hostile(e.owner, s.owner)) continue;
       const dx = s.pos.x - lx, dz = s.pos.z - lz;
       if (dx * dx + dz * dz <= MISSILE_SPLASH * MISSILE_SPLASH) damageShip(w, s, MISSILE_DMG, e.owner, killer);
     }
@@ -768,7 +769,7 @@ function aiPowers(w, f) {
   const own = [], foes = [];
   for (const s of w.ships) {
     if (s.dead) continue;
-    if (s.owner === f) own.push(s); else foes.push(s);
+    if (s.owner === f) own.push(s); else if (hostile(f, s.owner)) foes.push(s);   // audit: no powers on partners
   }
   if (!own.length) return;
 

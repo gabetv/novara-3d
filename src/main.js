@@ -9,8 +9,10 @@ import { createExploreViews } from './render/explore.js';
 import { createFogViews } from './render/fog.js';
 import { createSwarmViews } from './render/swarm.js';
 import { createSurfaceView } from './render/surface.js';
+import { createDockView } from './render/dock.js';
 import { initColony, launchColony, autoColony } from './sim/surface.js';
 import { createCinema } from './ui/cinema.js';
+import { SHIPS } from './data.js';
 import { createControls } from './ui/controls.js';
 import { createHud } from './ui/hud.js';
 import { bus } from './core/util.js';
@@ -67,11 +69,14 @@ const ctx = createScene(container);          // { renderer, scene, camera, compo
 let world = null, views = null, controls = null, pilot = null, acc = 0, mode = 'menu';
 let surfaceOn = false;           // ground view (colony phase or a visit from orbit)
 const surfaceView = createSurfaceView(ctx.renderer);
+let dockOn = false;               // the orbital shipyard up close
+const dockView = createDockView(ctx.renderer);
 let timeScale = 1, slowmoLeft = 0;                 // 'fx:slowmo' (big kills)
 const audio = (() => { try { return createAudio(); } catch (e) { console.error('[audio]', e); return null; } })();
 const unlockAudio = () => { if (audio && audio.unlock) audio.unlock(); };
 window.addEventListener('pointerdown', unlockAudio);
 window.addEventListener('keydown', unlockAudio);
+window.addEventListener('nv:slowmo', (e) => bus.emit('fx:slowmo', e.detail || {}));
 bus.on('fx:slowmo', ({ scale = 0.35, duration = 0.6 } = {}) => { timeScale = scale; slowmoLeft = duration; });
 
 function buildViews() {
@@ -104,6 +109,8 @@ const api = {
     if (FEATURES.colony && colony !== false) {
       initColony(world);
       api.enterSurface(home.id);
+      surfaceView.startLanding(7);   // audit pass: the start is a landing, not a static island
+      cinema.landing(7.5);
       return;
     }
     api.spaceIntro();
@@ -163,10 +170,29 @@ const api = {
     api.launch();
   },
   get surfaceView() { return surfaceView; },
+  get dockView() { return dockView; },
+  /** the orbital shipyard of one of the player's planets, up close */
+  enterDock(pid) {
+    const p = world && world.planets[pid];
+    if (!p || p.owner !== 0) return;
+    if (surfaceOn) api.exitSurface();
+    dockView.open(world, p);
+    dockOn = true;
+    controls.setEnabled(false);
+    if (hud.dockReset) hud.dockReset();
+  },
+  exitDock() {
+    if (!dockOn) return;
+    dockView.close();
+    dockOn = false;
+    controls.setEnabled(true);
+    document.body.classList.remove('docked');
+  },
   get surfaceOn() { return surfaceOn; },
   get canvas() { return ctx.dom; },
   menu() {
     if (surfaceOn) { surfaceView.close(); surfaceOn = false; document.body.classList.remove('surface'); }
+    if (dockOn) { dockView.close(); dockOn = false; document.body.classList.remove('docked'); }
     world = createWorld({ difficulty: 'normal', seed: 7 });
     if (ctx.setSystem) ctx.setSystem(world.seed);
     world.speed = 1; mode = 'menu';
@@ -215,7 +241,8 @@ function advance(dt, skipRender) {
     }
     world.alpha = Math.min(1, acc / SIM.dt);
     simMs = performance.now() - t0;
-    if (surfaceOn) surfaceView.update(world, dt);
+    if (dockOn) dockView.update(world, dt);
+    else if (surfaceOn) surfaceView.update(world, dt);
     else {
       if (pilot) pilot.update(dt);
       controls.update(dt);
@@ -226,8 +253,18 @@ function advance(dt, skipRender) {
       views.swarm.update(world, dt);
     }
     // phase 5: moments that deserve a cinematic
-    if (mode === 'play' && !surfaceOn) for (const ev of world.events) {
+    if (mode === 'play' && !surfaceOn && !dockOn) for (const ev of world.events) {
       if (ev.type === 'contact') cinema.contact(ev.fid);
+      else if (ev.type === 'captured' && ev.owner === 0 && world.planets[ev.planetId]) cinema.capture(world.planets[ev.planetId]);
+      else if (ev.type === 'happening' && ev.phase === 'start' && ev.kind === 'raid' && ev.pos && world.planets[ev.planetId] && world.planets[ev.planetId].owner === 0) cinema.raid(ev.pos, (world.factions[ev.owner] || {}).name || '', world.planets[ev.planetId].name);
+      else if (ev.type === 'happening' && ev.phase === 'start' && ev.kind === 'mothership' && ev.pos) cinema.mothership(ev.pos);
+      else if (ev.type === 'happening' && ev.phase === 'start' && ev.kind === 'comet' && ev.pos) cinema.comet(ev.pos);
+      else if (ev.type === 'happening' && ev.phase === 'start' && ev.kind === 'storm') cinema.storm();
+      else if (ev.type === 'spawn' && ev.owner === 0 && world.shipsById.get(ev.shipId)) {
+        const s = world.shipsById.get(ev.shipId);
+        world._firstOf = world._firstOf || {};
+        if (!world._firstOf[s.type] && world.t > 5 && ['cruiser', 'destroyer', 'dreadnought', 'guardian', 'frigate'].includes(s.type)) { world._firstOf[s.type] = true; cinema.shipLaunch(ev.pos, SHIPS[s.type].name); }
+      }
       else if (ev.type === 'happening' && ev.kind === 'swarm' && ev.phase === 'start' && ev.pos) cinema.swarmWake(ev.pos);
       else if (ev.type === 'happening' && ev.kind === 'architects' && ev.pos) cinema.architects(ev.pos, world.planets[ev.planetId] ? world.planets[ev.planetId].name : '');
     }
@@ -248,6 +285,7 @@ function advance(dt, skipRender) {
   if (skipRender) return;
   const r0 = performance.now();
   if (cinema.holoOn) ctx.renderOther(cinema.scene, cinema.camera, dt);
+  else if (dockOn) ctx.renderOther(dockView.scene, dockView.camera, dt);
   else if (surfaceOn) ctx.renderOther(surfaceView.scene, surfaceView.camera, dt); else ctx.render(dt);
   perf.markSim(simMs);
   perf.markRender(performance.now() - r0);
@@ -255,7 +293,7 @@ function advance(dt, skipRender) {
 // F3 = performance overlay (perf.js); adaptive quality runs from real rAF frame times only.
 const perf = createPerf(ctx);
 window.NV3.perf = perf;
-window.addEventListener('resize', () => { ctx.resize(); surfaceView.resize(); cinema.resize(); });
+window.addEventListener('resize', () => { ctx.resize(); surfaceView.resize(); cinema.resize(); dockView.resize(); });
 
 api.menu();
 requestAnimationFrame(frame);

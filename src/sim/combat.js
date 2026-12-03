@@ -50,6 +50,8 @@ function addEvent(w, ev) { if (w.events.length < EVENT_CAP) w.events.push(ev); }
 function notify(w, text, kind, factionId) { addEvent(w, { type: 'notify', text, kind, factionId }); }
 // lead: story « Le Pacte » — a faction with faction.ai.pact is at truce with the player (refreshed each stepCombat)
 let PACT = 0;   // bitmask of faction ids at truce with faction 0
+/** audit: exported so the commander powers use the same hostility test as the guns (truces, alliances) */
+export function hostile(a, b) { return isEnemy(a, b); }
 function isEnemy(a, b) {
   if (a === b) return false;
   if (PACT && ((a === 0 && b > 0 && (PACT >> b) & 1) || (b === 0 && a > 0 && (PACT >> a) & 1))) return false;
@@ -381,6 +383,12 @@ function captureStep(w, p, dt) {
   let distinct = 0, who = -1, n = 0;
   for (let f = 0; f < 16; f++) {
     if (counts[f] > 0) { distinct++; who = f; n = counts[f]; }
+  }
+  // audit: the player's allies (and truce partners) in orbit do not block the player's capture
+  if (distinct > 1 && counts[0] > 0) {
+    let others = false;
+    for (let f = 1; f < 16; f++) if (counts[f] > 0 && isEnemy(0, f)) { others = true; break; }
+    if (!others) { distinct = 1; who = 0; n = counts[0]; }
   }
   if (distinct === 1 && who !== p.owner && isEnemy(who, p.owner) && p.defense.turretHp <= 0) {   // phase 4: no capture across a pact
     if (cap.by !== who) { cap.by = who; cap.p = 0; }

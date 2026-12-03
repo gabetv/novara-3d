@@ -150,10 +150,10 @@ export function createSurfaceUI(hud, H, api) {
       $('.su-stats').innerHTML = st ? `<span title="${esc(t('su.pop'))}">${icon('home')} ${st.workers}/${st.pop}</span><span class="${st.powered ? '' : 'bad'}" title="${esc(t('su.power'))}">${icon('bolt')} ${st.powerUse}/${st.power}</span>` : '';
       $('.su-goal').hidden = !col;
       if (col) {
-        const o = Math.min(6, w.colony.obj);
+        const o = Math.min(7, w.colony.obj);
         $('.su-goal-l').textContent = t('su.goal');
         $('.su-goal-t').textContent = t(`col.obj.${o}`);
-        $('.su-steps').innerHTML = Array.from({ length: 6 }, (_, i) => `<i class="${i < o ? 'on' : i === o ? 'cur' : ''}"></i>`).join('');
+        $('.su-steps').innerHTML = Array.from({ length: 7 }, (_, i) => `<i class="${i < o ? 'on' : i === o ? 'cur' : ''}"></i>`).join('');
       }
       $('.su-skip').hidden = !col || w.colony.done;
       $('.su-skip').textContent = t('su.skip');

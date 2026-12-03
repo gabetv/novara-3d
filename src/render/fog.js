@@ -4,7 +4,7 @@
 // - signals: each undiscovered world shows as a pulsing "?" beacon at its position (tap it: "explore").
 import * as THREE from 'three';
 import { FEATURES } from '../config.js';
-import { FOG_N, FOG_EXT, fogOn } from '../sim/fog.js';
+import { FOG_N, FOG_EXT, fogOn, chartedShare } from '../sim/fog.js';
 
 const VS = `varying vec2 vW;
 void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xz; gl_Position = projectionMatrix * viewMatrix * wp; }`;
@@ -87,12 +87,14 @@ export function createFogViews(ctx, world) {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let s = 0, c = 0; for (let k = -R; k <= R; k++) { const y = j + k; if (y >= 0 && y < N) { s += row[y * N + i]; c++; } } dst[j * N + i] = s / c; }
   }
   const signals = new Map();
-  let ver = -1, time = 0, lastLook = null;
+  let ver = -1, time = 0, lastLook = null, shareVer = -1, share = 0;
 
   function update(w, dt) {
     time += dt;
     if (!fogOn(w)) { veil.visible = false; for (const s of signals.values()) s.visible = false; return; }
-    veil.visible = true;
+    // audit: once (almost) everything is charted the full-screen veil is not drawn any more
+    if (w.fog.ver !== shareVer) { shareVer = w.fog.ver; share = chartedShare(w); }
+    veil.visible = share < 0.97;
     veilMat.uniforms.uTime.value = time;
     if (ctx.look && ctx.look !== lastLook) { lastLook = ctx.look; veilMat.uniforms.uTint.value.set(ctx.look.a).lerp(new THREE.Color(0.6, 0.65, 0.9), 0.4); }
     const F = w.fog;

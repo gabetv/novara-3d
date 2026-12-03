@@ -39,9 +39,11 @@ addStrings({
     'col.obj.1': 'Construisez une centrale solaire pour alimenter la colonie',
     'col.obj.2': 'Construisez un habitat pour accueillir des colons',
     'col.obj.3': 'Construisez un extracteur sur un champ de cristal (violet)',
-    'col.obj.4': 'Construisez le laboratoire',
-    'col.obj.5': 'Construisez l’astroport',
-    'col.obj.6': 'L’astroport est prêt : DÉCOLLAGE !',
+    'col.obj.4': 'Construisez une pompe à deutérium au bord de la mer',
+    'col.obj.5': 'Construisez le laboratoire',
+    'col.obj.6': 'Construisez l’astroport',
+    'col.obj.7': 'L’astroport est prêt : DÉCOLLAGE !',
+    'col.reward': 'Objectif atteint : +{m} métal, +{c} cristal',
   },
   en: {
     'col.hq': 'Landing module', 'col.hq.d': 'The heart of the colony: houses 6 colonists and makes a little of everything.',
@@ -64,9 +66,11 @@ addStrings({
     'col.obj.1': 'Build a solar plant to power the colony',
     'col.obj.2': 'Build a habitat for new colonists',
     'col.obj.3': 'Build an extractor on a crystal field (violet)',
-    'col.obj.4': 'Build the laboratory',
-    'col.obj.5': 'Build the astroport',
-    'col.obj.6': 'The astroport is ready: LIFT-OFF!',
+    'col.obj.4': 'Build a deuterium pump by the sea',
+    'col.obj.5': 'Build the laboratory',
+    'col.obj.6': 'Build the astroport',
+    'col.obj.7': 'The astroport is ready: LIFT-OFF!',
+    'col.reward': 'Goal reached: +{m} metal, +{c} crystal',
   },
 });
 
@@ -74,13 +78,13 @@ addStrings({
 // workers: colonists needed; power: energy used (solar gives +3 slots of power); on: allowed terrain
 export const COLONY = {
   hq: { cost: null, time: 0, workers: 0, power: 0, on: [], max: 1 },
-  hab: { cost: { metal: 80, crystal: 20, deut: 0 }, time: 10, workers: 0, power: 1, on: ['land', 'ore', 'crystal'], pop: 6 },
-  drill: { cost: { metal: 60, crystal: 10, deut: 0 }, time: 8, workers: 2, power: 1, on: ['ore', 'land'], income: { metal: [2.4, 0.9] } },
-  crystal: { cost: { metal: 90, crystal: 15, deut: 0 }, time: 10, workers: 2, power: 1, on: ['crystal', 'land'], income: { crystal: [1.5, 0.5] } },
-  solar: { cost: { metal: 70, crystal: 25, deut: 0 }, time: 8, workers: 1, power: -4, on: ['land', 'ore', 'crystal'] },
-  pump: { cost: { metal: 110, crystal: 40, deut: 0 }, time: 12, workers: 2, power: 1, on: ['land', 'ore', 'crystal'], coast: true, income: { deut: [0.8, 0.8] } },
-  lab: { cost: { metal: 200, crystal: 120, deut: 0 }, time: 16, workers: 3, power: 1, on: ['land', 'ore', 'crystal'], max: 1, need: ['hab'] },
-  port: { cost: { metal: 380, crystal: 220, deut: 30 }, time: 26, workers: 4, power: 2, on: ['land', 'ore', 'crystal'], max: 1, need: ['lab', 'solar'] },
+  hab: { cost: { metal: 80, crystal: 20, deut: 0 }, time: 6, workers: 0, power: 1, on: ['land', 'ore', 'crystal'], pop: 6 },
+  drill: { cost: { metal: 60, crystal: 10, deut: 0 }, time: 5, workers: 2, power: 1, on: ['ore', 'land'], income: { metal: [2.4, 0.9] } },
+  crystal: { cost: { metal: 90, crystal: 15, deut: 0 }, time: 7, workers: 2, power: 1, on: ['crystal', 'land'], income: { crystal: [1.5, 0.5] } },
+  solar: { cost: { metal: 70, crystal: 25, deut: 0 }, time: 5, workers: 1, power: -4, on: ['land', 'ore', 'crystal'] },
+  pump: { cost: { metal: 110, crystal: 40, deut: 0 }, time: 9, workers: 2, power: 1, on: ['land', 'ore', 'crystal'], coast: true, income: { deut: [0.8, 0.8] } },
+  lab: { cost: { metal: 200, crystal: 120, deut: 0 }, time: 12, workers: 3, power: 1, on: ['land', 'ore', 'crystal'], max: 1, need: ['hab'] },
+  port: { cost: { metal: 380, crystal: 220, deut: 30 }, time: 20, workers: 4, power: 2, on: ['land', 'ore', 'crystal'], max: 1, need: ['lab', 'solar'] },
 };
 export const COLONY_IDS = ['hab', 'drill', 'crystal', 'solar', 'pump', 'lab', 'port'];
 export const colName = (b) => tx(`col.${b}`);
@@ -140,7 +144,7 @@ export function initColony(w) {
   w.colony = { pid: home.id, obj: 0, done: false, launched: false, t: 0 };
   const f = w.factions[0];
   w.colony.spaceRes = { ...f.res };                 // the space war starts from these (plus what the colony saved)
-  f.res = { metal: 260, crystal: 90, deut: 0 };
+  f.res = { metal: 320, crystal: 120, deut: 10 };   // audit pass: a quicker, livelier start
 }
 
 export function colonyStats(w) {
@@ -192,8 +196,8 @@ export function colonyBuild(w, tileIdx, b) {
 }
 
 const OBJ = [
-  (c) => c.drill, (c) => c.solar, (c) => c.hab, (c) => c.crystal, (c) => c.lab, (c) => c.port,
-];
+  (c) => c.drill, (c) => c.solar, (c) => c.hab, (c) => c.crystal, (c) => c.pump, (c) => c.lab, (c) => c.port,
+];   // audit: the pump is a goal (no deuterium rig at lift-off without it)
 
 /** Colony phase step (the space war is frozen meanwhile). */
 export function stepColony(w, dt) {
@@ -216,7 +220,13 @@ export function stepColony(w, dt) {
     }
   }
   const cnt = colonyStats(w).count;
-  while (C.obj < OBJ.length && OBJ[C.obj](cnt)) C.obj++;
+  while (C.obj < OBJ.length && OBJ[C.obj](cnt)) {
+    C.obj++;
+    // each colony goal pays a little: momentum, and a reason to follow the guide
+    f.res.metal += 60; f.res.crystal += 35; f.res.deut += 8;
+    addEvent(w, { type: 'colonyGoal', n: C.obj });
+    notify(w, tx('col.reward', { m: 60, c: 35 }), 'good', 0, 'colonyGoal');
+  }
   C.done = !!cnt.port;
 }
 
@@ -239,8 +249,8 @@ export function launchColony(w) {
   // space resources: the old start plus a share of what the colony saved
   const sr = C.spaceRes || ECON.startRes;
   const keep = (v, cap) => Math.round(Math.min(cap, Math.max(0, v) * 0.5));
-  f.res = { metal: sr.metal + keep(f.res.metal, 400), crystal: sr.crystal + keep(f.res.crystal, 200), deut: sr.deut + keep(f.res.deut, 60) };
-  if (n('lab')) grantFreeTech(w, 0);
+  f.res = C.skipped ? { ...sr } : { metal: sr.metal + keep(f.res.metal, 400), crystal: sr.crystal + keep(f.res.crystal, 200), deut: sr.deut + keep(f.res.deut, 60) };
+  if (n('lab') && !C.skipped) grantFreeTech(w, 0);
   // the slots live on tiles from now on: the astroport tile hosts the shipyard, the first drill the metal mine…
   assignSlots(w, home);
   C.launched = true;
@@ -293,7 +303,7 @@ export function autoColony(w) {
     const t = free[0];
     t.b = b; t.lvl = 1; t.t = 0; t.total = B.time;
   }
-  C.obj = 6; C.done = true;
+  C.obj = 7; C.done = true; C.skipped = true;   // audit: skipping builds a standard colony but gives no savings and no free technology
 }
 
 /** Colony phase: take a building down (half the cost back) — the island is small, room may be needed for the astroport. */
