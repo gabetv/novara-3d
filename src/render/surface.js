@@ -13,6 +13,7 @@ import { surfaceOf, slotTile, HEX_R } from '../sim/surface.js';
 import { poiOn } from '../sim/expeditions.js';
 import { buildArchitectsCity } from './architectsCity.js';
 import { MODELS, SLOT_MODEL, makeMats } from './surfaceModels.js';
+import { buildTerrain, scatterDeco, buildIslets, buildLotLines, drapeHex, makeSea } from './terrain.js';
 
 const S = 4;                                   // hex radius (world units)
 const CITY_AT = { x: -42, z: -60 };            // behind the island as seen by the default camera              // phase 6: the Architects' city, beside the island
@@ -31,7 +32,7 @@ const LOOK = {
   ocean: { land: 0x6fae5a, land2: 0xd9c98e, cliff: 0x77706a, sea: 'water', seaCol: 0x1a5fa0, sky: [0x2f78d0, 0xc5e8f8], deco: 'palm' },
   desert: { land: 0xd8a35d, land2: 0xe8bf7a, cliff: 0xa8683a, sea: 'sand', seaCol: 0xd9a865, sky: [0xd98a4e, 0xf6d9a8], deco: 'rock' },
   ice: { land: 0xdde9f2, land2: 0xb8d3e8, cliff: 0x8fa6bd, sea: 'ice', seaCol: 0x9ec9e6, sky: [0x6a9ad8, 0xe6f2fb], deco: 'spike' },
-  volcanic: { land: 0x4a3a36, land2: 0x5e4740, cliff: 0x2e2422, sea: 'lava', seaCol: 0x2a1410, sky: [0x5a2a2a, 0xd8784a], deco: 'rock' },
+  volcanic: { land: 0x6a5048, land2: 0x7c5c4a, cliff: 0x3e302c, sea: 'lava', seaCol: 0x2a1410, sky: [0x5a2a2a, 0xd8784a], deco: 'rock' },
   gas: { land: 0x8a7aa8, land2: 0xa597c2, cliff: 0x5e5276, sea: 'cloud', seaCol: 0xe2d6f2, sky: [0x6a4fa8, 0xe6c8ff], deco: 'spike' },
 };
 
@@ -55,16 +56,35 @@ export function createSurfaceView(renderer) {
     pm.dispose();
   } catch (e) { envTex = null; }
 
+  /** a small environment map from the planet's sky (zenith, horizon glow, a dark sea below, the sun): PBR metal looks real */
+  let skyEnvTex = null;
+  function skyEnv(L) {
+    try {
+      if (skyEnvTex) { skyEnvTex.dispose(); skyEnvTex = null; }
+      const es = new THREE.Scene();
+      const m = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { uTop: { value: new THREE.Color(L.sky[0]) }, uLow: { value: new THREE.Color(L.sky[1]) }, uSea: { value: new THREE.Color(L.seaCol).multiplyScalar(0.55) } },
+        vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'uniform vec3 uTop, uLow, uSea; varying vec3 vP; void main(){ vec3 c = vP.y > 0.0 ? mix(uLow * 1.25, uTop, smoothstep(0.0, 0.7, vP.y)) : mix(uLow * 0.9, uSea, smoothstep(0.0, -0.25, vP.y)); float s = pow(max(dot(vP, normalize(vec3(0.8, 0.55, 0.3))), 0.0), 220.0); gl_FragColor = vec4(c + vec3(6.0, 5.2, 4.2) * s, 1.0); }' });
+      es.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), m));
+      const pm = new THREE.PMREMGenerator(renderer);
+      skyEnvTex = pm.fromScene(es, 0).texture;
+      pm.dispose(); m.dispose(); es.children[0].geometry.dispose();
+      return skyEnvTex;
+    } catch (e) { return null; }
+  }
+
   function clear() {
     if (!root) return;
     scene.remove(root);
     const keep = new Set(Object.values(M));
     root.traverse((o) => {
       if (o.isLight && o.dispose) o.dispose();   // audit: frees the sun's shadow map (it leaked on every visit)
+      if (o.isInstancedMesh) o.dispose();             // instance buffers of the vegetation
       if (o.geometry) o.geometry.dispose();
       const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
       for (const m of ms) if (!keep.has(m) && m !== smokeM) m.dispose();
     });
+    if (built && built.T) built.T.depthTex.dispose();
     root = null; built = null;
   }
 
@@ -77,7 +97,7 @@ export function createSurfaceView(renderer) {
     const L = LOOK[p.type] || LOOK.terran;
     const T = PLANET_TYPES[p.type] || {};
     const r = rng(((w.seed >>> 0) ^ Math.imul(p.id + 11, 0x51ed27)) >>> 0);
-    scene.environment = envTex;
+    scene.environment = skyEnv(L) || envTex;   // metals and glass reflect this planet's own sky
     const skyTop = new THREE.Color(L.sky[0]), skyLow = new THREE.Color(L.sky[1]);
     scene.fog = new THREE.Fog(skyLow, 130, 420);
     scene.background = skyLow.clone();
@@ -91,7 +111,7 @@ export function createSurfaceView(renderer) {
     Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 160 });
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
     root.add(sun, sun.target);
-    root.add(new THREE.HemisphereLight(skyTop, new THREE.Color(L.land).multiplyScalar(0.4), 0.42));
+    root.add(new THREE.HemisphereLight(skyTop, new THREE.Color(L.land).multiplyScalar(0.4), 0.6));   // shadows stay readable
     const rim = new THREE.DirectionalLight(0x9fc8ff, 0.55);   // cool back light: silhouettes stand out from the sea
     rim.position.set(-40, 25, -35); root.add(rim);
 
@@ -115,151 +135,46 @@ export function createSurfaceView(renderer) {
     root.add(sunDisc);
     void bodyCol;
 
-    // the sea (or sand / ice / lava / cloud sea) to the horizon, faceted, gently moving
-    const seaGeo = new THREE.PlaneGeometry(900, 900, 90, 90);
-    seaGeo.rotateX(-Math.PI / 2);
-    const seaBase = Float32Array.from(seaGeo.attributes.position.array);
-    const seaMat = new THREE.MeshStandardMaterial({
-      color: L.seaCol, flatShading: true,
-      roughness: L.sea === 'water' ? 0.18 : L.sea === 'ice' ? 0.35 : 0.9, metalness: L.sea === 'water' ? 0.25 : 0,
-      emissive: L.sea === 'lava' ? new THREE.Color(0.9, 0.25, 0.05) : new THREE.Color(0), emissiveIntensity: L.sea === 'lava' ? 0.22 : 0,
-      transparent: L.sea === 'water', opacity: 0.9,
-    });
-    const sea = new THREE.Mesh(seaGeo, seaMat);
-    sea.position.y = -0.55; sea.receiveShadow = true;
-    root.add(sea);
-
-    // island: one merged mesh of hex prisms with per-tile colours
+    // island: one continuous faceted landscape (render/terrain.js) — flat building pads on the hex tiles that blend into
+    // each other, beaches, mountains on rock tiles, lagoons on water tiles; the sea is a shader that reads its depth
     const Sf = surfaceOf(w, p);
     if (w.phase !== 'colony') slotTile(w, p, 0);   // the planet's buildings stand on their tiles (any owner)
-    const geos = [], col = new THREE.Color();
     const tileTop = [];
-    for (const t of Sf.tiles) {
-      const { x, z } = hexPos(t.q, t.r);
-      const ringN = Math.max(Math.abs(t.q), Math.abs(t.r), Math.abs(-t.q - t.r));
-      const top = t.kind === 'water' ? -1.4 : t.kind === 'rock' ? 0.6 : 0.4 + t.h * 0.6;
-      tileTop[t.i] = t.kind === 'water' ? -0.55 : top;
-      const base = -3.5 - ringN * 0.4;
-      const g = new THREE.CylinderGeometry(S * 0.985, S * 1.03, top - base, 6, 1);
-      g.translate(x, (top + base) / 2, z);
-      const c = t.kind === 'ore' ? 0x8f6248 : t.kind === 'crystal' ? 0x7d7299 : t.kind === 'water' ? 0x2b4a5a : t.kind === 'rock' ? L.cliff : (t.deco > 0.5 ? L.land : L.land2);
-      col.set(c).multiplyScalar(0.92 + 0.16 * t.deco);
-      const n = g.attributes.position.count, cols = new Float32Array(n * 3);
-      const pos = g.attributes.position;
-      for (let k = 0; k < n; k++) {
-        const side = pos.getY(k) < top - 0.01;           // cliff sides darker and earthier
-        const cc = side ? col.clone().lerp(new THREE.Color(L.cliff), 0.65).multiplyScalar(0.75) : col;
-        cols[k * 3] = cc.r; cols[k * 3 + 1] = cc.g; cols[k * 3 + 2] = cc.b;
-      }
-      g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-      const ng = g.toNonIndexed();
-      g.dispose();
-      // each top triangle its own shade (±7 %), and the centre vertex raised a little: a faceted mound, not a plate
-      const P2 = ng.attributes.position, C2 = ng.attributes.color;
-      for (let k = 0; k < P2.count; k += 3) {
-        let topTri = true;
-        for (let j = 0; j < 3; j++) if (P2.getY(k + j) < top - 0.01) topTri = false;
-        if (!topTri) continue;
-        const f = 0.93 + 0.14 * (((k * 7919 + t.i * 104729) % 97) / 97);
-        for (let j = 0; j < 3; j++) {
-          C2.setXYZ(k + j, C2.getX(k + j) * f, C2.getY(k + j) * f, C2.getZ(k + j) * f);
-          if (Math.abs(P2.getX(k + j) - x) < 0.01 && Math.abs(P2.getZ(k + j) - z) < 0.01 && t.kind !== 'water') P2.setY(k + j, top + 0.18);
-        }
-      }
-      geos.push(ng);
-    }
-    const islandGeo = mergeGeos(geos);
-    const island = new THREE.Mesh(islandGeo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.88, metalness: 0 }));
-    island.receiveShadow = true; island.castShadow = true;
-    root.add(island);
+    for (const t of Sf.tiles) tileTop[t.i] = t.kind === 'water' ? -0.55 : t.kind === 'rock' ? 0.6 : 0.4 + t.h * 0.6;
+    const rocks = Sf.tiles.filter((t) => t.kind === 'rock');
+    const lt = rocks.length ? rocks[0] : Sf.tiles.find((t) => t.kind === 'land' && !t.b && Math.max(Math.abs(t.q), Math.abs(t.r), Math.abs(-t.q - t.r)) === HEX_R);
+    const flatTiles = new Set(poiOn(w, p.id).map((q) => q.tile));
+    if (lt) flatTiles.add(lt.i);
+    // (coarse: the phone profile, declared with the sun's shadow map above)
+    const tseed = ((w.seed >>> 0) ^ Math.imul(p.id + 5, 0x2c1b3c6d)) >>> 0;
+    // the Architects' city stands on a shallow reef: turquoise water and surf around its foundation
+    const hasCity = !!(w.arch && w.arch.pid === p.id);
+    const reefH = (x, z) => { const dx = x - CITY_AT.x, dz = z - CITY_AT.z, an = Math.atan2(dz, dx), d = Math.hypot(dx, dz) - 4.5 * Math.sin(an * 3 + 0.7) - 2.5 * Math.sin(an * 5 - 1.3) - 1.5 * Math.sin(an * 9 + 2.1); return -1.25 - 6.5 * Math.pow(Math.min(1, Math.max(0, (d - 25) / 14)), 1.4) - 0.35 * Math.sin(x * 0.3) * Math.sin(z * 0.27); };
+    const TR = buildTerrain({ Sf, S, tileTop: tileTop.slice(), L, type: p.type, seed: tseed, coarse, peakSkip: flatTiles, extraH: hasCity ? reefH : null, depthExt: hasCity ? 112 : 0 });
+    for (const pk of TR.peaks) tileTop[pk.i] = TR.H(pk.x, pk.z);   // a mountain tile's "top" is its summit (drones, selection)
+    root.add(TR.mesh);
+    const sea = makeSea({ L, depthTex: TR.depthTex, ext: TR.ext, sunDir: sun.position, fog: scene.fog, skyLow, coarse });
+    root.add(sea);
+    const lots = buildLotLines({ T: TR, Sf, S });
+    root.add(lots);
 
-    // tile dressing: rock stacks on mountains, ore chunks, crystal clusters, trees / spikes on empty land
-    const deco = new THREE.Group(); root.add(deco);
-    const rockM = new THREE.MeshStandardMaterial({ color: L.cliff, flatShading: true, roughness: 0.95 });
-    const oreM = new THREE.MeshStandardMaterial({ color: 0x7a4a2a, flatShading: true, roughness: 0.6, metalness: 0.5, emissive: new THREE.Color(0.7, 0.3, 0.05), emissiveIntensity: 0.35 });
-    const treeM = new THREE.MeshStandardMaterial({ color: p.type === 'ice' ? 0xeaf4ff : p.type === 'gas' ? 0x9c7fd0 : 0x3f8a46, flatShading: true, roughness: 0.8 });
-    const trunkM = new THREE.MeshStandardMaterial({ color: 0x5a3e2a, flatShading: true, roughness: 0.9 });
-    const tileDeco = new Map();
-    for (const t of Sf.tiles) {
-      const { x, z } = hexPos(t.q, t.r), y0 = tileTop[t.i];
-      const grp = new THREE.Group(); grp.position.set(x, y0, z); deco.add(grp);
-      tileDeco.set(t.i, grp);
-      const rr2 = rng(((w.seed >>> 0) ^ (p.id * 977 + t.i * 131)) >>> 0);
-      if (t.kind === 'rock') {
-        for (let k = 0; k < 4; k++) {
-          const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1.3 + rr2() * 1.2, 0), rockM);
-          m.position.set(rr2.range(-1.8, 1.8), 0.6 + k * 0.5, rr2.range(-1.8, 1.8));
-          m.scale.set(1, 1.4 + rr2() * 1.6, 1); m.rotation.y = rr2() * 3;
-          m.castShadow = m.receiveShadow = true; grp.add(m);
-        }
-      } else if (t.kind === 'ore') {
-        for (let k = 0; k < 6; k++) {
-          const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + rr2() * 0.45, 0), oreM);
-          m.position.set(rr2.range(-2.4, 2.4), 0.15, rr2.range(-2.4, 2.4)); m.rotation.set(rr2() * 3, rr2() * 3, 0);
-          m.castShadow = true; grp.add(m);
-        }
-      } else if (t.kind === 'crystal') {
-        for (let k = 0; k < 5; k++) {
-          const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), M.violetGlow);
-          const s = 0.8 + rr2() * 1.3;
-          m.position.set(rr2.range(-2.2, 2.2), 0.4 * s, rr2.range(-2.2, 2.2)); m.scale.set(0.6 * s, 1.9 * s, 0.6 * s);
-          m.rotation.set(rr2.range(-0.3, 0.3), rr2() * 3, rr2.range(-0.3, 0.3)); m.castShadow = true; grp.add(m);
-        }
-      } else if (t.kind === 'land') {
-        const n = 2 + Math.floor(rr2() * 4);
-        for (let k = 0; k < n; k++) {
-          const x2 = rr2.range(-2.6, 2.6), z2 = rr2.range(-2.6, 2.6), s = 0.7 + rr2() * 0.7;
-          if (L.deco === 'tree' || L.deco === 'palm') {
-            const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.08 * s, 0.12 * s, 0.7 * s, 5), trunkM); tr.position.set(x2, 0.35 * s, z2);
-            const cn = new THREE.Mesh(L.deco === 'tree' ? new THREE.ConeGeometry(0.55 * s, 1.5 * s, 6) : new THREE.IcosahedronGeometry(0.55 * s, 0), treeM);
-            cn.position.set(x2, (L.deco === 'tree' ? 1.35 : 1.0) * s, z2);
-            tr.castShadow = cn.castShadow = true; grp.add(tr, cn);
-          } else if (L.deco === 'spike') {
-            const sp = new THREE.Mesh(new THREE.ConeGeometry(0.3 * s, 1.6 * s, 5), treeM); sp.position.set(x2, 0.8 * s, z2); sp.rotation.z = rr2.range(-0.2, 0.2);
-            sp.castShadow = true; grp.add(sp);
-          } else {
-            const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.4 * s, 0), rockM); b.position.set(x2, 0.2 * s, z2); b.castShadow = true; grp.add(b);
-          }
-        }
-      }
-    }
+    // tile dressing: forests, bushes, boulders, ore chunks, crystal clusters — instanced, hidden per tile under buildings
+    const D = scatterDeco({ T: TR, Sf, S, type: p.type, seed: tseed, coarse, crystalMat: M.violetGlow });
+    root.add(D.group);
+    const tileDeco = D.tileDeco;
 
-    // selection marker: a glowing hex ring on a tile
-    const selGeo = new THREE.RingGeometry(S * 0.8, S * 0.95, 6, 1);
-    selGeo.rotateX(-Math.PI / 2); selGeo.rotateY(Math.PI / 6);
-    const sel = new THREE.Mesh(selGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 1.6, 1.7), transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
-    sel.visible = false; root.add(sel);
-    const hintMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 1.4, 0.6), transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide });
+    // selection marker: a glowing hex ring lying on the ground of a tile
+    const sel = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 1.6, 1.7), transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
+    sel.visible = false; sel.renderOrder = 3; root.add(sel);
+    const hintMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 1.4, 0.6), transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
     const hints = new THREE.Group(); root.add(hints);
 
-    // ---- phase 2: shoreline foam, islets on the horizon, one landmark per planet type
-    const foamM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false });
+    // ---- phase 2: islets on the horizon, one landmark per planet type
     const foam = [];
-    if (L.sea === 'water' || L.sea === 'ice') {
-      for (const t of Sf.tiles) {
-        const ringN = Math.max(Math.abs(t.q), Math.abs(t.r), Math.abs(-t.q - t.r));
-        if (t.kind === 'water' || ringN < HEX_R) continue;
-        const { x, z } = hexPos(t.q, t.r);
-        const f = new THREE.Mesh(new THREE.RingGeometry(S * 1.02, S * 1.22, 6, 1), foamM);
-        f.rotation.x = -Math.PI / 2; f.rotation.z = Math.PI / 6;
-        f.position.set(x, -0.3, z);
-        root.add(f); foam.push(f);
-      }
-    }
-    const isleM = new THREE.MeshStandardMaterial({ color: L.land, flatShading: true, roughness: 0.9 });
+    root.add(buildIslets({ L, type: p.type, seed: tseed }));
     const cliffM = new THREE.MeshStandardMaterial({ color: L.cliff, flatShading: true, roughness: 0.95 });
-    for (let k = 0; k < 9; k++) {
-      const a = r() * Math.PI * 2, d = 70 + r() * 150, s = 3 + r() * 9;
-      const g = new THREE.Group(); g.position.set(Math.cos(a) * d, -0.6, Math.sin(a) * d);
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.7, s, s * 0.35, 7), isleM); base.position.y = s * 0.12; g.add(base);
-      const peak = new THREE.Mesh(new THREE.ConeGeometry(s * 0.55, s * (0.8 + r() * 1.4), 6), cliffM); peak.position.set(r() * s * 0.3, s * 0.6, r() * s * 0.3); g.add(peak);
-      base.receiveShadow = true;
-      root.add(g);
-    }
     let landmark = null;
     {
-      const rocks = Sf.tiles.filter((t) => t.kind === 'rock');
-      const lt = rocks.length ? rocks[0] : Sf.tiles.find((t) => t.kind === 'land' && !t.b && Math.max(Math.abs(t.q), Math.abs(t.r), Math.abs(-t.q - t.r)) === HEX_R);
       if (lt) {
         const { x, z } = hexPos(lt.q, lt.r);
         const g = new THREE.Group(); g.position.set(x, tileTop[lt.i], z); root.add(g);
@@ -335,6 +250,15 @@ export function createSurfaceView(renderer) {
       city = buildArchitectsCity();
       city.group.position.set(CITY_AT.x, -0.4, CITY_AT.z);
       root.add(city.group);
+      root.add(reefMesh(reefH, L));
+      // a bridge from the island's shore to the city's nearest pier
+      const ang = Math.atan2(-CITY_AT.z, -CITY_AT.x), armA = Math.round(ang / (Math.PI / 3)) * (Math.PI / 3);
+      const pier = new THREE.Vector3(CITY_AT.x + Math.cos(armA) * 33, 0, CITY_AT.z + Math.sin(armA) * 33);
+      const dir = new THREE.Vector3(-pier.x, 0, -pier.z).normalize();
+      let land = pier.clone();
+      for (let s = 0; s < 80; s++) { land.addScaledVector(dir, 0.5); if (TR.H(land.x, land.z) > 0.15) break; }
+      land.addScaledVector(dir, 1.2); land.y = TR.H(land.x, land.z);
+      city.addBridge(land, pier);
     }
 
     // life: drones, rovers, clouds
@@ -369,7 +293,7 @@ export function createSurfaceView(renderer) {
     }
 
     if (city) for (const c of clouds) c.position.y += 34;   // the city's spires rise into the sky: clouds stay above them
-    built = { p, Sf, tileTop, tileDeco, sel, hints, hintMat, buildings: new Map(), drones, rovers, clouds, sea, seaBase, sun, puffs: [], foam, landmark, poiViews, city };
+    built = { p, Sf, tileTop, tileDeco, sel, hints, hintMat, buildings: new Map(), drones, rovers, clouds, sea, T: TR, lots, sun, puffs: [], foam, landmark, poiViews, city };
     sync(w);
   }
 
@@ -451,14 +375,7 @@ export function createSurfaceView(renderer) {
     sync(w);
     for (const b of built.buildings.values()) if (b.md.anim) b.md.anim(time, dt);
     // sea waves
-    const P = built.sea.geometry.attributes.position, A = built.seaBase;
-    if (Math.floor(time * 20) !== Math.floor((time - dt) * 20)) {
-      for (let k = 0; k < P.count; k++) {
-        const x = A[k * 3], z = A[k * 3 + 2];
-        P.array[k * 3 + 1] = 0.22 * Math.sin(x * 0.12 + time * 1.1) + 0.16 * Math.sin(z * 0.15 - time * 0.8);
-      }
-      P.needsUpdate = true;   // flat shading: normals come from screen derivatives (audit: no recompute)
-    }
+    built.sea.material.uniforms.uTime.value = time;   // waves, foam and glints run on the GPU
     // drones hop between buildings on arcs; rovers drive on the ground
     for (const d of built.drones) {
       if (d.t >= 1) { d.a = d.b ? d.b.clone() : tileCentre(0); d.b = pickTarget(); d.t = 0; d.len = Math.max(4, d.a.distanceTo(d.b)); }
@@ -471,7 +388,7 @@ export function createSurfaceView(renderer) {
     for (const v of built.rovers) {
       if (v.t >= 1) { v.a = v.b ? v.b.clone() : tileCentre(0); const tt = built.Sf.tiles.filter((t) => t.kind !== 'water' && t.kind !== 'rock'); const t = tt[Math.floor(Math.random() * tt.length)]; v.b = tileCentre(t.i); v.b.x += 1.8; v.t = 0; v.len = Math.max(3, v.a.distanceTo(v.b)); }
       v.t = Math.min(1, v.t + (dt * 3.5) / v.len);
-      v.o.position.lerpVectors(v.a, v.b, v.t); v.o.position.y = Math.max(v.a.y, v.b.y) + 0.05 * Math.sin(time * 9);
+      v.o.position.lerpVectors(v.a, v.b, v.t); v.o.position.y = Math.max(-0.4, built.T.H(v.o.position.x, v.o.position.z)) + 0.05 * Math.sin(time * 9);   // rovers follow the ground
       v.o.rotation.y = Math.atan2(-(v.b.z - v.a.z), v.b.x - v.a.x);
     }
     for (const c of built.clouds) { c.position.x += dt * 1.6; if (c.position.x > 110) c.position.x = -110; }
@@ -491,7 +408,7 @@ export function createSurfaceView(renderer) {
       for (let i = LM.smoke.length - 1; i >= 0; i--) { const s = LM.smoke[i]; s.position.addScaledVector(s.userData.v, dt); s.scale.multiplyScalar(1 + dt * 0.35); if (s.position.y > LM.at.y + 16) { root.remove(s); s.geometry.dispose(); LM.smoke.splice(i, 1); } }
     } else if (LM && LM.kind === 'float') LM.g.position.y = LM.y0 + 0.6 * Math.sin(time * 0.8);
     else if (LM && LM.kind === 'tree') LM.firefly.position.set(1.5 * Math.cos(time * 0.7), 5 + Math.sin(time * 1.3), 1.5 * Math.sin(time * 0.7));
-    if (descent > 0) { descent = Math.max(0, descent - dt); cam.pitch = (cityView ? 0.46 : 0.63) + 0.75 * Math.pow(descent / DESCENT, 2); }
+    if (descent > 0) { descent = Math.max(0, descent - dt); cam.pitch = (cityView ? 0.5 : 0.63) + 0.75 * Math.pow(descent / DESCENT, 2); }
     for (let i = built.puffs.length - 1; i >= 0; i--) {
       const P2 = built.puffs[i]; P2.t += dt;
       for (const s of P2.g.children) { const v = s.userData.v; s.position.x += v[0] * dt; s.position.y += v[1] * dt; s.position.z += v[2] * dt; s.scale.setScalar(1 + P2.t * 1.5); }
@@ -502,11 +419,16 @@ export function createSurfaceView(renderer) {
     if (launch) stepLaunch(dt);
     if (landing) stepLanding(dt);
     // camera
+    {
+      const S2 = built.sun, wide = cityView ? 62 : 34, sc = S2.shadow.camera;
+      S2.target.position.set(cam.tx, 0, cam.tz); S2.position.set(cam.tx + 48 * (cityView ? 1.8 : 1), 34 * (cityView ? 1.8 : 1), cam.tz + 18 * (cityView ? 1.8 : 1));
+      if (sc.right !== wide) { sc.left = sc.bottom = -wide; sc.right = sc.top = wide; sc.far = cityView ? 300 : 160; sc.updateProjectionMatrix(); }
+    }
     cam.dist += (cam.goalDist - cam.dist) * Math.min(1, dt * (descent > 0 ? 2.2 : 6));
     const cp = Math.cos(cam.pitch);
     camera.position.set(cam.tx + Math.sin(cam.yaw) * cp * cam.dist, Math.sin(cam.pitch) * cam.dist, cam.tz + Math.cos(cam.yaw) * cp * cam.dist);
     if (landing && landing.look) camera.lookAt(landing.look);
-    else if (launch && launch.look) camera.lookAt(launch.look); else camera.lookAt(cam.tx, cityView ? 29 : -2.5, cam.tz);   // the city's spire fits in the frame   // aim a little below the deck: the island sits mid-frame
+    else if (launch && launch.look) camera.lookAt(launch.look); else camera.lookAt(cam.tx, cityView ? 30 : -2.5, cam.tz);   // the city's spire fits in the frame   // aim a little below the deck: the island sits mid-frame
     if (!launch && !landing) cam.yaw += dt * 0.012;   // a slow drift: the colony is alive
   }
 
@@ -530,8 +452,10 @@ export function createSurfaceView(renderer) {
   function select(i) {
     if (!built) return;
     if (i == null || i < 0) { built.sel.visible = false; return; }
-    const c = tileCentre(i);
-    built.sel.position.set(c.x, c.y + 0.08, c.z); built.sel.visible = true;
+    const t = built.Sf.tiles[i], { x, z } = hexPos(t.q, t.r);
+    built.sel.geometry.dispose();
+    built.sel.geometry = drapeHex(built.T.H, x, z, S * 0.8, S * 0.95, 0.12);
+    built.sel.visible = true;
   }
   /** green outlines on the tiles where something can be built */
   function hint(list) {
@@ -539,8 +463,8 @@ export function createSurfaceView(renderer) {
     const H = built.hints;
     while (H.children.length) { const o = H.children.pop(); o.geometry.dispose(); }
     for (const i of list || []) {
-      const c = tileCentre(i), g = new THREE.CircleGeometry(S * 0.9, 6); g.rotateX(-Math.PI / 2); g.rotateY(Math.PI / 6);
-      const m = new THREE.Mesh(g, built.hintMat); m.position.set(c.x, c.y + 0.05, c.z); H.add(m);
+      const t = built.Sf.tiles[i], { x, z } = hexPos(t.q, t.r);
+      const m = new THREE.Mesh(drapeHex(built.T.H, x, z, 0, S * 0.9, 0.09), built.hintMat); m.renderOrder = 2; H.add(m);
     }
   }
 
@@ -572,7 +496,7 @@ export function createSurfaceView(renderer) {
     // camera: low and close on the falling lander, then rises to the strategic view
     const look = L.hq.wrap.position;
     cam.tx += (look.x - cam.tx) * Math.min(1, dt * 3); cam.tz += (look.z - cam.tz) * Math.min(1, dt * 3);
-    if (L.t > L.dur * 0.8) { cam.goalDist = window.innerWidth < 900 ? 47 : 50; cam.pitch += (0.63 - cam.pitch) * Math.min(1, dt * 1.5); }
+    if (L.t > L.dur * 0.8) { cam.goalDist = window.innerWidth < 900 ? 54 : 57; cam.pitch += (0.63 - cam.pitch) * Math.min(1, dt * 1.5); }
     landing.look = new THREE.Vector3(look.x, look.y + 2, look.z);
     if (L.t >= L.dur) { L.hq.wrap.remove(L.flames); L.fm.dispose(); L.hq.wrap.position.y = L.y0; landing = null; }
   }
@@ -613,16 +537,17 @@ export function createSurfaceView(renderer) {
   /* -- camera input from the UI -- */
   function orbit(dx, dy) { cam.yaw -= dx * 0.006; cam.pitch = Math.max(0.28, Math.min(1.35, cam.pitch + dy * 0.004)); }
   function zoom(k) { cam.goalDist = Math.max(22, Math.min(110, cam.goalDist * k)); }
-  function focusTile(i) { if (!built || i == null) return; if (i < 0) { cam.tx = CITY_AT.x; cam.tz = CITY_AT.z; cam.goalDist = 122; cam.pitch = 0.34; cityView = true; return; } const c = tileCentre(i); cam.tx += (c.x - cam.tx) * 0.5; cam.tz += (c.z - cam.tz) * 0.5; }
+  function focusTile(i) { if (!built || i == null) return; if (i < 0) { cam.tx = CITY_AT.x + 6; cam.tz = CITY_AT.z + 8; cam.goalDist = 96; cam.pitch = 0.5; cityView = true; return; } if (cityView) { cityView = false; cam.goalDist = window.innerWidth < 900 ? 54 : 57; cam.pitch = 0.63; }   // back from the city to the island
+    const c = tileCentre(i); cam.tx += (c.x - cam.tx) * 0.5; cam.tz += (c.z - cam.tz) * 0.5; }
   // phase 2: arriving from orbit, the camera falls from high above the clouds down to the colony
   const DESCENT = 2.6;
   let descent = 0, cityView = false;
-  function reset(fromOrbit) { cityView = false; cam.tx = 0; cam.tz = 0; cam.goalDist = window.innerWidth < 900 ? 47 : 50; cam.pitch = 0.63; cam.dist = fromOrbit ? 420 : cam.goalDist + 30; descent = fromOrbit ? DESCENT : 0; }
+  function reset(fromOrbit) { cityView = false; cam.tx = 0; cam.tz = 0; cam.goalDist = window.innerWidth < 900 ? 54 : 57; cam.pitch = 0.63; cam.dist = fromOrbit ? 420 : cam.goalDist + 30; descent = fromOrbit ? DESCENT : 0; }
 
   return {
     scene, camera,
     get planetId() { return built ? built.p.id : null; },
-    open(w, p, fromOrbit) { build(w, surfaceOf(w, p) && p); reset(fromOrbit); if (built && built.city) { cam.tx = -22; cam.tz = -32; cam.goalDist = 120; cityView = true; } },
+    open(w, p, fromOrbit) { build(w, surfaceOf(w, p) && p); reset(fromOrbit); if (built && built.city) { cam.tx = -30; cam.tz = -42; cam.goalDist = 100; cam.pitch = 0.5; cityView = true; } },
     get descending() { return descent > 0; },
     close() { clear(); launch = null; },
     update, pick, select, hint, orbit, zoom, focusTile, startLaunch, startLanding,
@@ -634,21 +559,27 @@ export function createSurfaceView(renderer) {
   };
 }
 
-/** merge non-indexed geometries with position + color (normals recomputed flat) */
-function mergeGeos(list) {
-  let n = 0;
-  for (const g of list) n += g.attributes.position.count;
-  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
-  let o = 0;
-  for (const g of list) {
-    pos.set(g.attributes.position.array, o * 3);
-    col.set(g.attributes.color.array, o * 3);
-    o += g.attributes.position.count;
-    g.dispose();
+/** the seabed around the Architects' city: a shallow sandy reef that drops into the deep (seen through the shallow water) */
+function reefMesh(reefH, L) {
+  const g = new THREE.CircleGeometry(46, 48, 0, Math.PI * 2);
+  g.rotateX(-Math.PI / 2);
+  // add rings of vertices: CircleGeometry is a fan, so rebuild it as a polar grid
+  const R = 20, A = 56, pos = [], col = [], sand = new THREE.Color(0xd9c89a), teal = new THREE.Color(L.seaCol), c = new THREE.Color();
+  const pt = (i, j) => { const r = (i / R) * 46, a = (j / A) * Math.PI * 2; const x = CITY_AT.x + Math.cos(a) * r, z = CITY_AT.z + Math.sin(a) * r; return [x, reefH(x, z), z]; };
+  for (let i = 0; i < R; i++) for (let j = 0; j < A; j++) {
+    const a = pt(i, j), b = pt(i + 1, j), cc = pt(i + 1, j + 1), d = pt(i, j + 1);
+    for (const tri of [[a, b, cc], [a, cc, d]]) {
+      const y = (tri[0][1] + tri[1][1] + tri[2][1]) / 3;
+      c.copy(sand).lerp(teal, Math.min(1, Math.max(0, (-y - 1.3) / 5))).multiplyScalar(0.9 + 0.2 * Math.abs(Math.sin(i * 7.1 + j * 3.3)));
+      for (const v of tri) { pos.push(...v); col.push(c.r, c.g, c.b); }
+    }
   }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  out.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  out.computeVertexNormals();
-  return out;
+  g.dispose();
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 }));
+  m.receiveShadow = true;
+  return m;
 }

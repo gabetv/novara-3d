@@ -357,3 +357,14 @@ intéressant, une zone 3D où l'on construit vaisseaux et tourelles en vue proch
   et dôme. Accès : « Chantier 3D » sur les fiches des planètes avec chantier.
 - Non fait (signalé par l'audit) : décors du sol à fusionner, qualité adaptative à paliers, grâce de l'IA à 6 min,
   victoire automatique trop facile, la victoire d'un allié compte pour vous (choix assumé).
+
+## 2026-12-03 — Planet ground and the Architects' city
+- The ground is now one continuous faceted terrain (`src/render/terrain.js`) instead of stacked hex prisms. Hex tiles become flat pads that blend into one another, with beaches, mountains on rock tiles (snow on temperate and ice worlds) and lagoons on water tiles. Thin outlines show the building lots.
+- Shader sea: the colour comes from a baked depth map (turquoise shallows, deep blue), with shoreline foam and breaking lines, sun glints and a fresnel reflection of the sky. Other planet types get sand dunes, an ice sheet with cracks, lava veins or billowing clouds. The waves run on the GPU, so there is no more CPU loop.
+- Vegetation and rocks: one InstancedMesh per kind (conifers, broadleaf trees, palms, cacti, snowy pines, ice spikes, dead trees, obsidian, mushrooms…). A tile's deco is hidden by zeroing its instances. This also covers the audit point "merge ground decorations".
+- Each planet's sky is baked into a PMREM environment, so metals and glass reflect it.
+- The sun's shadow follows the camera target, so the city has shadows too.
+- The city stands on a shallow reef with an irregular outline, and a bridge links it to the island.
+- City materials: iridescent physical nacre, blue pearl, bronze, reflective glass.
+- Once the control room is awake, skiffs circle the spire and boats cross the lagoon.
+- The default camera is a little farther back, because the island is wider than the old hex plate.

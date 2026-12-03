@@ -43,11 +43,12 @@ void main(){
 export function buildArchitectsCity() {
   const g = new THREE.Group();
   const M = {
-    nacre: new THREE.MeshStandardMaterial({ color: 0xf2f7fc, roughness: 0.18, metalness: 0.5, envMapIntensity: 1.5, flatShading: true }),
-    pearl: new THREE.MeshStandardMaterial({ color: 0xc8d8e8, roughness: 0.22, metalness: 0.6, envMapIntensity: 1.5, flatShading: true }),
-    bronze: new THREE.MeshStandardMaterial({ color: 0xe0b065, roughness: 0.22, metalness: 0.9, envMapIntensity: 1.6, flatShading: true }),
+        // real nacre: an ivory base with a thin-film rainbow sheen that shifts with the view angle
+    nacre: new THREE.MeshPhysicalMaterial({ color: 0xdccdb4, roughness: 0.3, metalness: 0.15, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessRange: [180, 520], clearcoat: 0.6, clearcoatRoughness: 0.15, envMapIntensity: 1.0, flatShading: true }),
+        pearl: new THREE.MeshPhysicalMaterial({ color: 0x6a88aa, roughness: 0.28, metalness: 0.35, iridescence: 0.7, iridescenceIOR: 1.3, iridescenceThicknessRange: [250, 600], clearcoat: 0.5, envMapIntensity: 0.95, flatShading: true }),
+        bronze: new THREE.MeshStandardMaterial({ color: 0xb07a32, roughness: 0.32, metalness: 1, envMapIntensity: 1.25, flatShading: true }),
     base: new THREE.MeshStandardMaterial({ color: 0x3d6f86, roughness: 0.5, metalness: 0.5, flatShading: true }),
-    glass: new THREE.MeshStandardMaterial({ color: 0x4fd0f0, emissive: new THREE.Color(0.06, 0.3, 0.42), roughness: 0.04, metalness: 0.7, transparent: true, opacity: 0.78, flatShading: true }),
+        glass: new THREE.MeshPhysicalMaterial({ color: 0x1f7f9e, emissive: new THREE.Color(0.03, 0.16, 0.24), roughness: 0.04, metalness: 0.85, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.6, flatShading: true }),
     dglass: new THREE.MeshStandardMaterial({ color: 0xbfe8ff, roughness: 0.04, metalness: 0.6, transparent: true, opacity: 0.32, depthWrite: false, flatShading: true }),
     line: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.15, 0.2, 0.25) }),
     win: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.12, 0.14, 0.16) }),
@@ -234,11 +235,61 @@ export function buildArchitectsCity() {
   const anchor = add(g, new THREE.TorusGeometry(41, 0.5, 6, 96), M.bronze, 0, -0.2, 0, Math.PI / 2);
   const anchorL = add(g, new THREE.TorusGeometry(41, 0.18, 4, 96), M.line, 0, 0.35, 0, Math.PI / 2);
 
+  /* -- life once the city wakes: skiffs circling the spire, boats crossing the lagoon -- */
+  const skiffs = [];
+  const skiffGeo = new THREE.SphereGeometry(0.9, 10, 6); skiffGeo.scale(1.8, 0.35, 0.9);
+  for (let k = 0; k < 5; k++) {
+    const sk = new THREE.Group();
+    add(sk, skiffGeo, M.nacre, 0, 0, 0);
+    add(sk, new THREE.SphereGeometry(0.45, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), M.glass, 0.3, 0.2, 0);
+    add(sk, new THREE.BoxGeometry(0.5, 0.08, 1.9), M.bronze, -0.7, 0, 0);
+    add(sk, new THREE.OctahedronGeometry(0.14, 0), M.line, -1.6, 0, 0);
+    sk.visible = false; g.add(sk);
+    skiffs.push({ o: sk, r: 13 + k * 3.2, y: 10 + ((k * 7) % 5) * 4.5, sp: (k % 2 ? 1 : -1) * (0.22 + k * 0.03), ph: k * 1.3, boat: false });
+  }
+  for (let k = 0; k < 3; k++) {
+    const bt = new THREE.Group();
+    const hull = new THREE.SphereGeometry(0.8, 10, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); hull.scale(2.2, 0.6, 0.9);
+    add(bt, hull, M.pearl, 0, 0.35, 0);
+    add(bt, new THREE.BoxGeometry(1.4, 0.5, 0.9), M.nacre, -0.2, 0.6, 0);
+    add(bt, new THREE.BoxGeometry(0.06, 0.06, 1.0), M.line, 0.6, 0.9, 0);
+    bt.visible = false; g.add(bt);
+    skiffs.push({ o: bt, r: 36 + k * 2.2, y: 0.1, sp: (k % 2 ? 1 : -1) * 0.05, ph: k * 2.1 + 0.5, boat: true });
+  }
   const dimL = new THREE.Color(0.15, 0.2, 0.25), liveL = new THREE.Color(0.45, 1.3, 2.0);
   const dimW = new THREE.Color(0.12, 0.14, 0.16), liveW = new THREE.Color(1.5, 1.25, 0.85);
   let time = 0;
+  /** a slender nacre bridge with bronze rails and light posts, from a point on the island (world) to a pier (world) */
+  function addBridge(A, B) {
+    const o = g.position, a = new THREE.Vector3(A.x - o.x, A.y - o.y + 0.15, A.z - o.z), b = new THREE.Vector3(B.x - o.x, 0.4, B.z - o.z);
+    const len = a.distanceTo(b), N = Math.max(10, Math.round(len / 1.4)), rise = Math.min(3.2, len * 0.12);
+    const at = (t) => new THREE.Vector3().lerpVectors(a, b, t).setY(a.y + (b.y - a.y) * t + rise * Math.sin(Math.PI * t));
+    const br = new THREE.Group(); g.add(br);
+    const up = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3();
+    for (let i = 0; i < N; i++) {
+      const p0 = at(i / N), p1 = at((i + 1) / N), mid = p0.clone().add(p1).multiplyScalar(0.5), l = p0.distanceTo(p1);
+      const seg = new THREE.Group(); seg.position.copy(mid); seg.lookAt(p1); br.add(seg);   // local z runs along the deck
+      add(seg, new THREE.BoxGeometry(2.4, 0.32, l + 0.04), M.pearl, 0, 0, 0);
+      add(seg, new THREE.BoxGeometry(1.5, 0.05, l + 0.04), M.line, 0, 0.18, 0);              // the light path down the middle
+      for (const sx of [-1.15, 1.15]) add(seg, new THREE.BoxGeometry(0.12, 0.14, l + 0.04), M.bronze, sx, 0.62, 0);
+      add(seg, new THREE.BoxGeometry(2.0, 0.22, l * 0.9), M.nacre, 0, -0.3, 0);               // keel under the deck
+      if (i % 3 === 0) for (const sx of [-1.15, 1.15]) { add(seg, new THREE.CylinderGeometry(0.05, 0.07, 0.62, 5), M.bronze, sx, 0.31, 0); add(seg, new THREE.OctahedronGeometry(0.12, 0), M.line, sx, 0.75, 0); }
+    }
+    // two tapered piers into the reef, with a bronze collar at the waterline
+    for (const t of [0.33, 0.66]) {
+      const p = at(t), h = p.y + 3.4;
+      add(br, new THREE.CylinderGeometry(0.55, 1.0, h, 6), M.nacre, p.x, p.y - h / 2 - 0.2, p.z);
+      add(br, new THREE.TorusGeometry(0.85, 0.1, 4, 12), M.bronze, p.x, 0.05, p.z, Math.PI / 2);
+    }
+    // a gate on the island side: two small pylons with a glowing lintel
+    const d = b.clone().sub(a).setY(0).normalize(); side.crossVectors(up, d);
+    for (const s of [-1, 1]) add(br, new THREE.CylinderGeometry(0.22, 0.32, 3.2, 6), M.nacre, a.x + side.x * 1.4 * s, a.y + 1.6, a.z + side.z * 1.4 * s);
+    const lintel = add(br, new THREE.BoxGeometry(3.2, 0.18, 0.18), M.line, a.x, a.y + 3.1, a.z); lintel.rotation.y = Math.atan2(side.x, side.z) + Math.PI / 2;
+    return br;
+  }
   return {
     group: g,
+    addBridge,
     height: deckY + 30,
     /** rooms: { control, shield, arch, archives, yard } -> 'sleep' | 'waking' | 'awake' */
     update(dt, rooms) {
@@ -257,6 +308,14 @@ export function buildArchitectsCity() {
       haloMat.uniforms.uTime.value = time; haloMat.uniforms.uOn.value = ctl;
       domeMat.uniforms.uTime.value = time; domeMat.uniforms.uOn.value = on('shield') * 0.7;
       dome.visible = anchor.visible = anchorL.visible = on('shield') > 0;
+      for (const S of skiffs) {
+        S.o.visible = ctl > 0.5;
+        if (!S.o.visible) continue;
+        const a = S.ph + time * S.sp;
+        S.o.position.set(Math.cos(a) * S.r, S.y + (S.boat ? 0.08 * Math.sin(time * 1.7 + S.ph) : 0.8 * Math.sin(time * 0.7 + S.ph)), Math.sin(a) * S.r);
+        S.o.rotation.y = -a - Math.sign(S.sp) * Math.PI / 2;   // nose along the orbit
+        if (!S.boat) S.o.rotation.z = 0.12 * Math.sign(S.sp);
+      }
     },
   };
 }
