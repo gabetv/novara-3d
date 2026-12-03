@@ -33,7 +33,7 @@ let P1 = 0; for (const id of w.campaign.wave.ids) { const s = w.shipsById.get(id
 const pp = fleetPower(w, 0), ap = w.campaign.wave.ids.reduce((s, id) => { const x = w.shipsById.get(id); return s + (x ? (x.hull + x.shield) * 0 + 1 : 0); }, 0);
 ok(ap > 0 && pp >= 0, 'armada sized from the player fleet');
 killWave(w); run(w, 10);
-ok(w.campaign.ch === 4 && !w.factions[1].dormant, 'chapter V: counter-attack, Orion awake');
+ok(w.campaign.ch === 4 && w.factions[1].dormant, 'chapter V: counter-attack (the Syndicate stays scripted, no AI snowball)');
 const rh = w.planets[w.factions[1].homeId];
 ok(rh.known, 'the rival home is charted');
 rh.owner = 0; run(w, 8);

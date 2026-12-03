@@ -91,23 +91,30 @@ export function fleetPower(w, owner) {
   return p;
 }
 /** a list of ship types whose total power reaches `power` (capital ships first at the top tier) */
-function compose(power, tier, rand) {
+function compose(power, tier, rand, minN = 6) {
   const pool = TIERS[Math.min(TIERS.length - 1, tier)];
   const out = [];
   let p = 0;
   if (tier >= 2 && power > typePower('destroyer') * 2.2) { out.push('destroyer'); p += typePower('destroyer'); }
   const cap = CAP[Math.min(CAP.length - 1, tier)];
+  // pacing pass (sim: an armada came out at x3.4 the player's fleet): reach the target, overshoot at most ~8 %
+  const lightest = pool.reduce((a, b) => (typePower(b) < typePower(a) ? b : a), pool[0]);
   while (p < power && out.length < cap) {
-    const ty = pool[Math.floor(rand() * pool.length)];
+    let ty = pool[Math.floor(rand() * pool.length)];
+    if (p + typePower(ty) > power * 1.08) ty = lightest;
+    if (p + typePower(ty) > power * 1.08 && out.length) break;
     out.push(ty); p += typePower(ty);
   }
-  // still short of the target: swap light hulls for the heaviest of the tier
-  const heavy = pool.reduce((a, b) => (typePower(b) > typePower(a) ? b : a), pool[0]);
-  for (let i = 0; i < out.length && p < power; i++) {
-    if (out[i] === heavy) continue;
-    p += typePower(heavy) - typePower(out[i]); out[i] = heavy;
+  // still short (ship cap reached): swap light hulls for heavier ones without passing the target
+  const byPow = pool.slice().sort((a, b) => typePower(b) - typePower(a));
+  for (let i = 0; i < out.length && p < power * 0.95; i++) {
+    for (const h of byPow) {
+      const d = typePower(h) - typePower(out[i]);
+      if (d > 0 && p + d <= power * 1.08) { p += d; out[i] = h; break; }
+    }
   }
-  if (!out.length) out.push('fighter');
+  // a wave is a fleet, never one lone hull: light craft fill up to minN (a "patrol" of one cruiser read as nothing)
+  while (out.length < minN) out.push(lightest);
   return out;
 }
 
@@ -157,7 +164,7 @@ function buildOuterReach(w, rand) {
     };
     if (role === 'capital') {
       p.slots[0] = { b: 'metalMine', lvl: 3 }; p.slots[1] = { b: 'crystalMine', lvl: 2 }; p.slots[2] = { b: 'shipyard', lvl: 3 };
-      p.slots[3] = { b: 'turret', lvl: 3 }; p.slots[4] = { b: 'turret', lvl: 3 }; p.slots[5] = { b: 'shieldDome', lvl: 2 };
+      p.slots[3] = { b: 'turret', lvl: 2 }; p.slots[4] = { b: 'turret', lvl: 2 }; p.slots[5] = { b: 'shieldDome', lvl: 1 };
       if (owner >= 0 && w.factions[owner]) w.factions[owner].homeId = id;
     } else if (role === 'colony') {
       p.slots[0] = { b: 'turret', lvl: 2 }; p.slots[1] = { b: 'metalMine', lvl: 2 };
@@ -248,11 +255,14 @@ function waveAlive(w, wave) {
 const playerPlanets = (w) => w.planets.filter((p) => p.owner === 0);
 function nearestIndependent(w) {
   const home = w.planets[w.factions[0].homeId];
-  let best = null, bd = Infinity;
+  let best = null, bs = Infinity;
   for (const p of w.planets) {
-    if (p.owner !== -1 || !p.known) continue;
+    if (p.owner !== -1 || p.far) continue;
+    // score: distance plus a heavy price per point of defence (turret hp x dps), so a fortress is never the pick
     const d = Math.hypot(p.pos.x - home.pos.x, p.pos.z - home.pos.z);
-    if (d < bd) { bd = d; best = p; }
+    const def = ((p.defense.turretHp || 0) + (p.defense.dome || 0)) * (p.defense.dps || 0) / 1000;
+    const sc = d + def * 60 + (p.known ? 0 : 150);
+    if (sc < bs) { bs = sc; best = p; }
   }
   return best;
 }
@@ -322,7 +332,7 @@ export function stepCampaign(w, dt) {
       // a reinforcement wave comes once if the siege drags on
       if (!C.flags.reinf && C.chT > 150) {
         C.flags.reinf = true;
-        const P = Math.max(6, fleetPower(w, 0) * 0.5);
+        const P = Math.max(6, fleetPower(w, 0) * 0.3);
         C.reinf = spawnWave(w, RIVAL, compose(P, 1, C.rand), rh, { x: rh.pos.x * 1.6, z: rh.pos.z * 1.6 });
       }
       break;
@@ -348,7 +358,7 @@ export function stepCampaign(w, dt) {
       const cap = w.planets[C.flags.vaelCap];
       if (!C.flags.flagship && C.chT > 25) {
         C.flags.flagship = true;
-        const fl = spawnWave(w, 2, ['dreadnought', 'destroyer', 'destroyer'], cap, { x: cap.pos.x * 1.3, z: cap.pos.z * 1.3 });
+        const fl = spawnWave(w, 2, ['dreadnought', 'destroyer'], cap, { x: cap.pos.x * 1.3, z: cap.pos.z * 1.3 });
         for (const id of fl.ids) { const sh = w.shipsById.get(id); if (sh) sh.far = true; }
         C.flagship = fl;
         notify(w, t('cp.n.flagship'), 'bad', 0, 'campaign');
@@ -394,8 +404,8 @@ function advance(w) {
     // the patrol comes at the world the player just took, from the rival's side
     const tgt = frontWorld(w) || w.planets[w.factions[0].homeId];
     const rh = w.planets[rival.homeId];
-    const P = Math.max(typePower('fighter') * 4, fleetPower(w, 0) * 0.6 * k);
-    C.wave = spawnWave(w, RIVAL, compose(P, 0, C.rand), tgt, rh.pos);
+    const P = Math.max(typePower('fighter') * 4, fleetPower(w, 0) * 0.7 * k);
+    C.wave = spawnWave(w, RIVAL, compose(P, 1, C.rand, 5), tgt, rh.pos);
     chapter(w, 1);
     addEvent(w, { type: 'contact', fid: RIVAL, planetId: rh.id });   // first-contact hologram (the Syndicate)
     rival.met = true;
@@ -413,17 +423,17 @@ function advance(w) {
     const tgt = frontWorld(w) || w.planets[w.factions[0].homeId];
     const rh = w.planets[rival.homeId];
     // a bit stronger than the player's fleet (and never weaker than the build-up goal asked for)
-    const P = Math.max(fleetPower(w, 0), C.flags.prepGoal * 0.8) * k;
-    C.wave = spawnWave(w, RIVAL, compose(P, 2, C.rand), tgt, rh.pos, 2);
+    const P = Math.max(fleetPower(w, 0), typePower('cruiser') * 1.5) * k;   // small floor: the fleet sets the size
+    C.wave = spawnWave(w, RIVAL, compose(P, 2, C.rand, 10), tgt, rh.pos, 2);
     chapter(w, 3, { p: tgt.name });
     notify(w, t('cp.n.armada', { n: C.wave.total }), 'bad', 0, 'campaign');
     setObjective(w, t('cp.o.assault', { p: tgt.name }), C.wave.total, tgt.id);
   } else if (next === 4) {
     const rh = w.planets[rival.homeId];
-    rival.dormant = false;   // the Syndicate fights for its home now
-    rh.known = true;         // the target is charted (the objective pin and the planet are drawn)
+    rh.known = true;         // (the Syndicate stays scripted: an awake AI empire snowballed in the pacing sim)         // the target is charted (the objective pin and the planet are drawn)
     // its home is guarded by a fleet about the size of what the player has left
-    const P = Math.max(typePower('cruiser') * 3, fleetPower(w, 0) * 0.75 * k);
+    // pacing pass: the home guard plus its turrets (the sim stalled 15-25 min at 0.75 x the fleet)
+    const P = Math.max(typePower('cruiser') * 1.5, fleetPower(w, 0) * 0.45 * k);
     spawnWave(w, RIVAL, compose(P, 2, C.rand), rh, { x: rh.pos.x * 0.6, z: rh.pos.z * 0.6 });
     chapter(w, 4, { p: rh.name });
     setObjective(w, t('cp.o.counter', { p: rh.name }), 1, rh.id);
@@ -443,7 +453,8 @@ function advance(w) {
     addEvent(w, { type: 'contact', fid: 2, planetId: col.id });
     if (w.fog && w.fog.met) w.fog.met[2] = true;
     vael.met = true;
-    const P = Math.max(typePower('cruiser') * 3, fleetPower(w, 0) * 0.8 * k);
+    // pacing pass: an outpost (turrets + this guard) — the sim stalled 20 min at 0.8 x the fleet
+    const P = Math.max(typePower('cruiser') * 1.5, fleetPower(w, 0) * 0.5 * k);
     const wv = spawnWave(w, 2, compose(P, 2, C.rand), col, { x: col.pos.x * 1.25, z: col.pos.z * 1.25 });
     for (const id of wv.ids) { const sh = w.shipsById.get(id); if (sh) sh.far = true; }
     setObjective(w, t('cp.o.colony', { p: col.name }), 1, col.id);
@@ -452,8 +463,8 @@ function advance(w) {
     cap.known = true;
     chapter(w, 7);
     C.flags.final = cap.id;   // the battle camera films this one in low orbit
-    w.factions[2].dormant = false;
-    const P = Math.max(typePower('destroyer') * 3, fleetPower(w, 0) * 1.0 * k);
+    // the finale: the armada plus the flagship are about the player's fleet x k in total (the sim lost at x1.15 + flagship)
+    const P = Math.max(typePower('destroyer'), fleetPower(w, 0) * 0.8 * k);
     const wv = spawnWave(w, 2, compose(P, 2, C.rand), cap, { x: cap.pos.x * 0.85, z: cap.pos.z * 0.85 }, 2);
     for (const id of wv.ids) { const sh = w.shipsById.get(id); if (sh) sh.far = true; }
     C.wave = wv;
