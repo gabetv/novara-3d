@@ -848,6 +848,7 @@ export function createShipViews(ctx, world) {
     chev.reserve(total * 3); chev.begin();
     pHalo.reserve(total); pRing.reserve(total); pHalo.begin(); pRing.begin();
     teamRings.reserve(total); teamRings.begin();
+    const cine = typeof document !== 'undefined' && document.body.classList.contains('bcam-on');   // battle camera: no team discs in film shots
     rings.reserve(total); barBg.reserve(total * 2); barFill.reserve(total * 2);
     rings.begin(); barBg.begin(); barFill.begin();
 
@@ -989,7 +990,7 @@ export function createShipViews(ctx, world) {
 
       // rank chevrons (veterans): gold billboards stacked above the ship, only when the camera is within 600 units
       const rank = s.rank | 0;
-      if (rank > 0) {
+      if (rank > 0 && !cine) {
         const ddx = px - cp.x, ddy = py2 - cp.y, ddz = pz - cp.z;
         if (ddx * ddx + ddy * ddy + ddz * ddz < 220 * 220) {   // readability pass: only close up (was 600)
           const S = Math.max(0.9, size * 0.3) * sc * 0.8;
@@ -1016,7 +1017,7 @@ export function createShipViews(ctx, world) {
       }
 
       const selected = sel.has(s.id) && !s.piloted;
-      if (!selected && !s.piloted) {
+      if (!selected && !s.piloted && !cine) {
         // start pass: never smaller than ~1 % of the camera distance, so the team colour still reads when zoomed out
         const cdx = px - cp.x, cdy = py2 - cp.y, cdz = pz - cp.z;
         const R = Math.max(Math.max(2.2, size * 1.15) * sc, Math.sqrt(cdx * cdx + cdy * cdy + cdz * cdz) * 0.011);
@@ -1039,7 +1040,7 @@ export function createShipViews(ctx, world) {
       const damaged = s.hull < s.hullMax - 0.5 || (hasSh && s.shield < s.shieldMax - 0.5);
       // one thin bar, about the ship's width, only for damaged ships.
       // Fill = (hull + shield) / (hullMax + shieldMax); cyan while shields hold, then green->red with hull.
-      if (damaged && !s.piloted) {   // the piloted ship shows its own bars in the cockpit HUD
+      if (damaged && !s.piloted && !cine) {   // the piloted ship shows its own bars in the cockpit HUD
         const W = Math.max(2.2, size * 1.05) * sc;
         const H = Math.max(0.35, W * 0.07);
         const hr = Math.max(0, Math.min(1, s.hull / s.hullMax));

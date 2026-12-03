@@ -91,10 +91,11 @@ export function createFogViews(ctx, world) {
 
   function update(w, dt) {
     time += dt;
+    const cine = document.body.classList.contains('bcam-on');   // battle camera: no '?' beacons in film shots
     if (!fogOn(w)) { veil.visible = false; for (const s of signals.values()) s.visible = false; return; }
     // audit: once (almost) everything is charted the full-screen veil is not drawn any more
     if (w.fog.ver !== shareVer) { shareVer = w.fog.ver; share = chartedShare(w); }
-    veil.visible = share < 0.97;
+    veil.visible = share < 0.97 && !cine;   // its cyan frontier reads as a giant arc in low film shots
     veilMat.uniforms.uTime.value = time;
     if (ctx.look && ctx.look !== lastLook) { lastLook = ctx.look; veilMat.uniforms.uTint.value.set(ctx.look.a).lerp(new THREE.Color(0.6, 0.65, 0.9), 0.4); }
     const F = w.fog;
@@ -119,7 +120,7 @@ export function createFogViews(ctx, world) {
         signals.set(p.id, s);
         group.add(s);
       }
-      s.visible = true;
+      s.visible = !cine;
       const k = 0.5 + 0.5 * Math.sin(time * 2.4 + p.id * 1.7);
       s.position.set(p.pos.x, p.pos.y + 6, p.pos.z);
       const cd = ctx.camera.position.distanceTo(s.position);   // stays readable when zoomed out (phones)

@@ -12,6 +12,7 @@ import { createSurfaceView } from './render/surface.js';
 import { createDockView } from './render/dock.js';
 import { initColony, launchColony, autoColony } from './sim/surface.js';
 import { createCinema } from './ui/cinema.js';
+import { createBattleCam } from './ui/battlecam.js';
 import { SHIPS } from './data.js';
 import { createControls } from './ui/controls.js';
 import { createHud } from './ui/hud.js';
@@ -90,6 +91,7 @@ function buildViews() {
     fog: createFogViews(ctx, world),
     swarm: createSwarmViews(ctx, world),
   };
+  if (bcam) bcam.reset();
   controls = createControls(ctx, world, views);
   if (pilot) pilot.dispose();
   pilot = createPilot(ctx, world, views, controls);
@@ -131,6 +133,7 @@ const api = {
   },
   /** go down to a planet's surface (colony phase, or a visit from orbit) */
   enterSurface(pid) {
+    if (bcam) bcam.reset();
     const p = world && world.planets[pid];
     if (!p) return;
     const fromOrbit = world.phase !== 'colony';
@@ -173,6 +176,7 @@ const api = {
   get dockView() { return dockView; },
   /** the orbital shipyard of one of the player's planets, up close */
   enterDock(pid) {
+    if (bcam) bcam.reset();
     const p = world && world.planets[pid];
     if (!p || p.owner !== 0) return;
     if (surfaceOn) api.exitSurface();
@@ -191,6 +195,7 @@ const api = {
   get surfaceOn() { return surfaceOn; },
   get canvas() { return ctx.dom; },
   menu() {
+    if (bcam) bcam.reset();
     if (surfaceOn) { surfaceView.close(); surfaceOn = false; document.body.classList.remove('surface'); }
     if (dockOn) { dockView.close(); dockOn = false; document.body.classList.remove('docked'); }
     world = createWorld({ difficulty: 'normal', seed: 7 });
@@ -212,7 +217,9 @@ const hud = createHud(hudRoot, api);
 // phase 5: cinematics (hologram room for diplomacy, camera shots in space)
 const cinema = createCinema({ hudRoot, getWorld: () => world, getControls: () => controls });
 hud.setScenes(cinema);
-window.NV3 = { api, ctx, get world() { return world; }, get controls() { return controls; }, get views() { return views; }, step, FEATURES, cinema };
+const bcam = FEATURES.battleCam ? createBattleCam({ hudRoot, ctx, getWorld: () => world, getControls: () => controls }) : null;
+if (bcam) hud.setBattleCam(bcam);
+window.NV3 = { api, ctx, get world() { return world; }, get controls() { return controls; }, get views() { return views; }, step, FEATURES, cinema, get bcam() { return bcam; } };
 
 /* ---------- loop ---------- */
 let last = performance.now(), fpsT = 0, fpsN = 0, fps = 0, simMs = 0;
@@ -244,6 +251,7 @@ function advance(dt, skipRender) {
     if (dockOn) dockView.update(world, dt);
     else if (surfaceOn) surfaceView.update(world, dt);
     else {
+      if (bcam && mode === 'play') bcam.update(dt);
       if (pilot) pilot.update(dt);
       controls.update(dt);
       views.planets.update(world, dt);
@@ -268,6 +276,7 @@ function advance(dt, skipRender) {
       else if (ev.type === 'happening' && ev.kind === 'swarm' && ev.phase === 'start' && ev.pos) cinema.swarmWake(ev.pos);
       else if (ev.type === 'happening' && ev.kind === 'architects' && ev.pos) cinema.architects(ev.pos, world.planets[ev.planetId] ? world.planets[ev.planetId].name : '');
     }
+    if (bcam && mode === 'play' && !surfaceOn && !dockOn) bcam.consume(world.events);
     views.fx.consume(world.events);
     hud.consume(world.events);
     if (audio) { try { audio.consume(world.events, world); audio.update(dt, ctx.camera, world); } catch (e) { console.error('[audio]', e); } }

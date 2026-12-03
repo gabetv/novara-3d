@@ -1375,3 +1375,42 @@ body.mobile .dk-panel { top: 58px; left: 6px; bottom: 8px; width: 48vw; }
 body.mobile .dk-grid { grid-template-columns: 1fr; }
 body.mobile .dock-ui .dk-back { right: 8px; bottom: 8px; }
 @media (max-height: 420px) { .dk-panel { width: 40vw; top: 58px; bottom: 8px; left: 6px; font-size: 12px; } .dk-grid { grid-template-columns: 1fr; } }
+
+/* battle camera (ui/battlecam.js): letterbox, title card, exit and 🎬 buttons */
+.bcam { position: fixed; inset: 0; z-index: 29; pointer-events: none; }
+.bcam[hidden] { display: none; }
+.bc-bar { position: absolute; left: 0; right: 0; height: 9vh; background: #000; animation: bcBar 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.bc-bar.top { top: 0; } .bc-bar.bot { bottom: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; }
+@keyframes bcBar { from { height: 0; } to { height: 9vh; } }
+.bc-tag { font: 600 11px/1 'Rajdhani', system-ui, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(200, 225, 245, 0.55); }
+.bc-tag::first-letter { color: #ff5a4a; }
+.bc-exit { pointer-events: auto; padding: 5px 14px; border-radius: 14px; background: rgba(14, 26, 40, 0.9); border: 1px solid rgba(160, 220, 255, 0.45);
+  color: #dff4ff; font: 600 12px/1.2 'Rajdhani', system-ui, sans-serif; letter-spacing: 0.06em; cursor: pointer; }
+.bc-title { position: absolute; left: 0; right: 0; top: 60%; text-align: center; opacity: 0; }
+.bc-title.in { animation: bcIn 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.bc-title.out { animation: bcOut 0.8s ease-in both; }
+.bc-t { font: 600 34px/1.1 'Rajdhani', system-ui, sans-serif; letter-spacing: 0.32em; text-transform: uppercase; color: #f4f8ff;
+  text-shadow: 0 0 18px rgba(120, 200, 255, 0.45), 0 2px 10px #000; padding-left: 0.32em; }
+.bc-line { width: 0; height: 1px; margin: 8px auto; background: linear-gradient(90deg, transparent, rgba(190, 230, 255, 0.9), transparent); }
+.bc-title.in .bc-line { animation: bcLine 1.1s 0.2s ease-out both; }
+.bc-s { font: 500 13px/1.3 'Rajdhani', system-ui, sans-serif; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(215, 232, 248, 0.85); text-shadow: 0 2px 8px #000; }
+@keyframes bcIn { from { opacity: 0; letter-spacing: 0.6em; filter: blur(4px); } to { opacity: 1; filter: blur(0); } }
+@keyframes bcOut { from { opacity: 1; } to { opacity: 0; transform: translateY(-6px); } }
+@keyframes bcLine { from { width: 0; } to { width: min(420px, 60vw); } }
+body.bcam-on .hud-root > *:not(.bcam) { opacity: 0; pointer-events: none; transition: opacity 0.35s; }
+body.bcam-on .hud-root > .hud-fight { opacity: 1; top: calc(9vh + 6px); transform: scale(0.82); transform-origin: top center; }
+.hud-root .bc-go { position: fixed; right: 14px; bottom: 296px; z-index: 6; pointer-events: auto; display: flex; align-items: center; gap: 8px;
+  min-height: 40px; padding: 0 14px; border-radius: 20px; background: rgba(10, 20, 34, 0.82); border: 1px solid rgba(255, 190, 110, 0.55);
+  color: #ffe6c4; font: 600 13px/1 'Rajdhani', system-ui, sans-serif; letter-spacing: 0.06em; cursor: pointer;
+  animation: bcPulse 1.6s ease-in-out 3; }
+.hud-root .bc-go[hidden] { display: none; }
+.hud-root .bc-go:hover { border-color: #ffbe6e; box-shadow: 0 0 16px rgba(255, 170, 80, 0.45); }
+@keyframes bcPulse { 50% { box-shadow: 0 0 18px rgba(255, 170, 80, 0.6); } }
+body.mobile .hud-root .bc-go { bottom: 172px; right: 8px; width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; border-radius: 50%; }
+body.mobile .hud-root .bc-go .bc-lbl { display: none; }
+body.piloting .bc-go, body.tuto-on .bc-go, body.surface .bc-go, body.docked .bc-go, .screen-menu .bc-go { display: none !important; }
+body.mobile .bc-t { font-size: 22px; letter-spacing: 0.24em; }
+body.mobile .bc-s { font-size: 11px; }
+body.mobile .bc-bar.bot { padding: 0 10px; }
+body.mobile .bc-tag { font-size: 9px; }
+body.mobile .bc-exit { padding: 3px 10px; font-size: 11px; border-radius: 11px; }

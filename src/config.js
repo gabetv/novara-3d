@@ -17,6 +17,7 @@ export const FEATURES = {
   shipShadows: true,     // sun shadows cast by ships on themselves and each other (render/ships.js, 1 extra depth pass)
   shipAO: true,          // baked volumetric ambient occlusion in ship recesses (render/ships.js, baked at load)
   fxShake: true,         // camera shake + slow-mo on big explosions (render/fx.js)
+  battleCam: true,       // cinematic battle camera: film shots, kill cam, letterbox (ui/battlecam.js)
   fxPowers: true,        // commander powers, ship abilities, rank-up and kill-marker visuals (render/fx.js)
   ai: true,              // AI empires act
   fogOfWar: true,        // exploration pass: small charted pocket at the start, the map grows as you explore (sim/fog.js)

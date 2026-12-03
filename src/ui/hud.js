@@ -1256,7 +1256,8 @@ class Hud {
   buildHelp() {
     const tips = `<div class="help-sec">${esc(t('hud.tips.title'))}</div><ul class="help-tips">${[1, 2, 3, 4, 5].map((i) => `<li>${esc(t(`hud.tips.${i}`))}</li>`).join('')}</ul><div class="help-sec">${esc(t('hud.helpTitle'))}</div>`;
     const replay = this.tuto && this.screen === 'play' ? `<button class="btn-primary tuto-replay" data-act="tuto">${esc(t('tuto.replay'))}</button>` : '';
-    const fps = `<button class="btn-ghost fps-btn" data-act="fps">${esc(t('hud.fps'))}</button>` + (this.scenes ? `<button class="btn-ghost fps-btn" data-act="cine-level">${esc(this.scenes.levelLabel())}</button>` : '');
+    const fps = `<button class="btn-ghost fps-btn" data-act="fps">${esc(t('hud.fps'))}</button>` + (this.scenes ? `<button class="btn-ghost fps-btn" data-act="cine-level">${esc(this.scenes.levelLabel())}</button>` : '')
+      + (this.bcam ? `<button class="btn-ghost fps-btn" data-act="bcam-mode">${esc(this.bcam.modeLabel())}</button>` : '');
     this.k.helpList.innerHTML = replay + fps + tips + helpRows()
       .map((r) => `<div class="help-row">${r.k ? `<kbd>${esc(r.k)}</kbd>` : '<span></span>'}<span>${esc(r.d)}</span></div>`)
       .join('');
@@ -1379,6 +1380,7 @@ class Hud {
         break;
       case 'fps': if (window.NV3 && window.NV3.perf) window.NV3.perf.toggleOverlay(); break;
       case 'cine-level': if (this.scenes) { this.scenes.cycleLevel(); this.buildHelp(); } break;
+      case 'bcam-mode': if (this.bcam) { this.bcam.cycleMode(); this.buildHelp(); } break;
       case 'tuto-skip': if (this.tuto) this.tuto.skip(); break;
       case 'tuto': if (this.tuto && this.screen === 'play') { this.k.help.hidden = true; this.tuto.start(); } break;
       case 'ev-min': if (this.k.event) this.k.event.classList.toggle('min'); break;
@@ -2766,6 +2768,7 @@ export function createHud(root, api) {
     showOutcome: (o) => h.showOutcome(o),
     onLaunch: () => h.onLaunch(),
     setScenes: (c) => { h.scenes = c; },
+    setBattleCam: (b) => { h.bcam = b; },
     surfaceReset: () => h.surfaceReset(),
     dockReset: () => { if (h.dock) h.dock.reset(); },
   };

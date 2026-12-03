@@ -369,3 +369,36 @@ intéressant, une zone 3D où l'on construit vaisseaux et tourelles en vue proch
 - Once the control room is awake, skiffs circle the spire and boats cross the lagoon.
 - The default camera is a little farther back, because the island is wider than the old hex plate.
 - After critic round 2: the city view has thinner haze (fog 260-820). The nacre now comes in three pastel tints, tower caps are bronze and the glass is a deep mirror. The lots are drawn as 0.2-unit ribbons, readable on a phone, and the pads are kept clear of vegetation. The volcano gives off dark, translucent ash. The city camera is closer. Fixed: a crash when the launch closed the ground view mid-frame.
+
+## 2026-12-03 — Cinematic space battles (battle camera)
+- New `src/ui/battlecam.js` (switch `FEATURES.battleCam`): a director that takes the camera through `controls.setCameraOverride` (the same hook as the pilot rig) while the player's ships fight.
+- How a fight is found: every 0.3 s it gathers duels (a ship whose target is hostile and where one side is the player), groups them within 230 units, and computes the centre and an RMS spread.
+- When it starts:
+  - automatically, when the setting is "automatic" (the default), at least 4 ships fight, the player has given no order for 3 s, the game is not paused, and nothing else holds the screen (ground view, pilot mode, cinematic, tutorial, shipyard);
+  - the 🎬 button (above "Pilot") or the C key enters and leaves it;
+  - any touch, drag or wheel on the 3D view gives the camera back and flies to a strategic view of the fight;
+  - once dismissed, a fight does not take over again on its own.
+- Shots, cut every 3 to 4.5 s, built from the live ships:
+  - an establishing orbit with a title card ("Bataille de <nearest planet>", "N vaisseaux contre M");
+  - a chase behind one of the player's ships, looking toward its target;
+  - an over-the-shoulder two-shot (hero and its target);
+  - a fixed fly-by the ship passes close to;
+  - a long-lens telephoto (fov 13°);
+  - a low hero angle under a capital ship;
+  - a slow-motion kill cam (×0.28 to ×0.4) when a hull of size 3.4 or more dies, 4.5 s apart at most;
+  - an aftermath pull-back with the toll ("Victoire / Défaite / Fin du combat", enemies destroyed, losses).
+- Camera rules:
+  - the orbit shots pick their angle so the sun is out of frame and the fleets are side-lit (about 70° off the sun);
+  - the other shots are re-picked if they stare into the sun;
+  - the camera never enters a planet (it stays outside the shield dome), the sun or a hull;
+  - the kill cam looks for an angle that no big hull blocks;
+  - the motion is critically damped with a slight hand-held breath, and the FOV is set per shot and restored on exit.
+- Film look: letterbox bars (9 vh), every HUD element hidden except the fleet-strength card. Team discs, damage bars, rank chevrons, "?" beacons and the fog-of-war frontier are not drawn while the camera is on.
+- Effects made for close-ups:
+  - laser bolts are tapered 8-sided rods with soft silhouettes instead of glowing boxes;
+  - heavy beams are soft tubes instead of flat slabs;
+  - both fade when they graze the lens;
+  - debris are flat hull plates whose hot edges cool down;
+  - capital ships die in a chain of 3 (cruisers, frigates) to 5 (destroyers) blasts.
+- Setting in the help panel: "Caméra de combat : automatique / sur demande".
+- Dev rig: `tools/battle-test.js` (`setup`, `gallery`, `sheet`) plays a seeded fight and saves one frame per shot to `tools/shots/`.

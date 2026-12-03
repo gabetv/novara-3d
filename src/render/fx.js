@@ -191,8 +191,15 @@ void main() {
 const BOLT_VS = `
 varying float vT;
 varying vec3 vC;
+varying float vF;
+varying vec3 vV;
 void main() {
   vT = position.z + 0.5;
+  // battle-camera pass: soft rods instead of glowing bricks (bright where the surface faces the eye)
+  vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+  vec3 n = normalize(mat3(modelViewMatrix * instanceMatrix) * normal);
+  vF = abs(dot(n, normalize(-mv.xyz)));
+  vV = mv.xyz;   // a shot grazing the lens does not white the frame out (faded per fragment)
   #ifdef USE_INSTANCING_COLOR
   vC = instanceColor;
   #else
@@ -203,10 +210,37 @@ void main() {
 const BOLT_FS = `
 varying float vT;
 varying vec3 vC;
+varying float vF;
+varying vec3 vV;
 void main() {
   float t = clamp(vT, 0.0, 1.0);
-  float a = 0.12 + 0.88 * t * t;
+  float a = (0.12 + 0.88 * t * t) * (0.15 + 1.25 * vF * vF) * clamp((length(vV) - 3.0) / 26.0, 0.12, 1.0);
   gl_FragColor = vec4(vC * a, 1.0);
+}`;
+
+// battle-camera pass: heavy beams as soft glowing tubes (they read as flat slabs in close-ups)
+const BEAM_VS = `
+varying vec3 vC;
+varying float vF;
+varying vec3 vV;
+void main() {
+  #ifdef USE_INSTANCING_COLOR
+  vC = instanceColor;
+  #else
+  vC = vec3(1.0);
+  #endif
+  vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+  vec3 n = normalize(mat3(modelViewMatrix * instanceMatrix) * normal);
+  vF = abs(dot(n, normalize(-mv.xyz)));
+  vV = mv.xyz;
+  gl_Position = projectionMatrix * mv;
+}`;
+const BEAM_FS = `
+varying vec3 vC;
+varying float vF;
+varying vec3 vV;
+void main() {
+  gl_FragColor = vec4(vC * (0.05 + 1.35 * vF * vF * vF) * clamp((length(vV) - 4.0) / 40.0, 0.08, 1.0), 1.0);
 }`;
 
 // camera-facing billboard quad per instance (scale = instance matrix x-scale), instance colour
@@ -240,8 +274,14 @@ const SHARD_VS = `
 attribute vec3 bary;
 varying vec3 vBary;
 varying vec3 vN;
+varying float vHeat;
 void main() {
   vBary = bary;
+  #ifdef USE_INSTANCING_COLOR
+  vHeat = instanceColor.r;
+  #else
+  vHeat = 1.0;
+  #endif
   vN = normalize(mat3(instanceMatrix) * normal);
   gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
 }`;
@@ -249,13 +289,17 @@ const SHARD_FS = `
 uniform vec3 uBase;
 varying vec3 vBary;
 varying vec3 vN;
+varying float vHeat;
 void main() {
+  // battle-camera pass: torn hull plates whose hot edges cool down (they read as orange wireframes up close)
   float e = min(vBary.x, min(vBary.y, vBary.z));
-  float edge = 1.0 - smoothstep(0.0, 0.09, e);
+  float edge = 1.0 - smoothstep(0.0, 0.05, e);
   float ndl = max(dot(normalize(vN), normalize(vec3(0.35, 0.85, 0.4))), 0.0);
-  vec3 base = uBase * (0.35 + 0.65 * ndl);
-  vec3 glow = vec3(1.0, 0.45, 0.12) * 2.4;
-  gl_FragColor = vec4(mix(base, glow, edge * 0.85), 1.0);
+  vec3 base = uBase * (0.3 + 0.8 * ndl);
+  float h = vHeat * vHeat;
+  vec3 glow = vec3(1.0, 0.42, 0.1) * (0.6 + 2.2 * h);
+  vec3 col = base + vec3(0.5, 0.16, 0.04) * h * 0.35;
+  gl_FragColor = vec4(mix(col, glow, edge * (0.15 + 0.75 * h)), 1.0);
 }`;
 
 export function createFx(ctx, world) {
@@ -287,7 +331,8 @@ export function createFx(ctx, world) {
   // ---------- bolts (laser / heavy streaks, turret plasma) ----------
   const B = new Float32Array(BOLT_MAX * BOLT_STRIDE);
   let bn = 0;
-  const boltGeo = new THREE.BoxGeometry(1, 1, 1);
+  // tapered 8-sided rod, head (z = +0.5) wider than the tail; the shader fades its silhouette
+  const boltGeo = new THREE.CylinderGeometry(0.5, 0.3, 1, 8, 1, false).rotateX(Math.PI / 2);
   geoms.push(boltGeo);
   const boltMat = () => new THREE.ShaderMaterial({ vertexShader: BOLT_VS, fragmentShader: BOLT_FS, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   const boltGlow = add(instanced(boltGeo, boltMat(), BOLT_MAX));
@@ -302,7 +347,7 @@ export function createFx(ctx, world) {
   const beamOuterGeo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true);
   const beamCoreGeo = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true);
   geoms.push(beamOuterGeo, beamCoreGeo);
-  const beamMat = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const beamMat = () => new THREE.ShaderMaterial({ vertexShader: BEAM_VS, fragmentShader: BEAM_FS, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const beamOuter = add(instanced(beamOuterGeo, beamMat(), BEAM_MAX));
   const beamCore = add(instanced(beamCoreGeo, beamMat(), BEAM_MAX));
 
@@ -605,10 +650,14 @@ export function createFx(ctx, world) {
     const nShard = Math.min(18, Math.max(6, Math.round(6 + s * 0.9)));
     for (let k = 0; k < nShard; k++) spawnShard(x, y, z, s);
     if (!secondary && s >= 4) {
-      const p = nextItem(pending);
-      p.t = 0.22; p.life = 1;
-      p.x = x + rr(-1, 1) * s * 1.2; p.y = y + rr(-1, 1) * s * 1.2; p.z = z + rr(-1, 1) * s * 1.2;
-      p.size = s * 0.6;
+      // battle-camera pass: big hulls break up in a chain of blasts (1 for a bomber, up to 5 for a destroyer)
+      const n = s >= 12 ? 5 : s >= 7 ? 3 : 1;
+      for (let k = 0; k < n; k++) {
+        const p = nextItem(pending);
+        p.t = 0.22 + k * rr(0.16, 0.3); p.life = 1;
+        p.x = x + rr(-1, 1) * s * 1.2; p.y = y + rr(-0.5, 0.5) * s * 0.6; p.z = z + rr(-1, 1) * s * 1.2;
+        p.size = s * (k === n - 1 && n > 1 ? 0.95 : 0.6);
+      }
     }
   }
 
@@ -1434,12 +1483,15 @@ export function createFx(ctx, world) {
       else { const f = life / S[o + 11]; if (f < 0.3) sc *= f / 0.3; }
       _quat.setFromAxisAngle(_axis.set(S[o + 6], S[o + 7], S[o + 8]), S[o + 9] * S[o + 13]);
       _pos.set(S[o], S[o + 1], S[o + 2]);
-      _scale.setScalar(sc);
+      _scale.set(sc, sc * 0.3, sc * 0.8);   // flat plates, not pyramids
       _mat.compose(_pos, _quat, _scale);
       shards.setMatrixAt(i, _mat);
+      const heat = Math.max(0, 1 - S[o + 13] / 1.1);
+      shards.instanceColor.array[i * 3] = heat;
     }
     shards.count = sHi;
     touch(shards.instanceMatrix, sHi * 16);
+    touch(shards.instanceColor, sHi * 3);
   }
 
   function stepPending(dt) {
