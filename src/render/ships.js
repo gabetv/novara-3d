@@ -178,13 +178,15 @@ let ENV_TEX = null;
  */
 function spaceEnvScene() {
   const sc = new THREE.Scene();
-  sc.background = new THREE.Color(0.1, 0.11, 0.13);
+  // metal pass (audit: "matte plastic, no reflections"): high contrast — metal reads as metal when its reflections
+  // are mostly dark with a few sharp bright strips, not an even grey
+  sc.background = new THREE.Color(0.1, 0.108, 0.125);   // round 2: dark but not black (hulls vanished on the dark sky)
   const emis = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), side: THREE.BackSide });
   // dim cool floor hemisphere (fill)
-  const floor = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45), emis(0.2, 0.24, 0.32));
+  const floor = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45), emis(0.07, 0.085, 0.12));
   sc.add(floor);
   // warm horizon band, slightly above the horizon
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(48, 48, 3.5, 64, 1, true), emis(3.2, 2.8, 2.2));
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(48, 48, 2.2, 64, 1, true), emis(3.0, 2.6, 2.1));
   band.position.y = 4; sc.add(band);
   // cool rim strip below the horizon
   const rim = new THREE.Mesh(new THREE.CylinderGeometry(48, 48, 1.6, 64, 1, true), emis(0.35, 0.6, 1.0));
@@ -194,8 +196,20 @@ function spaceEnvScene() {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), side: THREE.DoubleSide }));
     m.position.set(x, y, z); m.lookAt(0, 0, 0); sc.add(m);
   };
-  box(-30, 26, 18, 16, 9, 6, 5.4, 4.6);
-  box(28, 14, -26, 10, 6, 2.2, 2.6, 3.4);
+  box(-30, 26, 18, 16, 9, 3.4, 3.1, 2.7);
+  box(28, 14, -26, 10, 6, 1.5, 1.8, 2.3);
+  // overhead light strips (hangar ceiling): from the RTS camera, the decks reflect the sky above — sharp streaks there
+  const strip = (a, el, len, r, g, b) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.9, 0.9), new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) }));
+    const R = 40, ce = Math.cos(el);
+    m.position.set(Math.cos(a) * R * ce, Math.sin(el) * R, Math.sin(a) * R * ce);
+    m.lookAt(0, 0, 0); m.rotateY(Math.PI / 2); sc.add(m);
+  };
+  strip(0.3, 1.25, 46, 2.1, 2.05, 1.95);
+  strip(1.9, 1.0, 40, 1.8, 1.85, 2.0);
+  strip(3.4, 0.75, 36, 2.0, 1.8, 1.55);
+  strip(4.6, 1.15, 42, 1.55, 1.75, 2.1);
+  strip(5.6, 0.55, 30, 1.9, 1.9, 1.8);
   return sc;
 }
 export function envTexture(renderer) {
@@ -308,7 +322,7 @@ function makeHullMaterial(ctx, ao = null, SHU = null, ground = false) {
   // (nvs.x >= 0.97); staggered plating with bumped seams and per-plate normal tilt (reflections vary plate to plate);
   // contact AO from nvs.y; sparse window rows on hull sides (nvs.z); detail fades out with distance (no shimmer).
   const mat = new THREE.MeshStandardMaterial({ vertexColors: false, flatShading: true, metalness: 0.6, roughness: 0.42 });
-  try { mat.envMap = envTexture(ctx.renderer); mat.envMapIntensity = 1.05; } catch (e) { console.warn('[ships] env map', e); }
+  try { mat.envMap = envTexture(ctx.renderer); mat.envMapIntensity = 1.5; } catch (e) { console.warn('[ships] env map', e); }
   const U = {
     uAo: { value: ao ? ao.tex : null }, uAoOn: { value: ao && FEATURES.shipAO ? 1 : 0 },
     uAoScale: { value: ao ? ao.scale : new THREE.Vector3() }, uAoBias: { value: ao ? ao.bias : new THREE.Vector3() },
@@ -396,7 +410,7 @@ diffuseColorTeam = diffuseColor.rgb;
   float pm = max(max(paint.r, paint.g), paint.b);
   vec3 tint = paint / max(pm, 1e-3);
   // critic r1 #1 (toy materials): darker gunmetal, irregular plate sizes, tonal patches, grime and streaks, worn paint
-  vec3 steel = mix(vec3(0.34, 0.355, 0.38), vec3(0.36) * tint, 0.14) * uSteelK;   // uSteelK < 1: the Swarm's black chitin
+  vec3 steel = mix(vec3(0.6, 0.62, 0.65), vec3(0.62) * tint, 0.1) * uSteelK;   // metal pass: F0 of steel (was 0.34)   // uSteelK < 1: the Swarm's black chitin
   nvAcc = step(0.97, vNvs.x);
   vec2 uv = nvPlanar() * vNvs.w;                                  // w = plating density per class
   float grp = nvNoise(uv * vec2(0.16, 0.3) + 31.0);               // large plate groups: other alloy / refits
@@ -426,8 +440,8 @@ diffuseColorTeam = diffuseColor.rgb;
   float n2 = nvNoise(vec2(uv.x * 0.25, uv.y * 3.2) + 7.0);        // streaks running fore-aft
   nvWear = n1;
   // plate tone: most plates ±12 %, a few dark-alloy plates, a few bright replacements
-  float tone = 1.0 + (nvPanel - 0.5) * 0.12;
-  tone *= mix(1.0, 0.8, step(0.94, nvHash(nvCell + 3.3)));
+  float tone = 1.0 + (nvPanel - 0.5) * 0.1;               // round 2: +-5 % (a +-12 % checkerboard read as camo)
+  tone *= mix(1.0, 0.9, step(0.95, nvHash(nvCell + 3.3)));
 
   vec3 metal = steel * vNvs.x * 1.25 * mix(1.0, tone, 0.35 + 0.65 * nvDet);
   // worn paint: desaturated, darker, chipped to bare metal on noisy edges of the paint
@@ -444,27 +458,38 @@ diffuseColorTeam = diffuseColor.rgb;
 }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 // graphics pass: polished plates (0.3-0.45) with rougher seams, grime and paint — real metal reflections
-roughnessFactor = clamp(mix(0.4, 0.52, nvAcc) + (nvPanel - 0.5) * 0.12 + (0.5 - nvWear) * 0.18 + (1.0 - nvSeam) * 0.35, 0.26, 1.0);`)
+// metal pass: bare plates 0.18-0.34 (sharp studio streaks), each plate its own finish; paint, seams and grime rougher
+roughnessFactor = clamp(mix(0.28, 0.34, nvAcc) + (nvPanel - 0.5) * 0.12 + (0.5 - nvWear) * 0.16 + (1.0 - nvSeam) * 0.4
+  + (nvNoise(vec2(vLP.x * 0.5, (vLP.y + vLP.z) * 6.0)) - 0.5) * 0.14, 0.18, 1.0);   // round 2: brushed streaks inside each plate
+// round 3 (critic: small ships flash white): far away a facet cannot be a sharp mirror
+roughnessFactor = max(roughnessFactor, mix(0.5, 0.18, nvDet));`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-metalnessFactor = mix(0.7, 0.28, nvAcc);
+metalnessFactor = mix(0.75, 0.5, nvAcc);   // faction paint: a glossy metallic coat, not plastic
 if (vNvs.z > 1.5) { metalnessFactor = 0.95; roughnessFactor = 0.1; }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {
   // bump: seams are recessed grooves, each plate sits at its own slight angle
-  float hgt = 0.0;   // critic r4: seam bump drew a light edge on every seam -> off (kept for later tuning)
+  // round 2 (critic: "a facet lights up whole or not at all"): each plate is very slightly pillowed, so the sun's
+  // glint and the studio strips slide across it as a gradient; seams stay flat (no light edge on every seam)
+  vec2 pg = vec2(fract(nvPlanar().x * vNvs.w * 0.24 * 2.0), fract(nvPlanar().y * vNvs.w * 0.42 * 2.0));
+  float hgt = (1.0 - (nvAcc > 0.5 ? 1.0 : 0.0)) * nvDet * 0.05 * (1.0 - pow(abs(pg.x * 2.0 - 1.0), 2.0)) * (1.0 - pow(abs(pg.y * 2.0 - 1.0), 2.0));
   vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
   vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
   float det = dot(sx, r1);
   vec3 grad = sign(det) * (dFdx(hgt) * r1 + dFdy(hgt) * r2);
   normal = normalize(abs(det) * normal - grad);
-  // critic r2: per-plate tilt made a mirror mosaic -> removed (one smooth reflection per hull section)
+  // critic r2: a strong per-plate tilt made a mirror mosaic; metal pass: a very small one (close up only), so the
+  // streaks break at the seams like on real plating
+  vec3 nvTilt = vec3(nvHash(nvCell + 1.7), nvHash(nvCell + 5.1), nvHash(nvCell + 9.3)) - 0.5;
+  normal = normalize(normal + nvTilt * 0.06 * nvDet * (1.0 - nvAcc));
 }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 {
   // team rim light (readability pass): a faint fresnel edge in the owner's faction colour
-  float nvFr = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 3.0);
+  // metal pass: pow 3 -> 6 — the rim hugs the true silhouette instead of washing every face seen at an angle
+  float nvFr = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 6.0);
   vec3 nvTeam = diffuseColorTeam / max(max(diffuseColorTeam.r, diffuseColorTeam.g), max(diffuseColorTeam.b, 1e-3));
-  totalEmissiveRadiance += nvTeam * nvFr * 0.22;
+  totalEmissiveRadiance += nvTeam * nvFr * 0.3;
   // close-up pass (critic r2: no back-light): a cool edge light that carves the silhouette out of the dark
   totalEmissiveRadiance += vec3(0.32, 0.5, 0.8) * nvFr * 0.16 * (1.0 - nvAcc * 0.5);
 }
@@ -512,8 +537,18 @@ if (vNvs.z > 0.5 && vNvs.z < 1.5) {
   float shf = uShOn > 0.5 ? mix(1.0, nvShadow(), smoothstep(0.96, 0.995, dot(nvLw, uShL))) : 1.0;
   float ao = 1.0;
   reflectedLight.directDiffuse *= shf;
-  reflectedLight.directSpecular *= shf;
-  reflectedLight.indirectDiffuse *= 0.7;
+  reflectedLight.directSpecular *= shf * 0.7;   // metal pass: the sun's glint stays below white
+  reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.75));   // round 3: no whole facet saturates
+  {
+    // metal pass: flat facets reflect one env direction each and read as paint; vary the reflection across every
+    // face (large dents, plates rolled at slightly different angles) and along the hull (fine fore-aft brushing)
+    float big = nvNoise(vLP.xz * 0.16 + vLP.y * 0.27 + 3.0);
+    float brush = nvNoise(vec2(vLP.x * 0.3, (vLP.y + vLP.z) * 9.0));
+    float nvRef = mix(0.55, 1.3, big) * mix(0.82, 1.12, brush);
+    reflectedLight.indirectSpecular *= mix(nvRef, 1.0, nvAcc * 0.6);
+    reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular, vec3(0.85));
+  }
+  reflectedLight.indirectDiffuse *= 0.55;
   if (uAoOn > 0.5) {
     vec2 a2 = texture(uAo, (vLP + normalize(vLN) * uAoOff) * uAoScale + uAoBias).rg;
     // sample 2.5 cells off the surface: a flat plate reads ~0.2 (r=2) / ~0.38 (r=6) -> no darkening;
@@ -525,7 +560,7 @@ if (vNvs.z > 0.5 && vNvs.z < 1.5) {
   }
   #ifndef NV_GROUND
   // phase 1: cool rim light, hulls detach from the sky (colour follows the system's nebula)
-  reflectedLight.directSpecular += uRim * pow(1.0 - clamp(dot(geometryNormal, geometryViewDir), 0.0, 1.0), 3.0) * (0.4 + 0.6 * ao);
+  reflectedLight.directSpecular += uRim * pow(1.0 - clamp(dot(geometryNormal, geometryViewDir), 0.0, 1.0), 5.0) * (0.4 + 0.6 * ao);
   #endif
   if (uDbg > 0.5) {   // debug view (showroom ?dbg=1 AO, ?dbg=2 shadow): factor as grey
     reflectedLight.directDiffuse = vec3(0.0); reflectedLight.directSpecular = vec3(0.0); reflectedLight.indirectSpecular = vec3(0.0);
@@ -533,7 +568,7 @@ if (vNvs.z > 0.5 && vNvs.z < 1.5) {
   }
 }`);
   };
-  mat.customProgramCacheKey = () => 'nv-hull-v6';
+  mat.customProgramCacheKey = () => 'nv-hull-v11';
   return mat;
 }
 

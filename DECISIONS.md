@@ -431,3 +431,27 @@ intéressant, une zone 3D où l'on construit vaisseaux et tourelles en vue proch
   - the shipyard has reflective steel lit by the ships' environment, berth decks with lit edges, floodlight cones, and a moored ship in each idle berth; its camera is closer and oblique;
   - the hologram busts are rounder.
 - Still open from the audit: hulls read as matte plastic up close; the strategic view (planets about 4.5 % of the width, the fog of war a black blob); planets seen from orbit (washed-out facets, no night side); the shipyard is still a truss cage without robot arms; the city towers have no lit windows; the desert colours.
+
+## 2026-12-03 — Metal hulls (audit's biggest gap: "matte plastic, no metal reflections")
+- Environment for the hulls (`spaceEnvScene` in `render/ships.js`):
+  - a darker studio (background 0.1);
+  - a narrower, hotter warm horizon line;
+  - five overhead light strips like a hangar ceiling. From the strategy camera the decks reflect the sky above, so they now catch streaks there.
+- Hull shader (`nv-hull-v11`):
+  - steel F0 0.6 (was 0.34) and metalness 0.75 (was 0.6);
+  - faction paint is a glossy metallic coat (metalness 0.5, roughness about 0.3);
+  - bare plates have roughness 0.18 to 0.4, varied per plate, plus brushed streaks inside each plate;
+  - far away the roughness is at least 0.5, so a small ship's facet cannot become a mirror;
+  - each plate is slightly pillowed (a smooth bump that is zero at the seams), so glints slide across it;
+  - a very small per-plate normal tilt applies close up only;
+  - plate tones vary ±5 % (was ±12 %, which read as camouflage);
+  - the reflection varies across each flat facet (large dents, fore-aft brushing);
+  - the team rim and cool rim use pow 6 and pow 5 (was pow 3), so they hug the silhouette instead of washing faces seen at an angle;
+  - sun glint ×0.7, and direct and indirect specular are capped (0.75 and 0.85), so no facet saturates to white under bloom;
+  - env intensity 1.5.
+- Critics:
+  - round 1: 3 → 5/10, NON (whole facets flash white; hulls too dark in the game view);
+  - round 2 after fixes: 3 → 5/10, NON, game-view readability fixed;
+  - remaining: no gradient or dark reflections inside the large flat plates, paint barely distinct from bare metal;
+  - the white flashes on small ships were fixed after round 2 but not reviewed again.
+  - The flat-plate defect came back after two shader passes. Per the method, the next step is geometry (bevelled edges and smoothed normals on the hull lofts), not more shader.
