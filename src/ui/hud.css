@@ -1326,6 +1326,9 @@ body.mobile .su-launch { font-size: 16px; padding: 10px 18px; }
 .dp-hint { font-style: italic; }
 .dip-offer { position: absolute; left: 50%; top: 120px; transform: translateX(-50%); display: flex; gap: 10px; padding: 10px 14px; z-index: 7; max-width: min(460px, 90vw); animation: pinGlow 1.6s ease-in-out infinite; }
 .dip-btn.busy { box-shadow: 0 0 0 2px #ffd27a; }
+/* bug fix 2026-12-03 (phone: « the truce messages cannot be closed »): `.hud-root .hud-game` sets pointer-events none and
+   beat `.hud-panel`, so taps on Accept / Refuse and on the diplomacy panel went through to the 3D view */
+.hud-root .dip-panel, .hud-root .dip-offer { pointer-events: auto; }
 .btn-sm.good { border-color: #5ef2e8; color: #5ef2e8; }
 body.mobile .dip-panel { top: 56px; right: 6px; max-height: calc(100vh - 70px); }
 body.mobile .dip-offer { top: 62px; }
