@@ -316,3 +316,17 @@ dense + nuages volumétriques plein écran, atmosphère physique exacte.
   chantier = le Gardien, vaisseau unique réservé au joueur).
 - Mesure sans clic (Auto + Flotte auto, colonie passée) : graine 7 victoire 16 min, 123 victoire 12,4 min.
 - Pas de nouvelle critique visuelle sur les phases 1 à 6 (l'utilisateur donnera son avis à la fin de la phase 6).
+
+## 2026-12-03 — Cité des Architectes refaite en 3D (demande : « améliore la cité en 3D »)
+- `src/render/architectsCity.js` reconstruit : anneau de fondation immergé, moyeu en gradins cerclés de bronze, six bras
+  à deux étages avec lignes de lumière, sur chaque bras deux tours à sommets variés (pointe, dôme de verre, terrasse),
+  halls de verre nervurés ou passerelles, quais avec feux d'amarrage ; flèche maîtresse dominante (contreforts, quatre
+  segments à nervures de bronze, paliers à balcons, bandes de verre lumineuses, pont-couronne à pointes et anneau de
+  lumière, aiguille, deux lames en croissant, anneau flottant) ; ~250 fenêtres qui s'allument au réveil ; halo dans la
+  mer ; dôme de bouclier à motif hexagonal, plus large (41) et ancré sur un anneau posé sur l'eau ; arche ×1,6 avec
+  cadre extrudé, liseré de bronze et marches.
+- Caméra : vue de la cité plus basse et plus large (visée relevée), nuages relevés au-dessus des flèches.
+- Critiques (2 tours) : NON puis NON. Corrigé après le tour 1 : hiérarchie (flèche maîtresse massive, tours moins
+  nombreuses et variées), matières (nacre froide, bronze clair, verre émissif), dôme plus discret. Après le tour 2 :
+  paliers, nervures, couronne en croissant, dôme ancré, arche agrandie. Défauts restants signalés : matériaux encore
+  peu brillants à distance, peu d'ombres de contact, peu de repères d'échelle (pas de vaisseaux ni de véhicules à quai).
