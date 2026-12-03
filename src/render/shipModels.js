@@ -32,9 +32,45 @@ function prep(g) {
   g.computeVertexNormals();
   return g;
 }
-/** Hull part: flat normals + nvs (shade jittered per part, contact AO at the part's base, window flag). */
+/**
+ * Geometry pass (2026-12-03, critic: "each flat facet lights up whole or not at all"): smooth normals across edges
+ * softer than `deg` (the 45° chamfers of the lofts, the steps along a hull, cylinders), sharp edges kept (90° corners,
+ * end caps). The rounded chamfers then catch a rolling highlight and plates show gradients. Per part, so separate
+ * parts never blend into each other. Non-indexed geometry with face normals in, crease-smoothed normals out.
+ */
+export const CREASE_DEG = 50;
+export function creaseNormals(g, deg = CREASE_DEG) {
+  const P = g.attributes.position, n = P.count, T = n / 3, cosA = Math.cos((deg * Math.PI) / 180);
+  const fn = new Float32Array(T * 3);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let t = 0; t < T; t++) {
+    a.fromBufferAttribute(P, t * 3); b.fromBufferAttribute(P, t * 3 + 1); c.fromBufferAttribute(P, t * 3 + 2);
+    c.sub(b); a.sub(b); c.cross(a);                     // area-weighted face normal
+    fn[t * 3] = c.x; fn[t * 3 + 1] = c.y; fn[t * 3 + 2] = c.z;
+  }
+  const key = (i) => `${Math.round(P.getX(i) * 1e3)},${Math.round(P.getY(i) * 1e3)},${Math.round(P.getZ(i) * 1e3)}`;
+  const groups = new Map();
+  for (let i = 0; i < n; i++) { const k = key(i); let l = groups.get(k); if (!l) groups.set(k, (l = [])); l.push(i); }
+  const N = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const t = (i / 3) | 0;
+    const tx = fn[t * 3], ty = fn[t * 3 + 1], tz = fn[t * 3 + 2], tl = Math.hypot(tx, ty, tz) || 1;
+    let sx = 0, sy = 0, sz = 0;
+    for (const j of groups.get(key(i))) {
+      const u = (j / 3) | 0;
+      const ux = fn[u * 3], uy = fn[u * 3 + 1], uz = fn[u * 3 + 2], ul = Math.hypot(ux, uy, uz) || 1;
+      if ((tx * ux + ty * uy + tz * uz) / (tl * ul) < cosA) continue;
+      sx += ux; sy += uy; sz += uz;
+    }
+    const l = Math.hypot(sx, sy, sz) || 1;
+    N[i * 3] = sx / l; N[i * 3 + 1] = sy / l; N[i * 3 + 2] = sz / l;
+  }
+  g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  return g;
+}
+/** Hull part: crease-smoothed normals + nvs (shade jittered per part, contact AO at the part's base, window flag). */
 function fin(g, shade, o = {}) {
-  g = prep(g);
+  g = creaseNormals(prep(g));
   const pos = g.attributes.position, n = pos.count;
   let minY = Infinity, maxY = -Infinity;
   for (let i = 0; i < n; i++) { const y = pos.getY(i); if (y < minY) minY = y; if (y > maxY) maxY = y; }

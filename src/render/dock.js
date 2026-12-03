@@ -127,7 +127,7 @@ export function createDockView(renderer) {
   function shipModel(type, owner) {
     const md = buildModel(type, owner >= 0 && owner < 4 ? owner : 0);
     const plane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
-    const hullMat = new THREE.MeshStandardMaterial({ color: 0xb8c2ce, roughness: 0.3, metalness: 0.7, flatShading: true, envMapIntensity: 1.0, clippingPlanes: [plane], clipShadows: true });
+    const hullMat = new THREE.MeshStandardMaterial({ color: 0xb8c2ce, roughness: 0.3, metalness: 0.7, flatShading: false, envMapIntensity: 1.0, clippingPlanes: [plane], clipShadows: true });
     const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, clippingPlanes: [plane] });
     const g = new THREE.Group();
     const hull = new THREE.Mesh(md.hull, hullMat), glow = new THREE.Mesh(md.glow, glowMat), holo = new THREE.Mesh(md.hull, mats.holo);

@@ -321,7 +321,8 @@ function makeHullMaterial(ctx, ao = null, SHU = null, ground = false) {
   // ship rework (2026-12-02): neutral steel hull lightly tinted toward the faction, faction colour only on accent parts
   // (nvs.x >= 0.97); staggered plating with bumped seams and per-plate normal tilt (reflections vary plate to plate);
   // contact AO from nvs.y; sparse window rows on hull sides (nvs.z); detail fades out with distance (no shimmer).
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: false, flatShading: true, metalness: 0.6, roughness: 0.42 });
+  // geometry pass: smooth (crease) normals on ships; the ground structures keep flat facets
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: false, flatShading: !!ground, metalness: 0.6, roughness: 0.42 });
   try { mat.envMap = envTexture(ctx.renderer); mat.envMapIntensity = 1.5; } catch (e) { console.warn('[ships] env map', e); }
   const U = {
     uAo: { value: ao ? ao.tex : null }, uAoOn: { value: ao && FEATURES.shipAO ? 1 : 0 },
@@ -446,7 +447,7 @@ diffuseColorTeam = diffuseColor.rgb;
   vec3 metal = steel * vNvs.x * 1.25 * mix(1.0, tone, 0.35 + 0.65 * nvDet);
   // worn paint: desaturated, darker, chipped to bare metal on noisy edges of the paint
   float lum = dot(paint, vec3(0.299, 0.587, 0.114));
-  vec3 pc = mix(vec3(lum), paint, 0.62) * 0.4 * (0.95 + 0.1 * nvPanel);
+  vec3 pc = mix(vec3(lum), paint, 0.8) * 0.55 * (0.95 + 0.1 * nvPanel);   // round 4: the faction colour reads
   float chip = smoothstep(0.86, 0.9, nvNoise(uv * 4.3 + 11.0)) * 0.25 * nvDet;   // critic b1 #1: no camo blotches
   vec3 col = mix(metal, mix(pc, metal, chip * 0.8), nvAcc);
   col *= mix(0.86, 1.03, n1);                                     // critic r6 #2: grime calmer, no camo blotches
@@ -459,12 +460,12 @@ diffuseColorTeam = diffuseColor.rgb;
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 // graphics pass: polished plates (0.3-0.45) with rougher seams, grime and paint — real metal reflections
 // metal pass: bare plates 0.18-0.34 (sharp studio streaks), each plate its own finish; paint, seams and grime rougher
-roughnessFactor = clamp(mix(0.28, 0.34, nvAcc) + (nvPanel - 0.5) * 0.12 + (0.5 - nvWear) * 0.16 + (1.0 - nvSeam) * 0.4
-  + (nvNoise(vec2(vLP.x * 0.5, (vLP.y + vLP.z) * 6.0)) - 0.5) * 0.14, 0.18, 1.0);   // round 2: brushed streaks inside each plate
+// round 4: bare metal 0.36 +-0.08 per plate (broad reflections that cross plates), matte faction paint 0.6
+roughnessFactor = clamp(mix(0.3, 0.6, nvAcc) + (nvPanel - 0.5) * 0.1 + (0.5 - nvWear) * 0.08 + (1.0 - nvSeam) * 0.35, 0.26, 1.0);
 // round 3 (critic: small ships flash white): far away a facet cannot be a sharp mirror
 roughnessFactor = max(roughnessFactor, mix(0.5, 0.18, nvDet));`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-metalnessFactor = mix(0.75, 0.5, nvAcc);   // faction paint: a glossy metallic coat, not plastic
+metalnessFactor = mix(0.85, 0.06, nvAcc);   // round 4: faction paint is a matte dielectric coat that sets the bare metal off   // faction paint: a glossy metallic coat, not plastic
 if (vNvs.z > 1.5) { metalnessFactor = 0.95; roughnessFactor = 0.1; }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {
@@ -472,7 +473,7 @@ if (vNvs.z > 1.5) { metalnessFactor = 0.95; roughnessFactor = 0.1; }`)
   // round 2 (critic: "a facet lights up whole or not at all"): each plate is very slightly pillowed, so the sun's
   // glint and the studio strips slide across it as a gradient; seams stay flat (no light edge on every seam)
   vec2 pg = vec2(fract(nvPlanar().x * vNvs.w * 0.24 * 2.0), fract(nvPlanar().y * vNvs.w * 0.42 * 2.0));
-  float hgt = (1.0 - (nvAcc > 0.5 ? 1.0 : 0.0)) * nvDet * 0.05 * (1.0 - pow(abs(pg.x * 2.0 - 1.0), 2.0)) * (1.0 - pow(abs(pg.y * 2.0 - 1.0), 2.0));
+  float hgt = 0.0 * (1.0 - pow(abs(pg.x * 2.0 - 1.0), 2.0)) * (1.0 - pow(abs(pg.y * 2.0 - 1.0), 2.0));
   vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
   vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
   float det = dot(sx, r1);
@@ -481,7 +482,7 @@ if (vNvs.z > 1.5) { metalnessFactor = 0.95; roughnessFactor = 0.1; }`)
   // critic r2: a strong per-plate tilt made a mirror mosaic; metal pass: a very small one (close up only), so the
   // streaks break at the seams like on real plating
   vec3 nvTilt = vec3(nvHash(nvCell + 1.7), nvHash(nvCell + 5.1), nvHash(nvCell + 9.3)) - 0.5;
-  normal = normalize(normal + nvTilt * 0.06 * nvDet * (1.0 - nvAcc));
+  normal = normalize(normal + nvTilt * 0.0);   // round 4 (critic: "crumpled foil"): off — smooth normals do the work
 }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 {
@@ -538,17 +539,25 @@ if (vNvs.z > 0.5 && vNvs.z < 1.5) {
   float ao = 1.0;
   reflectedLight.directDiffuse *= shf;
   reflectedLight.directSpecular *= shf * 0.7;   // metal pass: the sun's glint stays below white
-  reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.75));   // round 3: no whole facet saturates
+  reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.55));   // round 3: no whole facet saturates
   {
     // metal pass: flat facets reflect one env direction each and read as paint; vary the reflection across every
     // face (large dents, plates rolled at slightly different angles) and along the hull (fine fore-aft brushing)
     float big = nvNoise(vLP.xz * 0.16 + vLP.y * 0.27 + 3.0);
     float brush = nvNoise(vec2(vLP.x * 0.3, (vLP.y + vLP.z) * 9.0));
-    float nvRef = mix(0.55, 1.3, big) * mix(0.82, 1.12, brush);
+    float nvRef = mix(0.85, 1.1, big) * mix(0.96, 1.03, brush);   // round 4: gentle (was a per-plate mosaic)
     reflectedLight.indirectSpecular *= mix(nvRef, 1.0, nvAcc * 0.6);
-    reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular, vec3(0.85));
+    reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular, vec3(0.62));
   }
   reflectedLight.indirectDiffuse *= 0.55;
+  // geometry pass (critic: "a light tint turns the whole hull lilac"): the system's coloured ambient is mostly desaturated on hulls
+  reflectedLight.indirectDiffuse = mix(vec3(dot(reflectedLight.indirectDiffuse, vec3(0.299, 0.587, 0.114))), reflectedLight.indirectDiffuse, 0.35);
+  {   // round 4 (lilac cast): the system's tinted key and rim light reach bare metal mostly as neutral light
+    float kM = 1.0 - nvAcc;
+    vec3 ds = reflectedLight.directSpecular, dd = reflectedLight.directDiffuse;
+    reflectedLight.directSpecular = mix(ds, vec3(dot(ds, vec3(0.299, 0.587, 0.114))), 0.7 * kM);
+    reflectedLight.directDiffuse = mix(dd, vec3(dot(dd, vec3(0.299, 0.587, 0.114))), 0.6 * kM);
+  }
   if (uAoOn > 0.5) {
     vec2 a2 = texture(uAo, (vLP + normalize(vLN) * uAoOff) * uAoScale + uAoBias).rg;
     // sample 2.5 cells off the surface: a flat plate reads ~0.2 (r=2) / ~0.38 (r=6) -> no darkening;
@@ -560,7 +569,9 @@ if (vNvs.z > 0.5 && vNvs.z < 1.5) {
   }
   #ifndef NV_GROUND
   // phase 1: cool rim light, hulls detach from the sky (colour follows the system's nebula)
-  reflectedLight.directSpecular += uRim * pow(1.0 - clamp(dot(geometryNormal, geometryViewDir), 0.0, 1.0), 5.0) * (0.4 + 0.6 * ao);
+  // round 5: on bare metal the nebula-tinted rim is mostly neutral (metal takes the colour of what it reflects)
+  vec3 nvRimC = mix(uRim, vec3(dot(uRim, vec3(0.299, 0.587, 0.114))) * vec3(0.95, 1.0, 1.08), 0.75 * (1.0 - nvAcc));
+  reflectedLight.directSpecular += nvRimC * pow(1.0 - clamp(dot(geometryNormal, geometryViewDir), 0.0, 1.0), 5.0) * (0.4 + 0.6 * ao);
   #endif
   if (uDbg > 0.5) {   // debug view (showroom ?dbg=1 AO, ?dbg=2 shadow): factor as grey
     reflectedLight.directDiffuse = vec3(0.0); reflectedLight.directSpecular = vec3(0.0); reflectedLight.indirectSpecular = vec3(0.0);
@@ -568,7 +579,7 @@ if (vNvs.z > 0.5 && vNvs.z < 1.5) {
   }
 }`);
   };
-  mat.customProgramCacheKey = () => 'nv-hull-v11';
+  mat.customProgramCacheKey = () => 'nv-hull-v15';
   return mat;
 }
 

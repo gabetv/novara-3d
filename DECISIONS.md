@@ -455,3 +455,15 @@ intéressant, une zone 3D où l'on construit vaisseaux et tourelles en vue proch
   - remaining: no gradient or dark reflections inside the large flat plates, paint barely distinct from bare metal;
   - the white flashes on small ships were fixed after round 2 but not reviewed again.
   - The flat-plate defect came back after two shader passes. Per the method, the next step is geometry (bevelled edges and smoothed normals on the hull lofts), not more shader.
+
+## 2026-12-03 — Hull geometry pass (crease normals) and material rounds 3-5
+- `creaseNormals` (`render/shipModels.js`, applied per part in `fin`): normals are smoothed across edges softer than 50° and kept sharp at hard ones. The lofts' 45° chamfers, the steps along a hull and the cylinders become rounded and catch a rolling highlight; 90° corners and end caps stay crisp. It is done per part, so separate parts never blend.
+- The ship hull material is no longer flat-shaded; the ground structures keep flat facets. The shipyard's printed ships are smooth too.
+- Material after the critics:
+  - no per-plate tilt, pillow bump or strong per-plate reflection noise any more (round 3 called it "crumpled foil"); smooth normals carry the gradients;
+  - bare metal roughness 0.3 ± 0.05 per plate, metalness 0.85;
+  - faction paint is a matte dielectric (metalness 0.06, roughness 0.6), more saturated and brighter, so it stands apart from the metal;
+  - tinted key, rim and ambient light reach bare metal mostly as neutral light (lilac cast);
+  - specular caps of 0.55 (direct) and 0.62 (indirect), so no white facets under bloom.
+- Critic scores for the hull material, all NON: before 3-4 → 5 → 5 → 5.5 → 6.5/10. After the last round the rim was neutralised and roughness lowered to 0.3; that change is not reviewed.
+- Still open: no long sharp reflection running along a hull; faction paint covers about 5 % of some hulls (a model change: paint bands on the nose, spine and flanks); no edge-highlight line at strategy zoom; ships facing the sun can still clip.
