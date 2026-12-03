@@ -105,6 +105,32 @@ const CHEV_GEO = new THREE.ShapeGeometry(new THREE.Shape([
   new THREE.Vector2(1, 0.15), new THREE.Vector2(0, 1.15), new THREE.Vector2(-1, 0.15),
 ]));
 const RING_BILL_GEO = new THREE.RingGeometry(0.9, 1, 48);
+// side markers (audit 2026-12-03): constant screen size when zoomed out; the player's ships a diamond, the others a
+// downward triangle (shape as well as colour). Origin at the bottom tip, so the marker sits just above the ship.
+const MARK_MINE_GEO = new THREE.ShapeGeometry(new THREE.Shape([
+  new THREE.Vector2(0, 0), new THREE.Vector2(0.8, 0.85), new THREE.Vector2(0, 1.7), new THREE.Vector2(-0.8, 0.85),
+]));
+const MARK_FOE_GEO = new THREE.ShapeGeometry(new THREE.Shape([
+  new THREE.Vector2(0, 0), new THREE.Vector2(0.74, 1.22), new THREE.Vector2(-0.74, 1.22),
+]));
+const MARK_K = 1.45;   // the dark outline drawn behind each marker, relative size
+// group count next to a merged marker: an atlas of "2" ... "15", "15+" (4 x 4 cells), sampled per instance
+const LABEL_GEO = new THREE.PlaneGeometry(1, 1);
+function makeCountAtlas() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.font = 'bold 40px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = 'rgba(2,6,12,0.9)'; g.fillStyle = '#fff';
+  for (let i = 0; i < 15; i++) {
+    const t = i < 14 ? String(i + 2) : '15+', x = (i % 4) * 64 + 6, y = Math.floor(i / 4) * 64 + 32;
+    const tw = Math.min(56, g.measureText(t).width);
+    g.fillStyle = 'rgba(2,6,12,0.82)';
+    g.beginPath(); g.roundRect(x - 4, y - 22, tw + 8, 44, 8); g.fill();
+    g.fillStyle = '#fff';
+    g.strokeText(t, x, y); g.fillText(t, x, y);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 const NAV_COL = [new THREE.Color(1, 0.12, 0.1), new THREE.Color(0.2, 1, 0.35), new THREE.Color(1, 1, 1)];  // port, starboard, top
 // plume length at full speed, in ship lengths (fighters: 2.5 x their length; capitals: 1 x)
 const PLUME_FULL = { guardian: 1.4, swarmer: 2.2, weaver: 1.2, nest: 0, fighter: 2.5, interceptor: 2.2, bomber: 1.6, cruiser: 1.0, frigate: 1.1, destroyer: 1.0, dreadnought: 0.8 };
@@ -486,6 +512,10 @@ diffuseColorTeam = diffuseColor.rgb;
   tone *= mix(1.0, 0.9, step(0.95, nvHash(nvCell + 3.3)));
 
   vec3 metal = steel * vNvs.x * 1.25 * mix(1.0, tone, 0.35 + 0.65 * nvDet);
+  // side readability (audit 2026-12-03): the bare metal leans to the owner's hue — a hint close up, clearly coloured
+  // at strategic zoom where the paint bands are a few pixels (luminance kept, so the hull does not darken)
+  vec3 tintL = tint / max(dot(tint, vec3(0.299, 0.587, 0.114)), 0.2);
+  metal *= mix(vec3(1.0), min(tintL, vec3(2.2)), mix(0.42, 0.1, nvDet) * step(0.9, uSteelK));
   // worn paint: desaturated, darker, chipped to bare metal on noisy edges of the paint
   float lum = dot(paint, vec3(0.299, 0.587, 0.114));
   vec3 pc = mix(vec3(lum), paint, 0.88) * 0.68 * (0.95 + 0.1 * nvPanel);   // paint bands: brighter, saturated faction colour
@@ -642,7 +672,7 @@ if (vNvs.z > 0.5 && vNvs.z < 1.5) {
   }
 }`);
   };
-  mat.customProgramCacheKey = () => 'nv-hull-v22';
+  mat.customProgramCacheKey = () => 'nv-hull-v23';
   return mat;
 }
 
@@ -856,6 +886,31 @@ export function createShipViews(ctx, world) {
     side: THREE.DoubleSide, toneMapped: false,
   });
   const teamRings = new Inst(group, TEAM_RING_GEO, teamMat, true);
+  const markMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  const markBgMat = new THREE.MeshBasicMaterial({ color: 0x02060c, transparent: true, opacity: 0.85, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+  const markMine = new Inst(group, MARK_MINE_GEO, markMat, true), markFoe = new Inst(group, MARK_FOE_GEO, markMat, true);
+  const markMineBg = new Inst(group, MARK_MINE_GEO, markBgMat, false), markFoeBg = new Inst(group, MARK_FOE_GEO, markBgMat, false);
+  // drawn last, over everything (strategic icons), outline first
+  const markOrder = () => {
+    for (const [m, o] of [[markMineBg, 30], [markFoeBg, 30], [markMine, 31], [markFoe, 31], [labels, 32]]) if (m.mesh) m.mesh.renderOrder = o;
+  };
+  const _cM = new THREE.Color(), _mb = new THREE.Matrix4(), _mp = new THREE.Vector3(), _mv = new THREE.Vector3();
+  const countTex = typeof document !== 'undefined' ? makeCountAtlas() : null;
+  const labelMat = new THREE.ShaderMaterial({
+    uniforms: { uTex: { value: countTex } },
+    vertexShader: `attribute vec4 aHit; varying vec2 vUv;
+void main(){ float c = aHit.x; vUv = (vec2(mod(c, 4.0), 3.0 - floor(c / 4.0)) + uv) / 4.0;
+  gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform sampler2D uTex; varying vec2 vUv;
+void main(){ vec4 t = texture2D(uTex, vUv); if (t.a < 0.02) discard; gl_FragColor = vec4(t.rgb, t.a); }`,
+    transparent: true, depthTest: false, depthWrite: false,
+  });
+  const labels = new Inst(group, LABEL_GEO, labelMat, false, 0, true);
+  // critic r1 #1: markers that overlap on screen merge into one, with the number of ships next to it
+  const marks = [];   // pool of per-ship marker candidates, reused every frame
+  let markN = 0;
+  const clus = [];
+  const MARK_NEAR = 360, MARK_FULL = 640;   // camera distance: markers fade in between these
   const _cT = new THREE.Color();
   const _nm = new THREE.Matrix4(), _cG = new THREE.Color(), _cPl = new THREE.Color();
   const _cN = new THREE.Color(), _cHalo = new THREE.Color();
@@ -1106,6 +1161,13 @@ export function createShipViews(ctx, world) {
     chev.reserve(total * 3); chev.begin();
     pHalo.reserve(total); pRing.reserve(total); pHalo.begin(); pRing.begin();
     teamRings.reserve(total); teamRings.begin();
+    for (const m of [markMine, markFoe, markMineBg, markFoeBg, labels]) { m.reserve(total); m.begin(); }
+    markN = 0;
+    const vw = (ctx.renderer.domElement.clientWidth || 800);
+    markOrder();
+    // marker size: ~10 px tall on any screen (a fraction of the view height at the ship's distance)
+    const vh = (ctx.renderer.domElement.clientHeight || 400);
+    const markF = 2 * Math.tan(((ctx.camera.fov || 50) * PI) / 360) * Math.min(0.03, Math.max(0.014, 10 / vh));
     const cine = typeof document !== 'undefined' && document.body.classList.contains('bcam-on');   // battle camera: no team discs in film shots
     rings.reserve(total); barBg.reserve(total * 2); barFill.reserve(total * 2);
     rings.begin(); barBg.begin(); barFill.begin();
@@ -1309,7 +1371,26 @@ export function createShipViews(ctx, world) {
         _p.set(px, py2 - 0.6 - size * 0.2, pz);
         _sv.set(R, 1, R);
         _mm.compose(_p, _q, _sv);
-        teamRings.push(_mm, _cT.copy(fc.base).multiplyScalar(s.owner === 0 ? 1.1 : 0.95));   // critic r2: mine as visible as theirs
+        const mf0 = Math.min(1, Math.max(0, (Math.sqrt(cdx * cdx + cdy * cdy + cdz * cdz) - MARK_NEAR) / (MARK_FULL - MARK_NEAR)));
+        // the flat disc fades out as the side marker takes over (far away a disc is a thin, noisy ellipse)
+        if (mf0 < 0.99) teamRings.push(_mm, _cT.copy(fc.base).multiplyScalar((s.owner === 0 ? 1.1 : 0.95) * (1 - mf0)));   // critic r2: mine as visible as theirs
+      }
+      if (!s.piloted && !cine) {
+        const cdx = px - cp.x, cdy = py2 - cp.y, cdz = pz - cp.z;
+        const dist = Math.sqrt(cdx * cdx + cdy * cdy + cdz * cdz);
+        const mf = Math.min(1, Math.max(0, (dist - MARK_NEAR) / (MARK_FULL - MARK_NEAR)));
+        if (mf > 0.01) {
+          let mk = marks[markN];
+          if (!mk) mk = marks[markN] = { p: new THREE.Vector3(), sx: 0, sy: 0, M: 0, wpp: 1, top: 0, owner: 0, sel: false, mf: 0, col: new THREE.Color() };
+          markN++;
+          mk.M = dist * markF * (0.3 + 0.7 * mf) * (size >= 3.4 ? 1.2 : size < 2 ? 0.85 : 1);   // capital ships a little larger, fighters smaller
+          mk.p.set(px, py2, pz);
+          mk.top = size * 0.8 * sc;   // critic r1 #2: clear of the hull, not on it
+          mk.owner = s.owner; mk.sel = selected; mk.mf = mf; mk.col.copy(fc.base);
+          _mv.copy(mk.p).project(cam);
+          mk.sx = _mv.x * 0.5 * vw; mk.sy = _mv.y * 0.5 * vh;
+          mk.wpp = dist * markF / Math.min(0.03, Math.max(0.014, 10 / vh)) / vh;   // world units per CSS pixel there
+        }
       }
       if (selected) {
         const R = Math.max(2.5, size * 1.25) * sc;
@@ -1330,10 +1411,87 @@ export function createShipViews(ctx, world) {
         const hr = Math.max(0, Math.min(1, s.hull / s.hullMax));
         const tot = Math.max(0, Math.min(1, (s.hull + (hasSh ? s.shield : 0)) / (s.hullMax + (hasSh ? s.shieldMax : 0))));
         const cX = px, cY = py2 + size * 0.55 * sc + 1.2, cZ = pz;
-        if (hasSh && s.shield > s.shieldMax * 0.05) _cH.setRGB(0.3, 1.1, 1.3);
+        if (hasSh && s.shield > s.shieldMax * 0.05) { if (s.owner === 0) _cH.setRGB(0.3, 1.1, 1.3); else _cH.setRGB(1.15, 1.05, 1.25); }
         else _cH.setRGB(1.3 * (1 - hr) + 0.1, 1.2 * hr + 0.1, 0.12);
         if ((info.hit || 0) > 0.05 && !info.hitSh) { const k = Math.min(1, info.hit * 0.9); _cH.setRGB(_cH.r + (1.7 - _cH.r) * k, _cH.g + (0.3 - _cH.g) * k, _cH.b + (0.2 - _cH.b) * k); }   // impact: red flash
         pushBar(cX, cY, cZ, W, H, tot, _cH);
+      }
+    }
+
+    // side markers (critic r2): merge per owner on what is drawn — two markers of one side whose icons would touch become
+    // one, with the count; groups of opposite sides that would overlap are pushed apart on screen (yours left, theirs right)
+    let nc = 0;
+    const pxOf = (g) => g.M / g.wpp * 1.75;   // icon height in CSS px (shape ~1.7 tall, outline included)
+    for (let i = 0; i < markN; i++) {
+      const mk = marks[i];
+      let c = null;
+      for (let j = 0; j < nc; j++) {
+        const g = clus[j];
+        if (g.owner !== mk.owner) continue;
+        const lim = 0.95 * Math.max(pxOf(g), mk.M / mk.wpp * 1.75);
+        if (Math.abs(g.sx - mk.sx) < lim && Math.abs(g.sy - mk.sy) < lim) { c = g; break; }
+      }
+      if (!c) {
+        c = clus[nc] || (clus[nc] = { p: new THREE.Vector3(), sx: 0, sy: 0, top: 0, n: 0, M: 0, wpp: 1, hullTop: 0, owner: 0, sel: false, mf: 0, col: null, ox: 0, oy: 0, dead: false });
+        nc++;
+        c.p.copy(mk.p); c.sx = mk.sx; c.sy = mk.sy; c.top = mk.sy; c.n = 1; c.M = mk.M; c.wpp = mk.wpp; c.hullTop = mk.top;
+        c.owner = mk.owner; c.sel = mk.sel; c.mf = mk.mf; c.col = mk.col; c.ox = 0; c.oy = 0; c.dead = false;
+        continue;
+      }
+      c.n++; c.p.add(mk.p);
+      c.sx += (mk.sx - c.sx) / c.n; c.sy += (mk.sy - c.sy) / c.n; c.top = Math.max(c.top, mk.sy);
+      c.M = Math.max(c.M, mk.M); c.hullTop = Math.max(c.hullTop, mk.top); c.sel = c.sel || mk.sel; c.mf = Math.max(c.mf, mk.mf);
+    }
+    // the centres moved as ships joined: merge groups of one side that now touch (two passes are enough in practice)
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < nc; i++) {
+      const a = clus[i]; if (a.dead) continue;
+      for (let j = i + 1; j < nc; j++) {
+        const b = clus[j]; if (b.dead || b.owner !== a.owner) continue;
+        const lim = 0.95 * Math.max(pxOf(a), pxOf(b));
+        if (Math.abs(a.sx - b.sx) >= lim || Math.abs(a.sy - b.sy) >= lim) continue;
+        const n = a.n + b.n;
+        a.sx = (a.sx * a.n + b.sx * b.n) / n; a.sy = (a.sy * a.n + b.sy * b.n) / n; a.top = Math.max(a.top, b.top);
+        a.p.add(b.p); a.n = n; a.M = Math.max(a.M, b.M); a.hullTop = Math.max(a.hullTop, b.hullTop);
+        a.sel = a.sel || b.sel; a.mf = Math.max(a.mf, b.mf); b.dead = true;
+      }
+    }
+    // opposite sides: push apart horizontally until the icons (and the count beside them) no longer overlap
+    for (let i = 0; i < nc; i++) {
+      const a = clus[i]; if (a.dead) continue;
+      for (let j = i + 1; j < nc; j++) {
+        const b = clus[j]; if (b.dead || b.owner === a.owner) continue;
+        const ha = pxOf(a), hb = pxOf(b);
+        const ya = a.top + ha * 0.5, yb = b.top + hb * 0.5;
+        if (Math.abs(ya - yb) > (ha + hb) * 0.55) continue;
+        const need = (ha + hb) * 0.5 + (a.n > 1 || b.n > 1 ? 18 : 4), d = (b.sx + b.ox) - (a.sx + a.ox);
+        if (Math.abs(d) >= need) continue;
+        const side = d !== 0 ? Math.sign(d) : (a.owner === 0 ? 1 : -1), push = (need - Math.abs(d)) * 0.5;
+        a.ox -= side * push; b.ox += side * push;
+      }
+    }
+    for (let j = 0; j < nc; j++) {
+      const c = clus[j];
+      if (c.dead) continue;
+      const M = c.M * (c.n > 1 ? 1.12 : 1), mine = c.owner === 0;
+      // above the topmost ship of the group (critic r2 #4), clear of its hull
+      _mp.copy(c.p).multiplyScalar(1 / c.n)
+        .addScaledVector(camU, (c.top - c.sy) * c.wpp + c.hullTop + M * 0.3)
+        .addScaledVector(camR, c.ox * c.wpp);
+      _sv.set(M, M, 1);
+      _nm.compose(_mp, camQ, _sv);
+      _p.copy(_mp).addScaledVector(camU, -M * (MARK_K - 1) * 0.55);
+      _sv.set(M * MARK_K, M * MARK_K, 1);
+      _mb.compose(_p, camQ, _sv);
+      // critic r1 #4: full colour (the fade is in the size), the dark outline always behind it
+      if (c.sel) _cM.setRGB(0.95, 1.0, 1.0);
+      else _cM.copy(c.col).multiplyScalar(mine ? 1.0 : 0.95);
+      (mine ? markMineBg : markFoeBg).push(_mb);
+      (mine ? markMine : markFoe).push(_nm, _cM);
+      if (c.n > 1 && c.mf > 0.5) {   // the count only once the marker is full size (smaller, it cannot be read)
+        _p.copy(_mp).addScaledVector(camU, M * 0.8).addScaledVector(camR, M * 1.55);
+        _sv.set(M * 1.5, M * 1.5, 1);
+        _mb.compose(_p, camQ, _sv);
+        labels.push(_mb, null, Math.min(c.n, 16) - 2);
       }
     }
 
@@ -1343,6 +1501,7 @@ export function createShipViews(ctx, world) {
     renderShadow(total > 0 || wrecks.length > 0);
     flames.end();
     plumes.end(); navs.end(); chev.end(); pHalo.end(); pRing.end(); teamRings.end();
+    markMine.end(); markFoe.end(); markMineBg.end(); markFoeBg.end(); labels.end();
     rings.end(); barBg.end(); barFill.end();
     if (engOn && ptN > 0) {
       ptGeo.setDrawRange(0, ptN);
@@ -1401,6 +1560,7 @@ export function createShipViews(ctx, world) {
     for (const i of glows) i.dispose();
     flames.dispose(); rings.dispose(); barBg.dispose(); barFill.dispose();
     plumes.dispose(); navs.dispose(); chev.dispose(); pHalo.dispose(); pRing.dispose(); teamRings.dispose(); teamMat.dispose(); TEAM_RING_GEO.dispose();
+    markMine.dispose(); markFoe.dispose(); markMineBg.dispose(); markFoeBg.dispose(); markMat.dispose(); markBgMat.dispose(); labels.dispose(); labelMat.dispose(); if (countTex) countTex.dispose();
     plumeMat.dispose(); navMat.dispose(); chevMat.dispose(); haloMat.dispose(); pRingMat.dispose();
     ctx.layers.world.remove(group);
     ptGeo.dispose();

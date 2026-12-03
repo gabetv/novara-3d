@@ -572,7 +572,15 @@ intéressant, une zone 3D où l'on construit vaisseaux et tourelles en vue proch
 - Campaign pacing re-checked with `tools/campaign-sim.mjs` (four runs): all win, with the same strength ratios as before.
 - Not done from the audit:
   - (decided 2026-12-03: the battle camera stays automatic; the player chose it over a pulsing 🎬 proposal);
-  - hull tint per side, and a side chevron of constant screen size when zoomed out;
+  - (done 2026-12-03, see below) hull tint per side, and side markers of constant screen size when zoomed out;
   - one strength gauge per fight cluster;
   - screen-space overlap of a cruiser drawn over small ships (vertical layering by size);
   - a common heading for an idle group.
+
+## 2026-12-03 — Side readability (audit follow-up) and the truce card fix
+- Hull tint per side: the bare steel leans to the owner's hue (luminance kept), 10 % close up, 42 % at strategic zoom where the paint bands are a few pixels.
+- Side markers when zoomed out (fade in between 360 and 640 units of camera distance, about 10 px on any screen): your ships a cyan diamond, the others a downward triangle in their colour, with a dark outline, drawn above the ships and over everything. The flat team discs fade out as the markers take over. Hidden in battle-camera shots and for the piloted ship.
+- Markers of one side that would touch on screen merge into one, with the number of ships on a dark plate beside it; groups of opposite sides that would overlap are pushed apart (yours left, theirs right).
+- An enemy's shield bar is pale lilac-white, no longer the player's cyan.
+- Critics: round 1 NON (piles of icons, icons on hulls, cyan enemy shield bars, contrast, uneven weight), round 2 NON (merging too timid, sides overlapping, count contrast). The merge sized on the drawn icons, the push-apart and the count plates came after round 2 and were not re-reviewed (loop cap reached).
+- Bug: the diplomacy offer card and panel had pointer-events none ( beat ), so Accept / Refuse did nothing and the truce card could not be closed; fixed in hud.css.

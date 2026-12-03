@@ -47,6 +47,9 @@ Avancement : 94 % (v2 jouable : effet whaou + implication + mode histoire + FR/E
 - GITHUB : publié, dépôt public https://github.com/gabetv/novara-3d (branche main). GitHub Pages activé (branche main, racine, .nojekyll) : jouable en ligne sur https://gabetv.github.io/novara-3d/ (aussi sur téléphone).
 - Tests : economy, units, combat, ai, abilities, events, story, battle, audio smoke — tous verts.
 
+- LISIBILITÉ DES CAMPS (2026-12-03) : teinte de coque par camp, repères à taille fixe en vue éloignée (losange = vous, triangle = eux), regroupés avec un nombre. Critiques : NON aux 2 tours, dernier passage non revu.
+- Corrigé : la carte de trêve et le panneau diplomatie ne réagissaient pas aux clics/touchers.
+
 ## Reste
 - [ ] Défauts vaisseaux restants (tour 7) et bâtiments (tour 2) — géométrie des petits vaisseaux, détail d'échelle, métal plus spéculaire.
 - [ ] Le sol des planètes ne reçoit pas les ombres des bâtiments (matériau planète inchangé).
