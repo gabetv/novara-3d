@@ -1431,3 +1431,4 @@ body.mobile .bc-exit { padding: 3px 10px; font-size: 11px; border-radius: 11px; 
 body.mobile .cp-t { font-size: 26px; } body.mobile .cp-k { font-size: 10px; } body.mobile .cp-s { font-size: 12px; }
 body.mobile .cp-card { top: 24%; padding: 10px 0 12px; }
 .menu-camp-sub { display: block; font-size: 11px; font-weight: 500; letter-spacing: 0.06em; opacity: 0.8; margin-top: 2px; text-transform: none; }
+.su-skip.armed { background: rgba(255, 150, 60, 0.9) !important; color: #1a0f05 !important; border-color: #ffb070 !important; animation: bcPulse 0.8s ease-in-out infinite; }

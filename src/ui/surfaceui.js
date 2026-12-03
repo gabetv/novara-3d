@@ -12,7 +12,7 @@ import { poiAt, poiOn, poiName, poiDesc, expeditionCheck, launchExpedition, expe
 
 addStrings({
   fr: {
-    'su.colony': 'Colonie', 'su.surface': 'Surface', 'su.back': 'Retour en orbite', 'su.skip': 'Passer la colonie',
+    'su.colony': 'Colonie', 'su.surface': 'Surface', 'su.back': 'Retour en orbite', 'su.skip': 'Passer la colonie', 'su.skipSure': 'Confirmer : passer ?',
     'su.launch': 'DÉCOLLAGE !', 'su.pop': 'Colons', 'su.power': 'Énergie', 'su.tap': 'Touchez une case de l’île pour construire',
     'su.k.land': 'Terrain libre', 'su.k.ore': 'Filon de métal', 'su.k.crystal': 'Champ de cristal', 'su.k.water': 'Mer', 'su.k.rock': 'Montagne',
     'su.building': 'En construction : {p} %', 'su.noSlot': 'Pas d’emplacement de construction ici. Les cases avec un bâtiment ou un contour vert en ont un.',
@@ -21,7 +21,7 @@ addStrings({
     'su.ready': 'Fusée prête au décollage', 'su.visitOnly': 'Visite : cette planète ne vous appartient pas', 'su.demolish': 'Démolir (rembourse {m} métal, {c} cristal)',
   },
   en: {
-    'su.colony': 'Colony', 'su.surface': 'Surface', 'su.back': 'Back to orbit', 'su.skip': 'Skip the colony',
+    'su.colony': 'Colony', 'su.surface': 'Surface', 'su.back': 'Back to orbit', 'su.skip': 'Skip the colony', 'su.skipSure': 'Confirm: skip?',
     'su.launch': 'LIFT-OFF!', 'su.pop': 'Colonists', 'su.power': 'Power', 'su.tap': 'Tap a tile of the island to build',
     'su.k.land': 'Open ground', 'su.k.ore': 'Metal vein', 'su.k.crystal': 'Crystal field', 'su.k.water': 'Sea', 'su.k.rock': 'Mountain',
     'su.building': 'Under construction: {p}%', 'su.noSlot': 'No building slot here. Tiles with a building or a green outline have one.',
@@ -156,7 +156,7 @@ export function createSurfaceUI(hud, H, api) {
         $('.su-steps').innerHTML = Array.from({ length: 7 }, (_, i) => `<i class="${i < o ? 'on' : i === o ? 'cur' : ''}"></i>`).join('');
       }
       $('.su-skip').hidden = !col || w.colony.done;
-      $('.su-skip').textContent = t('su.skip');
+      if (!$('.su-skip').classList.contains('armed')) $('.su-skip').textContent = t('su.skip');
       $('.su-launch').hidden = !col || !w.colony.done || api.surfaceView.launching;
       $('.su-launch').textContent = t('su.launch');
       $('.su-back').hidden = col;
@@ -193,6 +193,7 @@ export function createSurfaceUI(hud, H, api) {
     if (i != null) api.surfaceView.focusTile(i);
   }
 
+  let skipArmed = 0;   // two-tap skip (see the 'skip' button below)
   el.addEventListener('click', (e) => {
     const b = e.target instanceof Element ? e.target.closest('[data-su],[data-build],[data-slot]') : null;
     if (!b) return;
@@ -204,7 +205,16 @@ export function createSurfaceUI(hud, H, api) {
     if (b.dataset.su === 'demolish' && sel != null) { const r = colonyDemolish(w, sel); if (!r.ok) hud.toast(r.error, 'bad'); sheetSig = ''; return; }
     if (b.dataset.su === 'back') { selectTile(null); api.exitSurface(); return; }
     if (b.dataset.su === 'launch') { selectTile(null); api.launch(); return; }
-    if (b.dataset.su === 'skip') { if (window.confirm(t('su.skipConfirm'))) { selectTile(null); api.skipColony(); } return; }
+    // two taps instead of window.confirm (player: "can't skip the first planet any more": the native dialog can be
+    // blocked or auto-dismissed on phones and installed apps, so the button seemed to do nothing)
+    if (b.dataset.su === 'skip') {
+      const now = performance.now();
+      if (skipArmed && now - skipArmed < 4000) { skipArmed = 0; b.classList.remove('armed'); selectTile(null); api.skipColony(); return; }
+      skipArmed = now; b.classList.add('armed'); b.textContent = t('su.skipSure');
+      hud.toast(t('su.skipConfirm'), 'warn', 4);
+      setTimeout(() => { if (skipArmed && performance.now() - skipArmed >= 3900) { skipArmed = 0; b.classList.remove('armed'); b.textContent = t('su.skip'); } }, 4000);
+      return;
+    }
     if (b.dataset.build && sel != null) {
       const r = colonyBuild(w, sel, b.dataset.build);
       if (!r.ok) hud.toast(r.error, 'bad'); else { sheetSig = ''; if (navigator.vibrate) { try { navigator.vibrate(12); } catch (_) { /* ignore */ } } }

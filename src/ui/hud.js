@@ -92,7 +92,7 @@ const FR_STRINGS = {
   'hud.st.kills': 'Ennemis détruits',
   'hud.st.captured': 'Planètes capturées',
   'hud.st.planetsLost': 'Planètes perdues',
-  'hud.confirmQuit': 'Quitter la partie en cours et revenir au menu principal ?',
+  'hud.confirmQuit': 'Quitter la partie en cours et revenir au menu principal ?', 'hud.tapAgain': 'touchez encore pour confirmer',
   'hud.cine.sector': 'NOVARA — SECTEUR {n}',
   'hud.cine.cycle': 'Cycle en cours · ÆON vous observe',
   'hud.cine.conquer': 'Conquérez le système',
@@ -318,7 +318,7 @@ const EN_STRINGS = {
   'hud.st.kills': 'Enemies destroyed',
   'hud.st.captured': 'Planets captured',
   'hud.st.planetsLost': 'Planets lost',
-  'hud.confirmQuit': 'Quit the current game and return to the main menu?',
+  'hud.confirmQuit': 'Quit the current game and return to the main menu?', 'hud.tapAgain': 'tap again to confirm',
   'hud.cine.sector': 'NOVARA — SECTOR {n}',
   'hud.cine.cycle': 'Cycle in progress · ÆON is watching you',
   'hud.cine.conquer': 'Conquer the system',
@@ -1352,9 +1352,13 @@ class Hud {
       case 'replay': this.start(w ? w.difficulty : this.difficulty, !!(w && w.story)); break;
       case 'endings': this.openEndings(); break;
       case 'endings-close': this.k.endings.hidden = true; break;
-      case 'menu':
-        if (window.confirm(t('hud.confirmQuit'))) this.api.menu();
+      case 'menu': {
+        // two taps instead of window.confirm (blocked or auto-dismissed on some phones / installed apps)
+        const now = performance.now();
+        if (this.quitArmed && now - this.quitArmed < 4000) { this.quitArmed = 0; this.api.menu(); }
+        else { this.quitArmed = now; this.toast(t('hud.confirmQuit') + ' — ' + t('hud.tapAgain'), 'warn', 4); }
         break;
+      }
       case 'menu-main': this.api.menu(); break;
       case 'help': this.toggleHelp(); break;
       case 'help-close': this.k.help.hidden = true; break;
