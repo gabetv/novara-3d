@@ -26,18 +26,25 @@ void main(){
   float m = fbm(vW * 0.0075 - vec2(uTime * 0.016, uTime * 0.011) + n * 1.7);
   float wisps = smoothstep(0.42, 0.82, n * 0.6 + m * 0.6);
   // uncharted = a solid, visibly textured dust bank (stars hidden, lighter than empty space)
-  vec3 col = mix(vec3(0.075, 0.09, 0.15), vec3(0.2, 0.23, 0.36), wisps * 0.85 + n * 0.25);
+  // strategic-view pass (audit: "a black blob over half the frame"): a lighter, see-through veil with a crisp border
+  vec3 col = mix(vec3(0.11, 0.13, 0.21), vec3(0.27, 0.31, 0.47), wisps * 0.85 + n * 0.25);
   col = mix(col, col * uTint * 1.6, 0.3);   // phase 1: the uncharted dust takes the system's nebula colour
   col = mix(col, vec3(0.2, 0.13, 0.3), smoothstep(0.55, 0.9, m) * 0.5);   // a little violet in the dense knots
   float fog = 1.0 - smoothstep(0.08, 0.85, e);
   fog *= smoothstep(120.0, 260.0, r);                      // the sun is always known
   fog *= 1.0 - smoothstep(uExt * 0.82, uExt, r);           // soft outer rim
-  float a = fog * (0.86 + 0.12 * wisps);
+  float a = fog * (0.6 + 0.16 * wisps);
+
   // frontier: a wide soft cyan haze where the dust thins out (not a line)
   float edge = smoothstep(0.05, 0.4, e) * (1.0 - smoothstep(0.4, 0.95, e));
   edge *= smoothstep(120.0, 260.0, r) * (0.7 + 0.3 * sin(uTime * 1.1 + n * 7.0)) * (0.5 + 0.8 * wisps);
-  col += vec3(0.16, 0.55, 0.85) * edge * 0.35 * (0.4 + m);   // patchy, not a neon line
+  col += vec3(0.16, 0.55, 0.85) * edge * 0.35 * (0.4 + m);   // patchy haze
   a = max(a, edge * 0.25);
+  // the border itself: one clean cyan line where charted space ends
+  float fe = max(fwidth(e), 1e-4);
+  float line = (1.0 - smoothstep(0.0, fe * 1.6, abs(e - 0.45))) * smoothstep(120.0, 260.0, r) * (1.0 - smoothstep(uExt * 0.82, uExt, r));
+  col = mix(col, vec3(0.45, 0.9, 1.0), line * 0.8);
+  a = max(a, line * 0.75);
   gl_FragColor = vec4(col, a);
 }`;
 

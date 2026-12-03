@@ -1129,11 +1129,18 @@ uniform float uNear;`)
     const hidden = FEATURES.fogOfWar !== false && w.fog && !p.known;
     v.pg.visible = !hidden;
     if (hidden) { v.reveal = 0; return; }
+    // strategic-view pass (audit: "planets ~4.5 % of the width, the view is empty"): a world never shrinks below about
+    // 4.5 % of the screen height; it grows up to x2.2 as the camera pulls back (ships orbit at 2.6 radii: still outside)
+    const cam = ctx.camera, vh = (ctx.renderer.domElement.clientHeight || 600);
+    const cd = cam.position.distanceTo(v.pg.position);
+    const rPx = (p.radius / Math.max(1, cd * Math.tan((cam.fov * Math.PI) / 360))) * vh * 0.5;
+    const boostGoal = Math.min(2.2, Math.max(1, (vh * 0.045) / Math.max(1e-3, rPx)));
+    v.boost = v.boost == null ? boostGoal : v.boost + (boostGoal - v.boost) * Math.min(1, dt * 6);
     if (v.reveal != null && v.reveal < 1) {
       v.reveal = Math.min(1, v.reveal + dt / 1.1);
       const e = 1 - Math.pow(1 - v.reveal, 3);
-      v.pg.scale.setScalar(0.35 + 0.65 * e + 0.08 * Math.sin(v.reveal * Math.PI));
-    } else v.pg.scale.setScalar(1);
+      v.pg.scale.setScalar((0.35 + 0.65 * e + 0.08 * Math.sin(v.reveal * Math.PI)) * v.boost);
+    } else v.pg.scale.setScalar(v.boost);
     if (p.trait && !v.deco) v.deco = buildTraitDeco(v);
     if (v.deco) {
       if (v.deco.spinY) v.deco.orbitG.rotation.y += v.deco.spinY * dt;

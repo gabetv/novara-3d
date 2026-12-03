@@ -1575,17 +1575,28 @@ export function createFx(ctx, world) {
   // 'fx:chips' (impact pass): a heavy hull hit throws hull chips, hot sparks and a puff of fire out of the struck side
   const offChips = bus.on('fx:chips', ({ x, y, z, s = 2, power = 0.5, dx = 0, dz = 0 }) => {
     const S3 = Math.min(8, s * RENDER.shipScale * 0.5);
-    const nS = 6 + Math.round(14 * power);
+    const nS = 12 + Math.round(18 * power);   // round 2: a visible spray, thrown 1-2 hull lengths
     for (let k = 0; k < nS; k++) {
       randDir();
-      const sp = rr(8, 26) * (0.6 + power);
+      const sp = rr(14, 40) * (0.6 + power) * (0.5 + S3 * 0.12);
       emitPart(x, y, z, dx * sp * 0.8 + _rnd.x * sp * 0.6, _rnd.y * sp * 0.5, dz * sp * 0.8 + _rnd.z * sp * 0.6, rr(0.25, 0.55), rr(0.3, 0.6), 0, SPARK_HOT[0], SPARK_HOT[1], SPARK_HOT[2]);
     }
     for (let k = 0; k < 1 + Math.round(power * 2); k++) spawnShard(x, y, z, S3 * 0.5);
+    // round 3: streaks along the shot (short glowing lines), so the spray reads as fast and heavy
+    const nL = 8 + Math.round(12 * power);
+    for (let k = 0; k < nL; k++) {
+      randDir();
+      const L = rr(1.5, 4) * (0.6 + S3 * 0.25), ox = dx * 0.7 + _rnd.x * 0.6, oy = _rnd.y * 0.4, oz = dz * 0.7 + _rnd.z * 0.6;
+      const st = rr(0.2, 1.2);
+      emitLine(x + ox * st, y + oy * st, z + oz * st, x + ox * (st + L), y + oy * (st + L), z + oz * (st + L), rr(0.18, 0.35), 1.6, 0.9, 0.4);
+    }
     flash(flashPool, x, y, z, 0.18, 0.6 + S3 * 0.4, 1.4 + S3 * 0.8, 1.0, 0.55, 0.2, 0.9);
     randDir();
-    emitPart(x, y, z, dx * 3 + _rnd.x, _rnd.y + 0.6, dz * 3 + _rnd.z, rr(0.4, 0.7), rr(0.8, 1.4) * (0.5 + S3 * 0.3), 1, 0, 0, 0);
-    emitPart(x, y, z, dx * 2, 0.8, dz * 2, rr(1.4, 2.2), rr(1.2, 2.0) * (0.5 + S3 * 0.35), 2, 0.2, 0.19, 0.18);
+    for (let k = 0; k < 3; k++) {   // fire then smoke, about a tenth of the hull, ~0.8 s
+      randDir();
+      emitPart(x, y, z, dx * 4 + _rnd.x * 1.5, _rnd.y + 0.6, dz * 4 + _rnd.z * 1.5, rr(0.5, 0.85), rr(1.0, 1.6) * (0.5 + S3 * 0.35), 1, 0, 0, 0);
+    }
+    for (let k = 0; k < 3; k++) emitPart(x, y, z, dx * 2 + rr(-0.6, 0.6), 0.7 + rr(0, 0.6), dz * 2 + rr(-0.6, 0.6), rr(2.2, 3.2), rr(1.6, 2.6) * (0.5 + S3 * 0.4), 2, 0.2, 0.19, 0.18);   // a smoke plume that drifts 2-3 s
   });
   // 'fx:blast': a wreck half blows up
   const offBlast = bus.on('fx:blast', ({ x, y, z, size = 2 }) => { explode(x, y, z, size, true); if (size >= 3) shakeAt(x, y, z, 0.25, 0.3); });

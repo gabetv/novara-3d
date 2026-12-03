@@ -485,3 +485,15 @@ intéressant, une zone 3D où l'on construit vaisseaux et tourelles en vue proch
   - the hull jolts along the shot and rolls a little on a damped spring: light craft are thrown about, capital ships barely shiver;
   - heavy hull hits (power above about 4 %) throw sparks, a few hull chips, a small flash and a puff of fire and smoke out of the struck side ('fx:chips');
   - previews and wreck halves skip the per-instance attribute.
+- Impact critics: round 1 5/10, round 2 6/10, both NON. Fixed after them:
+  - the flash is compact (about 5 % core, 12 % rim), followed by a tight glowing scar that cools in about 1.5 s;
+  - stronger recoil: (3 + 22 × power) / √size;
+  - 12 to 30 sparks plus 8 to 20 glowing streaks along the shot, three fire puffs, and a smoke plume that drifts 2 to 3 s;
+  - a shield hit shimmers only on the struck side;
+  - the damage bar flashes red on a hull hit (it flashed green, which read as a heal).
+  The round-3 fixes are not reviewed. Still missing: a lasting charred mark, and a visible shield bubble at the impact point.
+- Strategic view:
+  - planets never draw smaller than about 4.5 % of the screen height; they grow up to ×2.2 as the camera pulls back, smoothly;
+  - the fog-of-war veil is lighter and see-through (alpha 0.6, was 0.86), with one crisp cyan line on the charted border.
+  - A hex grid inside the veil was tried and removed: it rendered as a loud checkerboard.
+  - Not reviewed by a critic.

@@ -535,22 +535,26 @@ if (vNvs.z > 1.5) { metalnessFactor = 0.95; roughnessFactor = 0.1; }`)
   // close-up pass (critic r2: no back-light): a cool edge light that carves the silhouette out of the dark
   totalEmissiveRadiance += vec3(0.32, 0.5, 0.8) * nvFr * 0.16 * (1.0 - nvAcc * 0.5);
 }
-if (vHit.x > 0.002) {
+if (vHit.x > 0.002 || (vHit.y > 0.002 && vHit.y < 1.5)) {
   // impact pass: the faces turned towards the shot flash (hot orange on the hull, cyan when the shield takes it)
   // localised: a hot spot where the shot lands (model space: the side and end facing the shooter), white core, orange rim
   vec2 ld = vec2(vHit.z, vHit.w);
   float ll = length(ld);
   vec2 dn = ll > 0.1 ? ld / ll : vec2(0.0);
   vec2 cen = vec2(0.5 - 0.32 * dn.x, -0.85 * dn.y);              // (along the length 0..1, lateral -1..1)
-  vec2 dd = vec2((vNu.x - cen.x) * 2.6, (vNu.z - cen.y) * 0.9);
-  float spot = exp(-dot(dd, dd) * 4.0);
+  vec2 dd = vec2((vNu.x - cen.x) * 7.0, (vNu.z - cen.y) * 2.2);   // round 2: compact (~5 % core, ~12 % rim)
+  float spot = exp(-dot(dd, dd) * 3.0);
   float face = ll > 0.1 ? smoothstep(-0.2, 0.6, dot(normalize(vLN), -vec3(dn.x, 0.0, dn.y))) : 0.6;
   float rimH = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 3.0);
-  if (vHit.y > 0.5) {
-    totalEmissiveRadiance += vec3(0.35, 0.85, 1.2) * vHit.x * rimH * 0.9;            // shield: only the outline shimmers
+  if (vHit.y > 1.5) {
+    float rimS = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 1.8);
+    float near = exp(-dot(dd, dd) * 0.5);                                              // round 3: only on the struck side
+    totalEmissiveRadiance += vec3(0.35, 0.85, 1.25) * vHit.x * rimS * near * 1.6;
   } else {
-    vec3 hc = mix(vec3(1.0, 0.42, 0.12), vec3(1.25, 1.1, 0.9), spot * spot);
-    totalEmissiveRadiance += hc * vHit.x * (spot * (0.4 + 0.8 * face) * 1.5 + 0.025);
+    vec3 hc = mix(vec3(1.0, 0.42, 0.12), vec3(1.2, 1.05, 0.85), spot * spot);
+    totalEmissiveRadiance += hc * vHit.x * spot * (0.35 + 0.65 * face) * 0.9;
+    float scar = exp(-dot(dd, dd) * 14.0);                                            // round 3: a tight scar, not a tinted segment
+    totalEmissiveRadiance += mix(vec3(0.9, 0.25, 0.04), vec3(1.2, 0.7, 0.25), scar) * vHit.y * scar * 0.9;
   }
 }
 if (vNvs.z > 0.5 && vNvs.z < 1.5) {
@@ -638,7 +642,7 @@ if (vNvs.z > 0.5 && vNvs.z < 1.5) {
   }
 }`);
   };
-  mat.customProgramCacheKey = () => 'nv-hull-v20';
+  mat.customProgramCacheKey = () => 'nv-hull-v22';
   return mat;
 }
 
@@ -983,15 +987,16 @@ export function createShipViews(ctx, world) {
         if (info.kvx === undefined) { info.kx = info.kz = info.kr = info.kvx = info.kvz = info.kvr = 0; info.hit = 0; }
         info.hit = Math.min(1.6, info.hit + 0.35 + pw * 1.4);
         info.hitSh = e.shield && !e.hull ? 1 : 0;
+        if (e.hull) info.burn = Math.min(1, (info.burn || 0) + 0.25 + pw);   // a glowing scar that cools in ~1.5 s
         const d = e.dir || { x: 0, z: 0 }, cy = Math.cos(sh.yaw || 0), sy = Math.sin(sh.yaw || 0);
         info.hdx = d.x * cy + d.z * sy;            // shot direction in the hull's frame (x forward, z lateral)
         info.hdz = -d.x * sy + d.z * cy;
         // jolt: light craft are thrown about, capital ships barely shiver
-        const imp = (0.6 + pw * 9) / Math.sqrt(sz);
+        const imp = (3 + pw * 22) / Math.sqrt(sz);   // round 3: ~1-2 % of the hull length, capital ships rock too
         info.kvx += d.x * imp; info.kvz += d.z * imp;
         info.kvr += (info.hdz >= 0 ? 1 : -1) * imp * 0.18;
         // heavy hull hits blow chips and a puff of fire out of the side that was struck
-        if (e.hull && pw > 0.25) {
+        if (e.hull && pw > 0.15) {
           const r = sz * RENDER.shipScale * 0.45;
           bus.emit('fx:chips', { x: sh.pos.x - d.x * r, y: (sh.pos.y || 0) + 0.3 * sz, z: sh.pos.z - d.z * r, s: sz, power: pw, dx: -d.x, dz: -d.z });
         }
@@ -1174,6 +1179,7 @@ export function createShipViews(ctx, world) {
         info.kvx += (-140 * info.kx - 16 * info.kvx) * k; info.kvz += (-140 * info.kz - 16 * info.kvz) * k; info.kvr += (-120 * info.kr - 12 * info.kvr) * k;
         info.kx += info.kvx * k; info.kz += info.kvz * k; info.kr += info.kvr * k;
         info.hit *= Math.exp(-11 * dt);
+        info.burn = (info.burn || 0) * Math.exp(-2.0 * dt);
       }
       const kx = info.kx || 0, kz = info.kz || 0, kr = info.kr || 0;
       _q.setFromEuler(_e.set(info.bank + kr, -s.yaw, kr * 0.5, 'YXZ'));
@@ -1186,7 +1192,7 @@ export function createShipViews(ctx, world) {
       _cP.g *= 1 + 0.07 * (h2 * 2 - 1);
       _cP.b *= 1 + 0.07 * (h3 * 2 - 1);
       const hf0 = info.hit || 0;
-      hulls[ti].push(_mm, _cP, hf0 > 0.01 ? Math.min(1.6, hf0) : 0, info.hitSh || 0, info.hdx || 0, info.hdz || 0);
+      hulls[ti].push(_mm, _cP, hf0 > 0.01 ? Math.min(1.6, hf0) : 0, info.hitSh ? 2 : Math.min(1, info.burn || 0), info.hdx || 0, info.hdz || 0);
       // battle damage: below 60 % hull a ship trails smoke, then fire, from a few points of its hull (close to the camera only)
       const hf = s.hullMax > 0 ? s.hull / s.hullMax : 1;
       if (hf < 0.6 && !s.piloted) {
@@ -1326,6 +1332,7 @@ export function createShipViews(ctx, world) {
         const cX = px, cY = py2 + size * 0.55 * sc + 1.2, cZ = pz;
         if (hasSh && s.shield > s.shieldMax * 0.05) _cH.setRGB(0.3, 1.1, 1.3);
         else _cH.setRGB(1.3 * (1 - hr) + 0.1, 1.2 * hr + 0.1, 0.12);
+        if ((info.hit || 0) > 0.05 && !info.hitSh) { const k = Math.min(1, info.hit * 0.9); _cH.setRGB(_cH.r + (1.7 - _cH.r) * k, _cH.g + (0.3 - _cH.g) * k, _cH.b + (0.2 - _cH.b) * k); }   // impact: red flash
         pushBar(cX, cY, cZ, W, H, tot, _cH);
       }
     }
