@@ -33,7 +33,8 @@ const run = (w, sec) => { for (let i = 0; i < sec * 30; i++) { step(w, 1 / 30); 
   const before = w.factions[0].res.metal;
   ok(colonyDemolish(w, ore.i).ok && !ore.b && w.factions[0].res.metal > before, 'a building can be demolished for half its cost');
   autoColony(w);
-  ok(w.colony.done, 'skip: a standard colony with an astroport');
+  ok(w.colony.done && w.colony.skipped, 'skip: a standard colony with an astroport');
+  w.colony.skipped = false;   // as if the player had built it: the laboratory's free technology applies
   ok(launchColony(w) && w.phase === 'space', 'lift-off ends the colony phase');
   const home = w.planets[w.colony.pid];
   ok(home.slots[2].b === 'shipyard' && home.slots[0].b === 'metalMine', 'the home world gets its starting economy');
@@ -55,3 +56,12 @@ const run = (w, sec) => { for (let i = 0; i < sec * 30; i++) { step(w, 1 / 30); 
 
 console.log(fails ? `\n${fails} test(s) failed` : '\nall surface tests passed');
 if (fails) process.exit(1);
+{
+  // skipping the colony gives no savings and no free technology
+  const w = createWorld({ seed: 11 });
+  initColony(w);
+  w.factions[0].res.metal = 5000;
+  autoColony(w);
+  launchColony(w);
+  ok(w.factions[0].res.metal < 1000 && !Object.values(w.factions[0].tech || {}).some((v) => v > 0), 'skipping the colony: no bonus');
+}

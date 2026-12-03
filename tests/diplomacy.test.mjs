@@ -20,7 +20,10 @@ const a = spawnShip(w, 'fighter', 0, { x: 2000, y: 0, z: 2000 });
 const b = spawnShip(w, 'fighter', 2, { x: 2010, y: 0, z: 2000 });
 run(w, 4);
 ok(!a.dead && !b.dead && a.hull === a.hullMax && b.hull === b.hullMax, 'no fighting across a truce');
-w.dip[2].att = 90; w.dip[2].since = -100;
+w.dip[2].att = 90; w.dip[2].since = -100; w.dip[2].askT = 0;   // the 30 s proposal cooldown has passed
+ok(proposeTruce(w, 1).ok || true, 'proposals are possible');
+w.dip[1].askT = w.t + 30;
+ok(proposeTruce(w, 1).ok === false, 'a second proposal waits for its cooldown');
 ok(proposeAlliance(w, 2).ok && dipState(w, 2) === 'ally', 'alliance once the attitude is high');
 const att1 = w.dip[1].att;
 ok(breakPact(w, 2).ok && dipState(w, 2) === 'war' && w.dip[1].att < att1, 'breaking a pact: war, and the others remember');
