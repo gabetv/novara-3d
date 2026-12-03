@@ -522,3 +522,20 @@ intéressant, une zone 3D où l'on construit vaisseaux et tourelles en vue proch
 - The Breach (render): a black core; a thin photon ring masked over the core; a tilted accretion disk with differential streaks and one side brighter (beaming); a lensed arch over the top; matter spiralling in; a smaller, cooler exit swirl. A violet shimmer ring marks the Veil until it falls. The fog is always cleared around both gates.
 - Finale camera: in chapter VIII the battle camera adds an "orbit" shot. The camera sits behind the fleets with the sun at its back, the capital fills the background, and the camera glides sideways. The battle takes the capital's name (with French elision, « d'Érèbe »). Owner rings are hidden in film shots.
 - Tests: `tests/campaign.test.mjs` plays every chapter headless, including the Veil, the transit, the flagship and the win.
+
+## 2026-12-03 — Campaign pacing (headless bot) and the colony skip
+- `tools/campaign-sim.mjs [difficulty] [seed] [skill]` plays the whole campaign headless. The bot:
+  - runs a simplified "Auto" economy: mines, shipyard by time, a mixed fleet;
+  - follows the objective with the whole fleet, attacking once 25 % stronger than the defence, or after waiting about 2 min anyway, like a human;
+  - prints the chapter times, the power of each wave against the player's fleet, losses and stalls.
+- Problems the first run found, and the fixes:
+  - Chapter I took 10 min and cost 73 ships: the target was the nearest known world, a fortress. The target is now the softest world: distance + 60 × defence, unknown worlds +150.
+  - The armada came out at ×3.4: the composition overshot its target, and the minimum wave sizes ("at least 3 destroyers") overrode the fleet-based size. Now a wave reaches its target and overshoots by 8 % at most, the floors are small (1.5 cruiser, 1 destroyer), and a wave keeps a minimum ship count (patrol 5, armada 10, others 6).
+  - An awake Vael AI took every player world (defeat at 34 min): the empires now stay scripted for the whole campaign.
+  - The counter-attack stalled 15-25 min: Orion's home guard is now 0.45 × the fleet, with a 0.3 reinforcement after 150 s.
+  - The Vael outpost stalled 20 min: its guard is now 0.5 ×.
+  - The finale: the armada is 0.8 × k plus the flagship (a dreadnought and a destroyer); the capital has two level-2 turrets and a level-1 dome.
+- Result, six runs (normal, easy, hard; seeds 42, 7, 99; skill 0.7 to 1.3): every run wins with no stall, in 12-16 min of bot time (a human: about double).
+  - Armada / player fleet: ×0.86 easy, ×1.1-1.2 normal, ×1.3 hard. Finale: ×0.7 / ×0.85-0.9 / ×1.0-1.1, plus turrets and the flagship.
+  - 150-310 ships lost per campaign.
+- Colony skip (player: "I can't skip the first planet any more"): the button used `window.confirm`, which can be blocked or dismissed on phones and installed apps. It is now a two-tap confirm in the game (the button turns orange: « Confirmer : passer ? »). The quit-to-menu button works the same way.
