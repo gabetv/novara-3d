@@ -583,4 +583,4 @@ intéressant, une zone 3D où l'on construit vaisseaux et tourelles en vue proch
 - Markers of one side that would touch on screen merge into one, with the number of ships on a dark plate beside it; groups of opposite sides that would overlap are pushed apart (yours left, theirs right).
 - An enemy's shield bar is pale lilac-white, no longer the player's cyan.
 - Critics: round 1 NON (piles of icons, icons on hulls, cyan enemy shield bars, contrast, uneven weight), round 2 NON (merging too timid, sides overlapping, count contrast). The merge sized on the drawn icons, the push-apart and the count plates came after round 2 and were not re-reviewed (loop cap reached).
-- Bug: the diplomacy offer card and panel had pointer-events none ( beat ), so Accept / Refuse did nothing and the truce card could not be closed; fixed in hud.css.
+- Bug: the diplomacy offer card and panel had pointer-events none (the `.hud-root .hud-game` rule beat `.hud-panel`), so Accept / Refuse did nothing and the truce card could not be closed; fixed in hud.css.
